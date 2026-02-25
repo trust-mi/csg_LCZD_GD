@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<CodeBlocks_project_file>
+	<FileVersion major="1" minor="6" />
+	<Project>
+		<Option title="jc_silu" />
+		<Option pch_mode="2" />
+		<Option compiler="arm-linux-gnueabihf" />
+		<Build>
+			<Target title="Debug">
+				<Option output="bin/Debug/silu/sys.acmeter" prefix_auto="1" extension_auto="0" />
+				<Option object_output="obj/Debug/" />
+				<Option type="1" />
+				<Option compiler="arm-linux-gnueabihf" />
+				<Option projectLibDirsRelation="-1" />
+				<Compiler>
+					<Add option="-fsigned-char" />
+					<Add option="-DMAIN_BOARD_T7" />
+					<Add directory="../jcMeter" />
+					<Add directory="../../../Flat/include" />
+					<Add directory="../../Flat_MZH/include" />
+					<Add directory="../../Flat_MZH/Drivers" />
+					<Add directory="../../Flat_MZH/Drivers/log" />
+					<Add directory="../../Flat_MZH/Drivers/Gpio" />
+					<Add directory="../../Flat_MZH/Drivers/SpiAcs" />
+					<Add directory="../include" />
+					<Add directory="../../../flat/include" />
+				</Compiler>
+				<Linker>
+					<Add option="-L../../libs" />
+					<Add option="-Wl,-rpath=/lib/hal_lib" />
+					<Add option="-g -Wall -O3" />
+					<Add library="m" />
+					<Add library="mosquitto" />
+					<Add library="pthread" />
+					<Add library="hd" />
+					<Add library="dl" />
+				</Linker>
+			</Target>
+		</Build>
+		<Compiler>
+			<Add option="-Wall" />
+			<Add directory="../../../Apps/App_jc/include" />
+		</Compiler>
+		<Unit filename="../../../flat/include/__def.h" />
+		<Unit filename="../../../flat/include/cJSON.h" />
+		<Unit filename="../../../flat/include/gdw698base.h" />
+		<Unit filename="../../../flat/include/oopType.h" />
+		<Unit filename="../../../flat/include/usrdos.h" />
+		<Unit filename="../../../flat/include/usrfunc.h" />
+		<Unit filename="../../../flat/include/usrmqtt.h" />
+		<Unit filename="../../../flat/include/usros.h" />
+		<Unit filename="../../../flat/include/usrtime.h" />
+		<Unit filename="../../../flat/sys/cJSON.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/df_sprintf.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/file.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/func.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/gdw698base.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/memdrv.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/mqttdaemon.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/os.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/os.h" />
+		<Unit filename="../../../flat/sys/trace.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/usrtime.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/watch.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../protocol/MGDW698/MGDW698.h" />
+		<Unit filename="../../../protocol/MGDW698/MGDW698func.h" />
+		<Unit filename="../../../protocol/proTab.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/Can/can.h" />
+		<Unit filename="../../flat_mzh/Drivers/Can/canMisi.h" />
+		<Unit filename="../../flat_mzh/Drivers/EtherNet/CSocket.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/EtherNet/CSocket.h" />
+		<Unit filename="../../flat_mzh/Drivers/EtherNet/NetEntry.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/EtherNet/NetEntry.h" />
+		<Unit filename="../../flat_mzh/Drivers/Gpio/libsysfs_gpio.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/Gpio/libsysfs_gpio.h" />
+		<Unit filename="../../flat_mzh/Drivers/Serial/misi.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/Serial/misi.h" />
+		<Unit filename="../../flat_mzh/Drivers/Serial/serial.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/Serial/serial.h" />
+		<Unit filename="../../flat_mzh/Drivers/SpiAcs/spi_acs.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/SpiAcs/spi_acs.h" />
+		<Unit filename="../../flat_mzh/Drivers/log/log.h" />
+		<Unit filename="../../flat_mzh/GDW698/gdw698func.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/GDW698/md5.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/GDW698/md5.h" />
+		<Unit filename="../../flat_mzh/gy/Master.h" />
+		<Unit filename="../../flat_mzh/gy/MasterHPLC.h" />
+		<Unit filename="../../flat_mzh/gy/Slave.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/gy/Slave.h" />
+		<Unit filename="../../flat_mzh/gy/flags.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/gy/gyFuncs.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/gy/port.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/include/Esam.h" />
+		<Unit filename="../../flat_mzh/include/Flat_MZH.h" />
+		<Unit filename="../../flat_mzh/include/baseMZH.h" />
+		<Unit filename="../../flat_mzh/include/gy.h" />
+		<Unit filename="../../flat_mzh/include/hal.h" />
+		<Unit filename="../../flat_mzh/include/halEsam.h" />
+		<Unit filename="../../flat_mzh/include/hwEsam.h" />
+		<Unit filename="../../flat_mzh/include/lcd.h" />
+		<Unit filename="../../flat_mzh/include/ttuBase.h" />
+		<Unit filename="../../flat_mzh/include/userdb.h" />
+		<Unit filename="../../flat_mzh/sys/Sappmanager.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/SdataCenter.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/Sdistributor.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/Smessage.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/btManager.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/func_mzh.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/ttuBase.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../include/Para.h" />
+		<Unit filename="../include/app_jc.h" />
+		<Unit filename="../include/config.h" />
+		<Unit filename="../include/jcMacros.h" />
+		<Unit filename="../jcMeter/JcArith.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcArith.h" />
+		<Unit filename="../jcMeter/JcCurHarmStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcCurStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcDbase.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcDbase.h" />
+		<Unit filename="../jcMeter/JcDiffStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcFlickStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcFreeze.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcFreeze.h" />
+		<Unit filename="../jcMeter/JcFreqStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcImbStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcImbStat.h" />
+		<Unit filename="../jcMeter/JcPfSecStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcPfSecStat.h" />
+		<Unit filename="../jcMeter/JcPowFacStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcPowStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcVolAberStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcVolFlick.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcVolFluctuat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcVolHarmStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcVolStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/JcVolStat.h" />
+		<Unit filename="../jcMeter/MyMeter.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/MyMeter.h" />
+		<Unit filename="../jcMeter/def_MyMeter.h" />
+		<Unit filename="../jcMeter/jcMeterRate.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/jcMeterRate.h" />
+		<Unit filename="../jcMeter/meter_timefun.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../jcMeter/meter_timefun.h" />
+		<Unit filename="../sys/Demand.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Harm.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/PowerOff.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/alarm.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/app_log.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/event.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/g698para.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/jcDaemon.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/jcDataBase.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/mcj698.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/root.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/s698up.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Extensions>
+			<lib_finder disable_auto="1" />
+		</Extensions>
+	</Project>
+</CodeBlocks_project_file>

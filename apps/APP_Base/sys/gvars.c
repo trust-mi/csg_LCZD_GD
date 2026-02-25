@@ -1,0 +1,1036 @@
+#include "app_base.h"
+#include "gy.h"
+#include <stdio.h>
+#include "app_log.h"
+#include "base_master.h"
+#include "./CSG2019/CSG2019.h"
+#include "SdataCenter.h"
+#include "module.h"
+
+TVars	gVars;
+THisBuf *pHisBuf=NULL;
+HPARA _PV_Hisbuf=NULL;
+extern TPort 	*gpPorts;					//全系统Ports配制表
+static uint8 wPortNum = 0;
+
+extern void JCSetRealStatus(uint8 phase,uint8 status,BOOL isRevPhase);
+extern uint32 sys_GetDataIdOffset(uint8 type,uint32 dataid);
+extern void ctrlInit(void);
+extern void yx_dataInit(void);
+extern void init_safeMonitor(void);
+extern void ccoInfoInit(void);
+
+#define MAX_MSG_TASK_NUM		8
+typedef struct _TSysUrgentMsgCtrl{
+	uint32  dwTasksNum;
+	uint32	TasksList2[MAX_MSG_TASK_NUM];
+}TSysUrgentMsgCtrl;
+
+const DBC_ADDUSERDIC_T  default_user_dic[]={
+	{0x04,0xEFFFFFFD,1,1,1,0},
+	{0x04,0xE0000040,1,1,1,0},
+	{0x04,0xEFFFFFE8,1,1,1,0},
+	{0x04,0xEFFFFFF6,1,1,1,0},
+	{0x04,0xE0000190,1,1,2,0},
+	{0x04,0xE0000191,1,1,2,0},
+	{0x04,0xE0000192,1,1,2,0},
+	{0x04,0xE0000193,1,1,2,0},
+	{0x04,0xE0000194,1,1,2,0},
+	{0x04,0xE0000195,1,1,2,0},
+	{0x04,0xE0000196,1,1,2,0},
+	{0x04,0xE0000197,1,1,2,0},
+	{0x04,0xE1800040,1,1,2,0},
+	{0x04,0xE000FF00,CSG_MAX_MP_NUM,1,4,0},
+	{0x04,0xE080FF00,CSG_MAX_MP_NUM,1,4,0},
+	{0x0D,0x06120900,CSG_MAX_MP_NUM,90,41,0},
+#ifdef PEE_DEEP_APP
+	{0x04,0xE00012A0,1,1,2,0},
+	{0x04,0xE18000A0,1,1,2,0},
+	{0x04,0xE18000A1,1,1,2,0},
+#endif
+	{0x04,0xE0800210,1,1,2,0},
+	{0x04,0xE0800211,1,1,2,0},
+	{0x04,0xE0800212,1,1,2,0},
+	{0x04,0xE0800213,1,1,2,0},
+	{0x04,0xE0800214,1,1,2,0},
+	{0x04,0xE0800215,1,1,2,0},
+	{0x04,0xE0800216,1,1,2,0},
+	{0x04,0xE0800217,1,1,2,0},
+	{0x04,0xE0800218,1,1,2,0},
+};
+
+extern void TK_BaseMaster(HPARA hArg);
+extern void TK_CSG2019(HPARA hArg);
+extern void jlInit(void);
+extern TCsgCfg *pGetCsgCfg(void);
+extern BOOL sys_GetDataIdInfo(uint32 dataid,TFunction_dataset *pDataSet);
+extern BOOL sys_MemParaWrite(uint16 mNo,uint32 dataid,TFunction_dataset *pds,HPARA hPARA,uint16 wlen);
+extern BOOL InitCSGTaskData(void);
+extern BOOL InitTaskRunInfo(void);
+extern void DefTaskCheck(BOOL bInit);
+extern void sys_AddSta(uint32 dwNo,uint32 dwInc);
+extern void TK_mdeviceTask(HPARA hArg);
+extern void init_terCfg(uint8 *stdVol,uint16 *stdCur,uint16 *pulse);
+
+#ifdef SOFTWARE_PLAT_EULER
+#define HWCLK_SYNC_EXE "/data/ac_hwclk_sync/ac_hwclk_sync start"
+#else
+#define HWCLK_SYNC_EXE "/usr/local/system/ac_hwclk_sync/ac_hwclk_sync start"
+#endif
+
+
+void Init_vars(void)
+{//初始化全局变量的初始值
+	TTime tTime;
+	uint16 rateI=0,pluse=0;
+	uint8 volt=0;
+
+	gpPorts		= MemAlloc(MAX_VPORT_NUM*sizeof(TPort));
+	memset(&gVars,0,sizeof(TVars));
+#if(MOS_LINUX)
+	system(HWCLK_SYNC_EXE);
+	os_Sleep(500);
+#endif
+	gVars.dwStartUpTime = GetSec();
+	GetSoftBuildTime(&tTime);
+	gVars.appinfo[0] = Bin2Bcd((uint8)(tTime.wYear-2000));
+	gVars.appinfo[1] = Bin2Bcd(tTime.Mon);
+	gVars.appinfo[2] = Bin2Bcd(tTime.Day);
+	gVars.appinfo[3] = Bin2Bcd(tTime.Hour);
+	gVars.appinfo[4] = Bin2Bcd(tTime.Min);
+	gVars.appinfo[5] = Bin2Bcd(tTime.Sec);
+
+	gVars.byUserType = MAR_STANDARD;
+	//初始化终端参数
+	init_terCfg(&volt,&rateI,&pluse);
+	gVars.ACSCfg.byStdVolt = volt?volt:220;
+	gVars.ACSCfg.wRate_I = rateI?rateI:1;
+	gVars.ACSCfg.wConst = pluse?pluse:5000;
+}
+
+static void InitHisBuf(void)
+{
+	uint32 dwHisbufSize=0;
+
+	if(dwHisbufSize < sizeof(TSysDData))
+		dwHisbufSize = sizeof(TSysDData);
+	if(dwHisbufSize < sizeof(TSysMData))
+		dwHisbufSize = sizeof(TSysMData);
+
+	if(dwHisbufSize < 0x2000)
+		dwHisbufSize = 0x2000;
+	dwHisbufSize += 256;
+	pHisBuf	= (THisBuf*)MemAlloc(dwHisbufSize);
+	_PV_Hisbuf = os_SEMInit();
+}
+
+BOOL GetFileFullName(char *szfileName,char *szFullName)
+{
+	strcat(szFullName,FOLDER_DATA_PATH);
+	strcat(szFullName,FOLDER_DATA_NAME"/");
+	if(strstr(szfileName,".inf") != 0)
+	{
+		strcat(szFullName,FOLDER_DATA_TASK_NAME"/");
+	}
+#if(MOS_LINUX)
+	if( access(szFullName,0)==-1 )
+#endif
+	{
+		mkdir(FOLDER_DATA_PATH,777);
+		mkdir(szFullName,777);
+	}
+	strcat(szFullName,szfileName);
+	return TRUE;
+}
+
+///////////////////////////////////////////////////////////////
+//	函 数 名 : InitSysPara
+//	函数功能 : 从参数文件中将参数更新回来
+//	处理过程 :
+//	备    注 :
+//	作    者 : WANG.KC
+//	时    间 : 2024年8月24日
+//	返 回 值 : void
+//	参数说明 : void
+///////////////////////////////////////////////////////////////
+void InitSysPara(void)
+{
+	char iszName[120]={0};
+	TFileInfo FI;
+	TFileRead FR;
+	TCsgCfg *pSysPara = pGetCsgCfg();
+	uint32 dwFileLen=sizeof(TCsgCfg);
+
+	dwFileLen = (dwFileLen/(128*1024) + 1)*(128*1024); //128K倍数
+	GetFileFullName(FILE_SYSPARA,iszName);
+	if(!FileGetInfo(iszName,&FI))
+		FI.FileLen	= 0;
+	if(FI.FileLen != dwFileLen)
+		CreateFixed(iszName,dwFileLen);
+
+	FR.iszName	= iszName;
+	FR.idwOffset= 0;
+	FR.ipvBuf	= pSysPara;
+	FR.idwBufLen= sizeof(TCsgCfg);
+	FileRead(&FR);
+	if((pSysPara->dwImagicB != 0x12345678)
+		||(pSysPara->dwImagicE != 0x87654321))
+	{
+		memset(pSysPara,0,sizeof(TCsgCfg));
+	}
+	yx_dataInit();
+}
+
+void saveSysPara(void)
+{//将数据保存到文件中
+	TFileWrite FW;
+	char iszName[120]={0};
+	uint32 dwFileLen = sizeof(TCsgCfg);
+	TCsgCfg *pSysPara = pGetCsgCfg();
+
+	GetFileFullName(FILE_SYSPARA,iszName);
+	pSysPara->dwImagicB = 0x12345678;
+	pSysPara->dwImagicE = 0x87654321;
+	FW.iszName	= iszName;
+	FW.idwOffset= 0;
+	FW.ipvBuf	= pSysPara;
+	FW.idwBufLen= dwFileLen;
+	FileWrite(&FW);
+}
+
+void InitOTPCfg(void)
+{
+	char iszName[120]={0};
+	TFileInfo FI;
+	TFileRead FR;
+	TOTPCfg *pCfg = pGetOTPCfg();
+	uint32 dwFileLen=sizeof(TOTPCfg);
+
+	dwFileLen = (dwFileLen/(128*1024) + 1)*(128*1024); //128K倍数
+	GetFileFullName(FILE_OTP_CFG,iszName);
+	if(!FileGetInfo(iszName,&FI))
+		FI.FileLen	= 0;
+	if(FI.FileLen != dwFileLen)
+		CreateFixed(iszName,dwFileLen);
+
+	FR.iszName	= iszName;
+	FR.idwOffset= 0;
+	FR.ipvBuf	= pCfg;
+	FR.idwBufLen= sizeof(TOTPCfg);
+	FileRead(&FR);
+	if((pCfg->dwImagicB != 0x12345678)
+		||(pCfg->dwImagicE != 0x87654321))
+	{
+		memset(pCfg,0,sizeof(TOTPCfg));
+	}
+}
+
+void saveOTPCfg(void)
+{//将数据保存到文件中
+	TFileWrite FW;
+	char iszName[120]={0};
+	uint32 dwFileLen = sizeof(TOTPCfg);
+	TOTPCfg *pCfg = pGetOTPCfg();
+
+	GetFileFullName(FILE_OTP_CFG,iszName);
+	pCfg->dwImagicB = 0x12345678;
+	pCfg->dwImagicE = 0x87654321;
+	FW.iszName	= iszName;
+	FW.idwOffset= 0;
+	FW.ipvBuf	= pCfg;
+	FW.idwBufLen= dwFileLen;
+	FileWrite(&FW);
+}
+
+
+static void _load_dbc_normal_Real(DBC_READDATA_T *pdbRd)
+{//加载实时数据
+	uint8 Buf[2048];
+	uint16 maxlen = sizeof(Buf);
+	uint8  data[14];
+	memset(Buf,0,sizeof(Buf));
+	
+	if(dataCenter_ReadNormalData(pdbRd,Buf,maxlen))
+	{
+		DBC_READDATA_RESP_T *pNormal = (DBC_READDATA_RESP_T *)Buf;
+		if (pNormal->arrynum)
+		{
+			switch(pdbRd->dataid)
+			{
+			case 0x040005FF:
+				if (pNormal->dataitem.datalen < 14)
+					return;
+				memcpy(data,pNormal->dataitem.databuf,min(sizeof(data),pNormal->dataitem.datalen));
+				//A相
+				if (data[6])
+					JCSetRealStatus(BIT0,data[6],FALSE);
+				//B相
+				if (data[8])
+					JCSetRealStatus(BIT1,data[8],FALSE);
+				//C相
+				if (data[10])
+					JCSetRealStatus(BIT2,data[10],FALSE);
+				//逆相序
+				if (data[12] & BIT0)
+					JCSetRealStatus(0,data[12],TRUE);
+				break;
+			default:
+				break;
+			}
+		}
+	}
+}
+
+static void _load_dbc_normal_para(DBC_READDATA_T *pdbRd)
+{//加载普通型参数
+	TFunction_dataset ds;
+	uint8 Buf[2048];
+    uint32 dataid=0;
+	uint16 maxlen = sizeof(Buf);
+
+	memset(Buf,0,sizeof(Buf));
+
+	dataid = pdbRd->dataid;
+
+	if( !sys_GetDataIdInfo(dataid,&ds) )
+		return;
+
+	if(dataCenter_ReadNormalData(pdbRd,Buf,maxlen))
+	{
+		DBC_READDATA_RESP_T *pNormal = (DBC_READDATA_RESP_T *)Buf;
+		if(pNormal->arrynum)
+			sys_MemParaWrite(0,pNormal->dataitem.dataid,&ds,pNormal->dataitem.databuf,pNormal->dataitem.datalen);
+	}
+}
+
+static void _load_dbc_record_para(DBC_READRECORDBEGIN_T *pdbRecord)
+{//加载记录型参数
+	TFunction_dataset ds;
+	uint8 Buf[2048];
+    uint32 i,id,dataid=0;
+	uint16 maxlen = sizeof(Buf);
+
+	if(pdbRecord->choice == 5)
+		dataid = pdbRecord->tm_from;
+	else
+	{
+		if(pdbRecord->idnum == 0)
+			return;
+		dataid = pdbRecord->dataids[0];
+	}
+	if( !sys_GetDataIdInfo(dataid,&ds) )
+		return;
+
+	maxlen = sizeof(Buf);
+	memset(Buf,0,maxlen);
+	if(DBC_ERR_SUCCESS == dataCenter_ReadRecordBegin(pdbRecord,Buf,&maxlen))
+	{
+		DBC_READRECORDBEGIN_RESP_T *pRecord = (DBC_READRECORDBEGIN_RESP_T *)Buf;
+		DBC_READRECORDSTEP_T *pstep = (DBC_READRECORDSTEP_T *)Buf;
+		DBC_RECORD_RESP_T *pItem = &pRecord->dataitem;
+
+		if(pRecord->dbhandle[0])
+		{
+			char szHandle[20] = {0};
+			uint16 totalnum = pRecord->recordcount;
+			uint16 currtnum = pRecord->currentnum;
+			uint8 *pNextBuf=NULL;
+
+			for(i=0; i<pRecord->arrynum; i++)
+			{
+				sys_MemParaWrite(pItem->metid,pItem->dataid,&ds,pItem->databuf,pItem->datalen);
+				pNextBuf = (uint8*)((pItem->datalen) ? (&pItem->databuf + pItem->datalen) : (&pItem->databuf + 1));
+				pItem = (DBC_RECORD_RESP_T *)pNextBuf;
+			}
+			memcpy(szHandle,pRecord->dbhandle,sizeof(pRecord->dbhandle));
+			while(currtnum < totalnum)
+			{
+				maxlen = sizeof(Buf);
+				memset(Buf,0,maxlen);
+				pItem = &pstep->dataitem;
+				if(DBC_ERR_SUCCESS != dataCenter_ReadRecordStep(szHandle,Buf,&maxlen))
+					break;
+				currtnum += pstep->arrynum;
+				for(i=0; i<pstep->arrynum; i++)
+				{
+					sys_MemParaWrite(pItem->metid,pItem->dataid,&ds,pItem->databuf,pItem->datalen);
+					pNextBuf = (uint8*)((pItem->datalen) ? (&pItem->databuf + pItem->datalen) : (&pItem->databuf + 1));
+					pItem = (DBC_RECORD_RESP_T *)pNextBuf;
+				}
+				if(pstep->arrynum == 0)
+					break;
+			}
+			dataCenter_ReadRecordEnd(szHandle,Buf,maxlen);
+
+			{//
+				if(pdbRecord->choice == 5)
+				{
+					id = pdbRecord->tm_from;
+					for(;id<pdbRecord->tm_to;id++)
+					{
+						cache_add_dataid(ds.data_type,0,id);
+					}
+				}
+				else
+					cache_add_dataid(ds.data_type,0,dataid);
+			}
+		}
+	}
+	else
+	{//未设置过参数
+		if(pdbRecord->choice == 5)
+		{
+			id = pdbRecord->tm_from;
+			for(;id<pdbRecord->tm_to;id++)
+			{
+				cache_add_dataid(ds.data_type,0,id);
+			}
+		}
+		else
+			cache_add_dataid(ds.data_type,0,dataid);
+	}
+}
+
+static void _load_dbc_jc_para(void)
+{//加载交采测量点参数
+	DBC_READDATA_T dbRd;
+	uint32 paraIds[]={0xE000018F,0xE080010F,0xE0800200,0xE0800201,0xE0800202,0xE0800203,0xE0800205,0xE0800206,0xE0800207,0xE0800208,0xE0800209,0xE080020A, \
+		0xE080020B,0xE080020C,0xE080020D,0xE080020E};
+	uint8 i;
+	for(i=0; i<ArraySize(paraIds); i++)
+	{
+		SET_DBC_ReadData_T(&dbRd,0,0x04,paraIds[i]);
+		_load_dbc_normal_para(&dbRd);
+	}	
+}
+
+///////////////////////////////////////////////////////////////
+//	函 数 名 : LoadDbasePara
+//	函数功能 : 从数据库中将部分参数更新回来
+//	处理过程 :
+//	备    注 :
+//	作    者 : WANG.KC
+//	时    间 : 2024年8月24日
+//	返 回 值 : void
+//	参数说明 : void
+///////////////////////////////////////////////////////////////
+void LoadDbasePara(void)
+{
+	DBC_READDATA_T dbRd;
+	DBC_READRECORDBEGIN_T dbRec;
+	
+	//1、加载地址、通讯参数
+	SET_DBC_ReadData_T(&dbRd,0,0x04,0xE000012F);
+	_load_dbc_normal_para(&dbRd);
+	SET_DBC_ReadData_T(&dbRd,0,0x04,0xE000010F);
+	_load_dbc_normal_para(&dbRd);
+	//TODO
+    SET_DBC_ReadData_T(&dbRd,0,0x04,0xE0000150);
+	_load_dbc_normal_para(&dbRd); 
+	SET_DBC_ReadData_T(&dbRd,0,0x04,0xE0000151);
+	_load_dbc_normal_para(&dbRd);
+	SET_DBC_ReadData_T(&dbRd,0,0x04,0xE0000152);
+	_load_dbc_normal_para(&dbRd);
+	//2、加载测量点参数
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,4,0,CSG_MAX_MP_NUM,0,0xE080000F);
+	_load_dbc_record_para(&dbRec);
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,4,0,CSG_MAX_MP_NUM,0,0xE080001F);
+	_load_dbc_record_para(&dbRec);
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,4,0,CSG_MAX_MP_NUM,0,0xE080002F);
+	_load_dbc_record_para(&dbRec);
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,4,0,CSG_MAX_MP_NUM,0,0xE0800050);
+	_load_dbc_record_para(&dbRec);
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,4,0,CSG_MAX_MP_NUM,0,0xE0800051);
+	_load_dbc_record_para(&dbRec);
+	//3、加载任务参数（普通、中继、表端）
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,5,0xE0000301,0xE00003FE,0,0);
+	_load_dbc_record_para(&dbRec);
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,5,0xE0000401,0xE00004FE,0,0);
+	_load_dbc_record_para(&dbRec);
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,5,0xE0001501,0xE00015FE,0,0);
+	_load_dbc_record_para(&dbRec);
+	//4、加载抄表通道配置参数
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,5,0xE0000200,0xE0000220,0,0);
+	_load_dbc_record_para(&dbRec);
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,5,0xE0000230,0xE0000250,0,0);
+	_load_dbc_record_para(&dbRec);
+	//5、加载电能表数据分级参数
+	SET_DBC_ReadRecord_T(&dbRec,0,0x04,4,1,33,0,0xE000FF00);
+	_load_dbc_record_para(&dbRec);
+	//6、加载交采测量点参数
+    _load_dbc_jc_para();
+}
+
+///////////////////////////////////////////////////////////////
+//	函 数 名 : LoadDbaseReal
+//	函数功能 : 从数据库中将状态字取出
+//	处理过程 :
+//	备    注 :
+//	作    者 : 
+//	时    间 : 
+//	返 回 值 : 
+//	参数说明 : 
+///////////////////////////////////////////////////////////////
+void LoadDbaseReal(void)
+{
+	DBC_READDATA_T dbRd;
+
+	//1、加载状态字
+	SET_DBC_ReadData_T(&dbRd,0,0x0C,0x040005FF);
+	_load_dbc_normal_Real(&dbRd);
+}
+
+///////////////////////////////////////////////////////////////
+//	函 数 名 : InitDiffPara
+//	函数功能 : 差动配置参数初始化
+//	处理过程 :
+//	备    注 :
+//	作    者 : ZhangShun
+//	时    间 : 2025年03月15日
+//	返 回 值 : void
+//	参数说明 : void
+///////////////////////////////////////////////////////////////
+void InitDiffPara(void)
+{
+	uint8 *pData;
+	uint8 byI;
+	TCsgCfg *pSysPara;
+	TCSG_E00008FF *pCSG_E00008FF;
+
+	pData = MemAlloc(4096);
+	if (pData)
+	{
+		pSysPara = pGetCsgCfg();
+		if (sys_CSGxxParaRead(0,0xE00008FF,pData,4096) == CSG_PARAM_SUCCESS)
+		{
+			pCSG_E00008FF = (TCSG_E00008FF *)pData;
+			pSysPara->DiffCfg.byNum = pCSG_E00008FF->diff_num.num;
+			for (byI=0;byI<ArraySize(pCSG_E00008FF->diff_arry);byI++)
+			{
+				if (byI < ArraySize(pSysPara->DiffCfg.DiffRule))
+				{
+					pSysPara->DiffCfg.DiffRule[byI].dwDI = pCSG_E00008FF->diff_arry[byI].dwDI;
+					pSysPara->DiffCfg.DiffRule[byI].wMPNo[0] = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wMPNo[0]);
+					pSysPara->DiffCfg.DiffRule[byI].wMPNo[1] = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wMPNo[1]);
+					pSysPara->DiffCfg.DiffRule[byI].dwMM = (uint32)(Bcd2Bin(pCSG_E00008FF->diff_arry[byI].arrDifAlmAbs[0])+Bcd2Bin(pCSG_E00008FF->diff_arry[byI].arrDifAlmAbs[1])*100+Bcd2Bin(pCSG_E00008FF->diff_arry[byI].arrDifAlmAbs[2])*10000);
+					pSysPara->DiffCfg.DiffRule[byI].wRR = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wDiffRateAlmThreshold);
+					pSysPara->DiffCfg.DiffRule[byI].wSS = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wDiffRateAlmRecThreshold);
+				}
+			}
+			memcpy(pSysPara->DiffCfg.byTag,pCSG_E00008FF->diff_sta.arrDiffTag,sizeof(pSysPara->DiffCfg.byTag));
+		}
+		else
+			memset(&pSysPara->DiffCfg,0,sizeof(TDiffCfg));
+		MemFree(pData);
+	}
+}
+
+static void _default_userDic(void)
+{
+	dataCenter_AddUserDic(default_user_dic,(uint8)ArraySize(default_user_dic),NULL,0);
+}
+
+void VerCheck(void)
+{//版本变更检查
+	DBC_WRITEDATA_T dbWr;
+	DBC_READDATA_T dbRd;
+	DBC_READDATA_RESP_T *pNormal;
+	uint8 verbuf_old[64] = {0};
+	uint8 verbuf_new[6] = {0};
+	BOOL bRc = FALSE;
+    uint32 dwVersion = (uint32)ASCII2INTEX(APP_VERSION,strlen(APP_VERSION));
+	
+	memcpy(verbuf_new,(uint8*)&dwVersion,sizeof(uint32));
+	SET_DBC_ReadData_T(&dbRd,0,0x04,0xE0000B01);
+    if( dataCenter_ReadNormalData(&dbRd, verbuf_old, sizeof(verbuf_old)) )
+	{
+		pNormal = (DBC_READDATA_RESP_T *)verbuf_old;
+		if(pNormal->dataitem.datalen != 6)
+			bRc = TRUE;
+		else if(memcmp(pNormal->dataitem.databuf,verbuf_new,6) != 0)
+			bRc = TRUE;
+	}
+	else
+		bRc = TRUE;
+	if(bRc)
+	{//变更
+		SET_DBC_WriteData_T(&dbWr,0,4,0xE0000B01,6,verbuf_new);
+		dataCenter_WriteNormalData(&dbWr,NULL,0);
+#if(MUSER == MAR_YUN_NAN)
+		InitTaskParas(FALSE);
+		os_Sleep(100);
+		InitTaskParas(FALSE);
+#elif (MUSER == MAR_SHEN_ZHEN)
+		{
+			DBC_WRITEDATA_T dbWrArry[2];
+			TCSG_E0800032 tbc;
+			TCSG_E000120C tctl;
+			uint8 arrynum=0;
+
+			tbc.bc_fun = 1;
+			tbc.bb_cycle = MW(0,0x15);
+			dbWrArry[arrynum].metid = 0;
+			dbWrArry[arrynum].afn = 0x04;
+			dbWrArry[arrynum].dataid = 0xE0800032;
+			dbWrArry[arrynum].datalen = sizeof(TCSG_E0800032);
+			dbWrArry[arrynum].pdatabuff = (uint8*)&tbc;
+			arrynum++;
+
+			//曲线采集完整率保障模式功能控制参数
+			tctl.data_yy = 0x01;
+			tctl.func_zz = 0x01;
+			dbWrArry[arrynum].metid = 0;
+			dbWrArry[arrynum].afn = 0x04;
+			dbWrArry[arrynum].dataid = 0xE000120C;
+			dbWrArry[arrynum].datalen = sizeof(TCSG_E000120C);
+			dbWrArry[arrynum].pdatabuff = (uint8*)&tctl;
+			arrynum++;
+			dataCenter_mult_WriteNormalData(dbWrArry,arrynum,NULL,0);
+			app_Trace("version change !!!");
+		}
+#endif
+
+#if(APP_SEL == APP_STTU)
+#if(MUSER == MAR_GUANG_DONG)
+		if(0x010030 == dwVersion)
+		{//数据共享导致数据中心异常，此处关闭数据共享
+			uint8 dataShare = 1;
+
+			SET_DBC_WriteData_T(&dbWr,0,4,0xEFFFFFF6,1,&dataShare);
+			dataCenter_WriteNormalData(&dbWr,NULL,0);
+		}
+#endif
+#endif
+	}
+}
+
+static void _system_check(void)
+{
+	//版本变更检查
+	VerCheck();
+	//重置部分任务时间，重新执行
+    task_check_clear_startup();  
+	{//删除文件（老程序创建，已不使用）
+		char szName[120]={0};
+		
+		GetFileFullName("taskrun.dat",szName);
+		if(FileIsExist(szName))
+			FileDelete(szName);
+	}
+}
+
+void InitSystem(void)
+{
+	TCsgCfg *pSys=pGetCsgCfg();
+	uint32 dwOffset=0;
+
+	InitHisBuf();
+//	InitSysData(); //放到前面初始化
+	InitAlm();
+	//检查参数缓冲区大小
+    dwOffset = sys_GetDataIdOffset(PARA_SYS0,UNLIGAL_DI);
+	if(dwOffset >= (uint32)(sizeof(pSys->BaseBuffer) - 2048))
+	{
+		app_Trace("buffer len warning %d / %d !!!",dwOffset,sizeof(pSys->BaseBuffer)); 
+	}
+	//加载文件参数
+	InitSysPara();
+	InitOTPCfg();
+	//加载数据库参数
+	LoadDbasePara();
+	//测量点数据初始化
+	mpDataInit();
+	ccoInfoInit();
+	InitCSGTaskData();
+	InitTaskRunInfo();
+	ctrlInit();
+	//初始化实时数据
+	LoadDbaseReal();
+	//检查默认配置任务
+	DefTaskCheck(TRUE);
+	//添加默认字典
+	_default_userDic();
+	//加载差动配置参数
+	InitDiffPara();
+	//系统启动过程中，一些必要检查
+	_system_check();
+	//端口授权
+	init_safeMonitor();
+}
+
+static int _AddPort(uint32 dwPortID,UCommInfo *pComInfo)
+{
+int nPortNo=(int)wPortNum;
+TPort *pPort;
+
+	if(NULL == gpPorts)
+		return -1;
+	if(wPortNum >= MAX_VPORT_NUM )
+		return -1;
+	pPort	= &gpPorts[wPortNum];
+	wPortNum++;
+	pPort->wPortType= HIWORD(dwPortID);
+	pPort->wPortNo	= LOWORD(dwPortID);
+	memcpy(&pPort->Info,pComInfo,sizeof(UCommInfo));
+	return nPortNo;
+}
+
+uint8 GetGlobalPortIndex(uint32 dwPortID)
+{
+	uint8 i;
+	for(i=0; i<MAX_VPORT_NUM; i++)
+	{
+		if((gpPorts[i].wPortType == HIWORD(dwPortID))
+			&& (gpPorts[i].wPortNo == LOWORD(dwPortID)))
+		{
+			return i;
+		}
+	}
+	return 0xFF;
+}
+
+static BOOL _GetDeviceCfg(uint32 dwDevID,TDeviceCfg *pCfg)
+{
+	return FALSE;
+}
+
+static uint32 _GetRealDevNum(uint32 dwPortID)
+{//根据端口ID获得该端口下所挂设备的个数
+	return 1;
+}
+
+static BOOL _GetRealDev(uint32 dwPortID,uint32 dwNo,uint32 *pdwDevID)
+{//根据端口ID获得该端口下第dwNo个设备信息
+	return FALSE;
+}
+
+void installRS485Tasks(void)
+{//485端口安装采集任务
+	TTKI tki;
+	uint32 dwPortID;
+	TPort *pPort;
+	UCommInfo info={0};
+	TMasterPara *pPara;
+	int nPortNo;
+	uint8 i;
+	char szName[32]={0};
+	uint8 Rs485NoArry[]={1,2,4,5,6,7};
+
+	for(i=0;i<ArraySize(Rs485NoArry);i++)
+	{
+		dwPortID	= MDW2(PORT_SERIAL,Rs485NoArry[i]);
+		info.Serial.byCharSize	= 8;
+		info.Serial.dwBaud		= 9600;
+		info.Serial.dwFlags		= 0x20;
+#if(!MOS_MSVC)
+		info.Serial.byType		= MT_UART_MANG;
+#endif
+#if(MOS_MSVC)
+		info.Serial.byType = MT_UART_MANG;
+#endif
+		info.Serial.fGetSerDevName = NULL;
+		info.Serial.byMode = MODE_MASTER; //主模式
+		nPortNo		= _AddPort(dwPortID,&info);
+		if(nPortNo >= 0)
+		{
+			tki.bNoDetached	= NO;
+			tki.ifTaskEntry	= (FV_H)TK_BaseMaster;
+			tki.iPri		= TP_NORMAL;
+			tki.idwStackSize= 0x30000;
+			tki.iArg		= (HPARA)(size_t)nPortNo;
+			sprintf(szName,"Master%d",Rs485NoArry[i]);
+			tki.iszName		= szName;
+			pPara	= MemAlloc(sizeof(TMasterPara));
+			// 			pPara->wUsrType		= gVars.byUsrType;
+			pPara->fGetGyInfo	= (FB_DH)GetMGyInfo;
+			pPara->fGetDeviceCfg= (FB_DH)_GetDeviceCfg;
+			pPara->fGetRealDevNum= _GetRealDevNum;
+			pPara->fGetRealDev	= (FB_DDH)_GetRealDev;
+			// 			pPara->wMaxDevNum	= MAX_MP_RS485;
+			pPort	= pGetPort((uint8)nPortNo);
+			pPort->hPara	= pPara;
+			os_tkInstall(&tki);
+		}
+	}
+}
+
+void installPlcTasks(void)
+{//载波端口安装采集任务
+	TTKI tki;
+	uint32 dwPortID;
+	TPort *pPort;
+	UCommInfo info={0};
+	TMasterPara *pPara;
+	int nPortNo;
+	char szName[32]={0};
+
+	dwPortID	= MDW2(PORT_SERIAL,PORT_PLC_NO);
+	info.Serial.byCharSize	= 8;
+	info.Serial.dwBaud		= 9600;
+	info.Serial.dwFlags		= 0x20;
+#if(!MOS_MSVC)
+	info.Serial.byType		= MT_UART_MANG;
+#endif
+#if(MOS_MSVC)
+	info.Serial.byType = MT_UART_MANG;
+#endif
+	info.Serial.fGetSerDevName = NULL;
+	info.Serial.byMode = MODE_MASTER; //主模式
+	nPortNo		= _AddPort(dwPortID,&info);
+	if(nPortNo >= 0)
+	{
+		tki.bNoDetached	= NO;
+		tki.ifTaskEntry	= (FV_H)TK_BaseMaster;
+		tki.iPri		= TP_NORMAL;
+		tki.idwStackSize= 0x30000;
+		tki.iArg		= (HPARA)(size_t)nPortNo;
+		sprintf(szName,"Master%d",PORT_PLC_NO);
+		tki.iszName		= szName;
+		pPara	= MemAlloc(sizeof(TMasterPara));
+		// 			pPara->wUsrType		= gVars.byUsrType;
+		pPara->fGetGyInfo	= (FB_DH)GetMGyInfo;
+		pPara->fGetDeviceCfg= (FB_DH)_GetDeviceCfg;
+		pPara->fGetRealDevNum= _GetRealDevNum;
+		pPara->fGetRealDev	= (FB_DDH)_GetRealDev;
+		// 			pPara->wMaxDevNum	= MAX_MP_RS485;
+		pPort	= pGetPort((uint8)nPortNo);
+		pPort->hPara	= pPara;
+		os_tkInstall(&tki);
+	}
+}
+
+void _installMasterTasks(void)
+{
+	installRS485Tasks();
+	installPlcTasks();
+}
+
+static BOOL _GetRS232DevName(uint32 dwPortNo,HPARA hName)
+{
+#if(MOS_MSVC)
+	sprintf((char*)hName,"/dev/ttyS7");
+#else
+	sprintf((char*)hName,"uart232");
+#endif
+	return TRUE;
+}
+
+static void _InitSlavePara(TPort *pPort,TSlavePara *pPara)
+{
+	memset(pPara,0,sizeof(TSlavePara));
+	pPara->fGetGyInfo	= (FB_DH)GetSGyInfo;
+	if((pPort->wPortNo == PORT_N01_NO) || (pPort->wPortNo == PORT_N02_NO))
+	{//拨号网络
+		pPara->fAddSta	= (FV_DD)sys_AddSta;
+	}
+}
+
+static void _startSlaveTask(char *szTaskName,HPARA hPara)
+{
+	TTKI tki={0};
+
+	tki.bNoDetached	= NO;
+	tki.ifTaskEntry	= (FV_H)TK_CSG2019;
+	tki.iPri		= TP_NORMAL;
+	tki.idwStackSize= 0x40000;
+	tki.iArg		= hPara;
+	tki.iszName		= szTaskName;
+	os_tkInstall(&tki);
+}
+
+void _installSlaveTasks(void)
+{
+	uint32 dwPortID;
+	TSlavePara *pPara;
+	TPort *pPort;
+	UCommInfo info={0};
+	int i,nPortNo;
+
+	//启动终端RS485-3维护口
+	dwPortID	= MDW2(PORT_SERIAL,PORT_RS3_NO);
+	info.Serial.byType		= MT_UART_MANG;
+	info.Serial.byCharSize	= 8;
+	info.Serial.dwBaud		= 9600;
+	info.Serial.dwFlags		= 0x20;
+	info.Serial.fGetSerDevName = (FB_DH)_GetRS232DevName;
+	info.Serial.byMode = MODE_SLAVE; //从模式
+	nPortNo		= _AddPort(dwPortID,&info);
+	if(nPortNo >= 0)
+	{
+		pPara	= MemAlloc(sizeof(TSlavePara));
+		pPort	= pGetPort((uint8)nPortNo);
+		pPort->hPara	= pPara;
+		_InitSlavePara(pPort,pPara);
+		{
+			pPara->gyNum		= 2;
+			pPara->gyTab[0]		= 2;//
+			pPara->gyTab[1]		= 0;
+		}
+		pPara->dwTickPeriod	= 0;
+		pPara->byRetryNum	= 0;
+		pPara->EnUp			= 0;
+		_startSlaveTask("Slave485",(HPARA)(size_t)nPortNo);
+	}
+	//启动蓝牙口
+	for(i=0; i<2; i++)
+	{
+		dwPortID	= MDW2(PORT_SERIAL,9+i);
+		info.Serial.byType		= MT_UART_MANG;
+		info.Serial.byCharSize	= 8;
+		info.Serial.dwBaud		= 9600;
+		info.Serial.dwFlags		= 0x20;
+		info.Serial.fGetSerDevName = NULL;
+		info.Serial.byMode = MODE_SLAVE; //从模式
+		nPortNo		= _AddPort(dwPortID,&info);
+		if(nPortNo >= 0)
+		{
+			pPara	= MemAlloc(sizeof(TSlavePara));
+			pPort	= pGetPort((uint8)nPortNo);
+			pPort->hPara	= pPara;
+			_InitSlavePara(pPort,pPara);
+			{
+				pPara->gyNum		= 2;
+				pPara->gyTab[0]		= 2;//
+				pPara->gyTab[1]		= 0;
+			}
+			pPara->dwTickPeriod	= 0;
+			pPara->byRetryNum	= 0;
+			pPara->EnUp			= 0;
+			_startSlaveTask("SlaveBLE",(HPARA)(size_t)nPortNo);
+		}
+	}
+	//启动上行端口1
+	dwPortID	= MDW2(PORT_SERIAL,11);
+	info.Serial.byType		= MT_UART_MANG;
+	info.Serial.byCharSize	= 8;
+	info.Serial.dwBaud		= 9600;
+	info.Serial.dwFlags		= 0x20;
+	info.Serial.fGetSerDevName = NULL;
+	info.Serial.byMode = MODE_SLAVE; //从模式
+	nPortNo		= _AddPort(dwPortID,&info);
+	if(nPortNo >= 0)
+	{
+		pPara	= MemAlloc(sizeof(TSlavePara));
+		pPort	= pGetPort((uint8)nPortNo);
+		pPort->hPara	= pPara;
+		_InitSlavePara(pPort,pPara);
+		{
+			pPara->gyNum		= 2;
+			pPara->gyTab[0]		= 2;//
+			pPara->gyTab[1]		= 0;
+		}
+		pPara->dwTickPeriod	= 0;
+		pPara->byRetryNum	= 0;
+		pPara->EnUp			= 0;
+		_startSlaveTask("SlaveN1",(HPARA)(size_t)nPortNo);
+	}
+
+	//启动上行端口2
+	dwPortID	= MDW2(PORT_SERIAL,12);
+	info.Serial.byType		= MT_UART_MANG;
+	info.Serial.byCharSize	= 8;
+	info.Serial.dwBaud		= 9600;
+	info.Serial.dwFlags		= 0x20;
+	info.Serial.fGetSerDevName = NULL;
+	info.Serial.byMode = MODE_SLAVE; //从模式
+	nPortNo		= _AddPort(dwPortID,&info);
+	if(nPortNo >= 0)
+	{
+		pPara	= MemAlloc(sizeof(TSlavePara));
+		pPort	= pGetPort((uint8)nPortNo);
+		pPort->hPara	= pPara;
+		_InitSlavePara(pPort,pPara);
+		{
+			pPara->gyNum		= 2;
+			pPara->gyTab[0]		= 2;//
+			pPara->gyTab[1]		= 0;
+		}
+		pPara->dwTickPeriod	= 0;
+		pPara->byRetryNum	= 0;
+		pPara->EnUp			= 0;
+		_startSlaveTask("SlaveN2",(HPARA)(size_t)nPortNo);
+	}
+}
+
+
+/*************************************************************
+*	函 数 名 : mdeviceTask
+*	函数功能 : 添加模组任务
+*	处理过程 :
+*	备    注 :
+*	作    者 : crazy
+*	时    间 : 2024年8月25日
+*	返 回 值 : BOOL
+*	参数说明 : uint8 index,uint8 *name
+*************************************************************/
+void mdeviceTask(char *taskName,HPARA hPara)
+{
+	TTKI tki;
+
+	memset(&tki,0,sizeof(TTKI));
+	tki.bNoDetached	= NO;
+	tki.ifTaskEntry	= (FV_H)TK_mdeviceTask;
+	tki.iPri		= TP_NORMAL;
+	tki.idwStackSize= 0x2000;
+	tki.iArg		= hPara;
+	tki.iszName		= taskName;
+	os_tkInstall(&tki);
+}
+
+/*************************************************************
+*	函 数 名 : _mdevice_dataName
+*	函数功能 : 获取数据通道名称
+*	处理过程 :
+*	备    注 :
+*	作    者 : crazy
+*	时    间 : 2024年8月25日
+*	返 回 值 : BOOL
+*	参数说明 : uint8 index,uint8 *name
+*************************************************************/
+static BOOL _mdevice_dataName(uint8 index,uint8 *name)
+{
+	if(index<13)
+		return FALSE;
+	index -= 13;
+	return module_getHalName(index,name);
+}
+/*************************************************************
+*	函 数 名 : Init_mdeviceTask
+*	函数功能 : 初始化模组任务
+*	处理过程 :
+*	备    注 :
+*	作    者 : 张东
+*	时    间 : 2022年1月8日
+*	返 回 值 : void
+*	参数说明 : void
+*************************************************************/
+void Init_mdeviceTask(void)
+{
+	UCommInfo ComInfo;
+	TMasterPara *pPara;
+	uint32 dwPortID;
+	uint32 nPortNo;
+	TPort *pPort;
+	char szName[11];
+	uint16 i;
+
+	memset(&ComInfo,0,sizeof(UCommInfo));
+	ComInfo.Serial.byCharSize	= 8;
+	ComInfo.Serial.dwBaud		= 115200;
+	ComInfo.Serial.dwFlags		= 0x20;
+	ComInfo.Serial.byType		= MT_485;
+	ComInfo.Serial.fGetSerDevName = (FB_DH)_mdevice_dataName;
+	for (i=0;i<MAX_MODULE_NUM;i++)
+	{
+		dwPortID	= MDW2(PORT_SERIAL, MW(0,13+i));
+		nPortNo		= _AddPort(dwPortID,&ComInfo);
+		if(nPortNo >= 0)
+		{
+			pPara	= MemAlloc(sizeof(TMasterPara));
+			pPort	= pGetPort((uint8)nPortNo);
+			pPort->hPara	= (HPARA)pPara;
+			snprintf(szName,11,"module%d",i+1);
+			mdeviceTask(szName,(HPARA)(size_t)nPortNo);
+		}
+	}
+}

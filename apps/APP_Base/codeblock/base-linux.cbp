@@ -1,0 +1,652 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<CodeBlocks_project_file>
+	<FileVersion major="1" minor="6" />
+	<Project>
+		<Option title="base_silu" />
+		<Option pch_mode="2" />
+		<Option compiler="arm-linux-gnueabihf" />
+		<Build>
+			<Target title="Debug">
+				<Option output="bin/Debug/silu/sys.base" prefix_auto="0" extension_auto="0" />
+				<Option object_output="obj/Debug/" />
+				<Option type="1" />
+				<Option compiler="arm-linux-gnueabihf" />
+				<Option projectLibDirsRelation="-1" />
+				<Compiler>
+					<Add option="-s" />
+					<Add directory="../include" />
+					<Add directory="../../../flat/include" />
+					<Add directory="../../flat_mzh/include" />
+					<Add directory="../../flat_mzh/Drivers" />
+					<Add directory="../../flat_mzh/Drivers/Gpio" />
+					<Add directory="../../../protocol/MDLT645" />
+				</Compiler>
+				<Linker>
+					<Add option="-L../../libs" />
+					<Add option="-Wl,-rpath=/lib/hal_lib" />
+					<Add option="-Wall -O" />
+					<Add option="-g" />
+					<Add library="m" />
+					<Add library="mosquitto" />
+					<Add library="pthread" />
+					<Add library="hd" />
+					<Add library="dl" />
+				</Linker>
+				<ExtraCommands>
+					<Add after="arm-linux-gnueabihf-strip bin/Debug/silu/sys.base" />
+				</ExtraCommands>
+			</Target>
+		</Build>
+		<Compiler>
+			<Add option="-Wall" />
+		</Compiler>
+		<Unit filename="../../../flat/sys/cJSON.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/df_sprintf.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/file.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/func.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/gdw698base.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/md5.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/memdrv.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/mqttdaemon.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/os.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/trace.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/usrtime.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../flat/sys/watch.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../protocol/MDLT645/MCSG645.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../protocol/MDLT645/mdlt645fun.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../protocol/proTab.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/EtherNet/CSocket.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/EtherNet/NetEntry.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/Serial/misi.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/Drivers/Serial/serial.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/GDW698/md5.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/GDW698/md5.h" />
+		<Unit filename="../../flat_mzh/gy/Slave.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/gy/flags.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/gy/gyFuncs.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/gy/port.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/include/hal.h" />
+		<Unit filename="../../flat_mzh/lcdCtrl/AckMsgBox.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/LcdDrv.h" />
+		<Unit filename="../../flat_mzh/lcdCtrl/button.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/checkbox.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/curve.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/edit.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/keyboard.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/lcd_base.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/lcd_txt.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/lcdcfg.h" />
+		<Unit filename="../../flat_mzh/lcdCtrl/lcdflat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/lcdflat.h" />
+		<Unit filename="../../flat_mzh/lcdCtrl/lcdsdk.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/list.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/menu.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/msgbox.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/screen.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/selectbox.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/win.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/lcdCtrl/win.h" />
+		<Unit filename="../../flat_mzh/sys/Sappmanager.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/SdataCenter.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/Sdistributor.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/Sdnlink.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/Smapmanager.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/Smessage.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/Smeter.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/Ssecurity.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/Suplink.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/btManager.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/func_mzh.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../flat_mzh/sys/ttuBase.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../device/blueTooth.h" />
+		<Unit filename="../device/devCom.h" />
+		<Unit filename="../device/wireLess.h" />
+		<Unit filename="../lcd/HPLC/HPLCAreaRecognize.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/HPLC/HPLCExportData.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/HPLC/HPLCModAssetManage.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/HPLC/HPLCModLoadCurve.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/HPLC/HPLCPhaseRecognize.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/HPLC/HPLCSetTime.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuDataQuery.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuEnergyQuality.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuEventRecord.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuHplcCtrl.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuLosCurERC.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuMpStatus.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuOutPhrERC.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuParaFix.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuPdManager.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuPdSetPort.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuPowerCutSta.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuResetInit.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuSysMangPara.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuSysSet.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuUserDefine.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Menu/MenuVolERC.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/AddMeter.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/CallMeterData.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetAlarmNo.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetCommPara.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetDMattr.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetESAMFunc.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetErcInfo.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetHplcCurv.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetHplcHz.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetJLPara.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetLCD.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetLimit.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetMacAddr.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetOperator.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetPassword.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetPdChannel.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetPdSetPort.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetPdShare.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetPortMonitor.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetTerminalNo.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetTestChanel.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/Setting/SetTime.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewAlarmInfo.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewCtrl.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewCurve.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewEnergyMonitor.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewEsamInfo.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewEvent.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewFailList.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewMPDayData.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewMPDirData.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewMPHisData.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewMPMonData.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewMPRealData.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewMPStatus.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewModule.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewMsgServer.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewMsginfo.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewPdInfo.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewPowerCutSta.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewReadingSta.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewSigBat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewSysUsage.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewVersion.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/lcd_main.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_CycleDisplay.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_Selecttime.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_SetCycleDisp.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_USBFunc.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_checkpass.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_desktop.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_gprspara.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_meterFunc.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_meterselectmp.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/std_reset.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN00.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN00.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN02.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN04.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN04.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN06.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN0A.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN0A.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN0C.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN0C.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN0D.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN0D.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN0E.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN0E.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN0F.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN0F.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN10.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN10.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN12.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN12.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN13.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN13.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN14.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN15.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN15.h" />
+		<Unit filename="../sys/CSG2019/CSG2019AFN17.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019AFN17.h" />
+		<Unit filename="../sys/CSG2019/CSG2019Alm.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019DDef.h" />
+		<Unit filename="../sys/CSG2019/CSG2019DSDef.h" />
+		<Unit filename="../sys/CSG2019/CSG2019Event.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019Func.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSG2019/CSG2019Func.h" />
+		<Unit filename="../sys/CSG2019/CSG2019TDef.h" />
+		<Unit filename="../sys/CSG2019/CSG2019TaskFunc.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSGRouter/router.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSGRouter/router.h" />
+		<Unit filename="../sys/Ctrl/ctrlBase.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Ctrl/dualChannel.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Ctrl/flexible.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Ctrl/northFunc.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Ctrl/ykdaemon.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/CSG/mpCSGEvent.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/CSG/mpCSGReal.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/CSG/sysCSGFuncs.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/CSG/taskCSGReal.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/ctrlReal.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/mpReal.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/mphis.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/sysai.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/sysaihis.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Func/transproxy.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Para/ctrlPara.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Para/mpPara.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/Para/sysPara.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Dbase/dbf.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/HarmApp/plugplay.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Mapi/MServer.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Mapi/MServer.h" />
+		<Unit filename="../sys/Module/batteryModule.h" />
+		<Unit filename="../sys/Module/moduleDaemon.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Module/moduleDev.h" />
+		<Unit filename="../sys/Module/moduleDevice.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Module/moduleInfo.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Module/ykModule.h" />
+		<Unit filename="../sys/Module/yxModule.h" />
+		<Unit filename="../sys/app_log.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/app_zlog.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/appdaemon.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/base_master.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/base_master.h" />
+		<Unit filename="../sys/base_slave.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/config.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/csgFunc.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/dbTask.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/gvars.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/gydbase.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/jc.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/myBspfuncs.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/pdShare.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/root.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/security.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/sysdaemon.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/systemFunc.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/yxdaemon.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Extensions>
+			<lib_finder disable_auto="1" />
+		</Extensions>
+	</Project>
+</CodeBlocks_project_file>

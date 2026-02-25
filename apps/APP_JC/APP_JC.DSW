@@ -1,0 +1,104 @@
+Microsoft Developer Studio Workspace File, Format Version 6.00
+# WARNING: DO NOT EDIT OR DELETE THIS WORKSPACE FILE!
+
+###############################################################################
+
+Project: "App_jc"=".\App_jc.dsp" - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "Apps"="..\Apps.dsp" - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name flat
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name Flat_MZH
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name Protocol
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name VCLib
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name App_jc
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "Flat_MZH"="..\Flat_MZH\Flat_MZH.dsp" - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "Protocol"="..\..\Protocol\Protocol.dsp" - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "VCLib"="..\..\vcLib\VCLib.dsp" - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "flat"="..\..\Flat\flat.dsp" - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Global:
+
+Package=<5>
+{{{
+}}}
+
+Package=<3>
+{{{
+}}}
+
+###############################################################################
+
