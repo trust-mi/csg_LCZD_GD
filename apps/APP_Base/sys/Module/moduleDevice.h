@@ -134,6 +134,11 @@ typedef struct
 
 typedef TMDEC004503 TMDEC004601;
 
+typedef struct
+{
+	uint8	remaintime;	//放电剩余时间
+}PACK TMDEC004520;
+
 #pragma pack()
 
 typedef struct 

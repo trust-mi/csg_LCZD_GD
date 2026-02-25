@@ -17,6 +17,7 @@
 void ViewPowerStatis(void);
 void ViewProgramStatus(void);
 void ViewYXstat();
+static void ViewTerminalStatusWord(int nPage);
 static void ViewNetStatus(int nPage);
 static void ViewSysInfo(int nPage);
 static void ViewLocalModuleInfo(void);
@@ -75,7 +76,12 @@ void OnPaint(HPARA hPara,int nPage)
 	{
 	case LCD_VS_NET:		ViewNetStatus(nPage);	break;
 	case LCD_VS_SYS:		ViewSysInfo(nPage);		break;
-	case LCD_VS_STST:		ViewYXstat();			break;
+	case LCD_VS_STST:
+#if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
+		ViewTerminalStatusWord(nPage);	break;
+#else
+		ViewYXstat(); break;
+#endif
 	case LCD_VS_PC:			ViewPowerStatis();		break;
 	case LCD_VS_MODUINFO:	ViewLocalModuleInfo();	break;
 	case LCD_VS_PROG_STA:	ViewProgramStatus();	break;
@@ -424,6 +430,43 @@ char szTmp[4];
 		}
 		DF_sprintf(pCfg->Buf[byInd++],szTitle);
 		DF_sprintf(pCfg->Buf[byInd++],szStat);
+	}
+}
+
+void ViewTerminalStatusWord(int nPage)
+{
+	TWin *pWin=GetActiveWin();
+	TLcdViewInfo *pCfg=(TLcdViewInfo *)(((size_t)pWin->hWinVar)+ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
+	uint8 status = 0;
+	uint8 nIndx = 0;
+	
+	SetPageMax(2);
+	SetTxtStyle(0,PS_WIN_LEFT);
+	//	SetLineInfo( FONT16, 1 );
+	if (nPage == 0)
+	{
+		SetStatus(0,PS_WIN_CENT,"遥信状态");
+		status = LOBYTE(sysTerStatus());
+		DF_sprintf(pCfg->Buf[nIndx++], "计量    柜: %s", status&BIT0?"门开":"门闭" );
+		DF_sprintf(pCfg->Buf[nIndx++], "端子    盖: %s", status&BIT1?"门开":"门闭" );
+		DF_sprintf(pCfg->Buf[nIndx++], "本      体: %s", status&BIT2?"门开":"门闭" );
+		DF_sprintf(pCfg->Buf[nIndx++], "第一轮开关: %s", status&BIT3?"合":"分" );
+		DF_sprintf(pCfg->Buf[nIndx++], "第二轮开关: %s", status&BIT4?"合":"分" );
+		DF_sprintf(pCfg->Buf[nIndx++], "第三轮开关: %s", status&BIT5?"合":"分" );
+		DF_sprintf(pCfg->Buf[nIndx++], "第四轮开关: %s", status&BIT6?"合":"分" );
+	}
+	else if(nPage == 1)
+	{
+		SetStatus(0,PS_WIN_CENT,"遥控状态");
+		status = HIBYTE(sysTerStatus());
+		DF_sprintf(pCfg->Buf[nIndx++], "电控  状态: %s", status&BIT0?"投入":"解除" );
+		DF_sprintf(pCfg->Buf[nIndx++], "功控  状态: %s", status&BIT1?"投入":"解除" );
+		DF_sprintf(pCfg->Buf[nIndx++], "遥控  状态: %s", status&BIT2?"投入":"解除" );
+		DF_sprintf(pCfg->Buf[nIndx++], "第一轮开关: %s", status&BIT3?"合":"分" );
+		DF_sprintf(pCfg->Buf[nIndx++], "第二轮开关: %s", status&BIT4?"合":"分" );
+		DF_sprintf(pCfg->Buf[nIndx++], "第三轮开关: %s", status&BIT5?"合":"分" );
+		DF_sprintf(pCfg->Buf[nIndx++], "第四轮开关: %s", status&BIT6?"合":"分" );
+		DF_sprintf(pCfg->Buf[nIndx++], "保电  状态: %s", status&BIT7?"投入":"解除" );
 	}
 }
 

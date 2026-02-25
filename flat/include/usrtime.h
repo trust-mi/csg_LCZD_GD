@@ -98,6 +98,7 @@ long TimeComp(TTime *pT1,TTime *pT2);
 uint32 GetMonMins(TTime *pTime);
 uint32 GetMonRunTime(TTime *pTime);
 
+int32 GetDiffTime(uint32 secs);
 void MSec2Time(uint64 MSeconds, TTime *pT);
 uint64 Time2MSec(TTime *pT);
 uint32 GetSec(void);

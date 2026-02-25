@@ -273,12 +273,13 @@ void write_frozen_data(uint16 mpno, uint32 frozentime, uint32 id, uint8 *pBuf, u
 			val[byI] = 0.0;
 		}
 	}
-    db_WriteFrozenData(mpno, frozentime, config->item_count, (char**)config->names, val, 0);
 	if (config->data_type == MTP_DCI)
 		db_WriteFrozenData(mpno, frozentime, config->item_count, (char**)config->names, val, 1);
+	else
+		db_WriteFrozenData(mpno, frozentime, config->item_count, (char**)config->names, val, 0);
 }
 
-void write_real_nmdata(void)
+void write_real_nmdata(void)                                                
 {
 	TNodeAsset *pNodeInfo = pGetNodeInfoCtrl();
 	static uint16 mpno = 0;

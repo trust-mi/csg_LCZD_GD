@@ -354,7 +354,6 @@ BOOL popMsgShow(void)
 		return FALSE;
 
 	pInfo->showCount += 1;
-//	printf("count %d show %d proKey %x\n",pInfo->showCount,pInfo->showTime,pSysData->Program.byStatus);
 	if((pInfo->showCount > pInfo->showTime)||((int)pInfo->showCount < 0)
 		||((pSysData->Program.byStatus==0x5A)&&((uint32)(GetMSecs()-dwLastKeyTime) < 10000))
 		)

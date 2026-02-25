@@ -145,6 +145,12 @@ typedef struct _DATA_PHANGLE_T{
 	int32   ph_angle_val[3];
 }DATA_PHANGLE_T;
 
+/** @brief 频率数据定义	 */
+typedef struct _DATA_FREQ_T{
+	uint8   validflag;
+	uint16   freq_val[1];
+}DATA_FREQ_T;
+
 /** @brief 曲线电能数据定义（4个）	 */
 typedef struct _DATA_CURV_N4_T{
 	uint8   validflag;
@@ -340,6 +346,7 @@ typedef union
 	DATA_CURR_T       dct;
 	DATA_PWR_T        dpt;
 	DATA_FACTOR_T     dft;
+	DATA_FREQ_T		  dht;
 	DATA_CURV_N4_T    den4t;
 	DATA_HP_CURV_N4_T dhn4t;
 	DATA_VOL_STA_T	  dvolsta;

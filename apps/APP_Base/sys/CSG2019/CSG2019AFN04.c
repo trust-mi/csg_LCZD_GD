@@ -23,6 +23,7 @@ static BOOL ondeal_CSGYxCtrl(uint16 mNo,uint32 dataid,uint8 *pData);
 extern BOOL ondeal_CSGTaskSet(uint16 mNo,uint32 dataid,uint8 *pData);
 extern BOOL ondeal_CSGEventSet(uint16 mNo,uint32 dataid,uint8 *pData);
 static BOOL ondeal_CSGDiff(uint16 mNo,uint32 dataid,uint8 *pData);
+static BOOL ondeal_CSGOverLoad(uint16 mNo,uint32 dataid,uint8 *pData);
 static BOOL ondeal_CSGFlTm(uint16 mNo,uint32 dataid,uint8 *pData);
 static BOOL syschk_comParam(uint16 mNo,uint32 dataid,uint8 *pData);
 #ifdef FUNC_FLEXIBLE_CTRL
@@ -48,7 +49,9 @@ extern void saveOTPCfg(void);
 extern void task_reset_starttime(uint16 taskno,CSG_METER_T *p_mp,uint16 ptno);
 extern uint8 Tx_M645_07_BroadCast(TBroadTime *pBroadTime,uint8 *pBuf);
 extern void fresh_door(uint8 status);
-extern void DiffAlarmJcInit(uint8 id,uint32 dataId);
+extern void fresh_batPower(uint8 flag);
+extern void mpTime_setTime(int32 diffTime);
+extern void diffAlarmJcInit(uint8 id,uint32 dataId);
 #ifdef FUNC_DATASHARE
 extern uint8 regflag;
 extern uint8 guidflag;
@@ -107,8 +110,8 @@ const TFunction_dataset  csg_func_dataset[]={
 	{0xE0000162,0xE0000162,sizeof(TCSG_E0000162),sizeof(TCSG_E0000162),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0000163,0xE0000163,sizeof(TCSG_E0000163),sizeof(TCSG_E0000163),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	//A.8、阈值参数
-	{0xE0000180,0xE0000180,sizeof(TCSG_E0000180),sizeof(TCSG_E0000180),0x01,0x01,PARA_SYS0,1,1,NULL,NULL},
-	{0xE0000181,0xE0000181,sizeof(TCSG_E0000181),sizeof(TCSG_E0000181),0x01,0x02,PARA_SYS0,1,1,NULL,NULL},
+	{0xE0000180,0xE0000180,sizeof(TCSG_E0000180),sizeof(TCSG_E0000180),0x01,0x01,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGOverLoad},
+	{0xE0000181,0xE0000181,sizeof(TCSG_E0000181),sizeof(TCSG_E0000181),0x01,0x02,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGOverLoad},
 	{0xE0000182,0xE0000182,sizeof(TCSG_E0000182),sizeof(TCSG_E0000182),0x01,0x03,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0000183,0xE0000183,sizeof(TCSG_E0000183),sizeof(TCSG_E0000183),0x01,0x04,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0000184,0xE0000184,sizeof(TCSG_E0000184),sizeof(TCSG_E0000184),0x01,0x05,PARA_SYS0,1,1,NULL,NULL},
@@ -120,7 +123,7 @@ const TFunction_dataset  csg_func_dataset[]={
 	{0xE000018A,0xE000018A,sizeof(TCSG_E000018A),sizeof(TCSG_E000018A),0x01,0x0B,PARA_SYS0,1,1,NULL,NULL},
 	{0xE000018B,0xE000018B,sizeof(TCSG_E000018B),sizeof(TCSG_E000018B),0x01,0x0C,PARA_SYS0,1,1,NULL,NULL},
 	{0xE000018C,0xE000018C,sizeof(TCSG_E000018C),sizeof(TCSG_E000018C),0x01,0x0D,PARA_SYS0,1,1,NULL,NULL},
-	{0xE000018F,0xE000018F,sizeof(TCSG_E000018F),sizeof(TCSG_E000018F),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
+	{0xE000018F,0xE000018F,sizeof(TCSG_E000018F),sizeof(TCSG_E000018F),0x01,0x00,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGOverLoad},
 
 	{0xE0000190,0xE0000190,sizeof(TCSG_E0000190),sizeof(TCSG_E0000190),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0000191,0xE0000191,sizeof(TCSG_E0000191),sizeof(TCSG_E0000191),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
@@ -330,15 +333,15 @@ const TFunction_dataset  csg_func_dataset[]={
 	{0xE0800102,0xE0800102,sizeof(TCSG_E0800102),sizeof(TCSG_E0800102),0x01,0x03,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0800103,0xE0800103,sizeof(TCSG_E0800103),sizeof(TCSG_E0800103),0x01,0x04,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0800104,0xE0800104,sizeof(TCSG_E0800104),sizeof(TCSG_E0800104),0x01,0x05,PARA_SYS0,1,1,NULL,NULL},
-	{0xE0800105,0xE0800105,sizeof(TCSG_E0800105),sizeof(TCSG_E0800105),0x01,0x06,PARA_SYS0,1,1,NULL,NULL},
-	{0xE0800106,0xE0800106,sizeof(TCSG_E0800106),sizeof(TCSG_E0800106),0x01,0x07,PARA_SYS0,1,1,NULL,NULL},
+	{0xE0800105,0xE0800105,sizeof(TCSG_E0800105),sizeof(TCSG_E0800105),0x01,0x06,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGOverLoad},
+	{0xE0800106,0xE0800106,sizeof(TCSG_E0800106),sizeof(TCSG_E0800106),0x01,0x07,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGOverLoad},
 	{0xE0800107,0xE0800107,sizeof(TCSG_E0800107),sizeof(TCSG_E0800107),0x01,0x08,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0800108,0xE0800108,sizeof(TCSG_E0800108),sizeof(TCSG_E0800108),0x01,0x09,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0800109,0xE0800109,sizeof(TCSG_E0800109),sizeof(TCSG_E0800109),0x01,0x0A,PARA_SYS0,1,1,NULL,NULL},
 	{0xE080010A,0xE080010A,sizeof(TCSG_E080010A),sizeof(TCSG_E080010A),0x01,0x0B,PARA_SYS0,1,1,NULL,NULL},
 	{0xE080010B,0xE080010B,sizeof(TCSG_E080010B),sizeof(TCSG_E080010B),0x01,0x0C,PARA_SYS0,1,1,NULL,NULL},
 	{0xE080010C,0xE080010C,sizeof(TCSG_E080010C),sizeof(TCSG_E080010C),0x01,0x0D,PARA_SYS0,1,1,NULL,NULL},
-	{0xE080010F,0xE080010F,sizeof(TCSG_E080010F),sizeof(TCSG_E080010F),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
+	{0xE080010F,0xE080010F,sizeof(TCSG_E080010F),sizeof(TCSG_E080010F),0x01,0x00,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGOverLoad},
 	{0xE0800200,0xE0800200,sizeof(TCSG_E0800200),sizeof(TCSG_E0800200),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0800201,0xE0800201,sizeof(TCSG_E0800201),sizeof(TCSG_E0800201),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0800202,0xE0800202,sizeof(TCSG_E0800202),sizeof(TCSG_E0800202),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
@@ -353,7 +356,7 @@ const TFunction_dataset  csg_func_dataset[]={
 	{0xE080020C,0xE080020C,sizeof(TCSG_E080020C),sizeof(TCSG_E080020C),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE080020D,0xE080020D,sizeof(TCSG_E080020D),sizeof(TCSG_E080020D),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE080020E,0xE080020E,sizeof(TCSG_E080020E),sizeof(TCSG_E080020E),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
-	{0xE080020F,0xE080020F,sizeof(TCSG_E080020F),sizeof(TCSG_E080020F),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
+	{0xE080020F,0xE080020F,sizeof(TCSG_E080020F),sizeof(TCSG_E080020F),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},	//通道通信时间超时阈值
 	{0xE0800210,0xE0800210,sizeof(TCSG_E0800210),sizeof(TCSG_E0800210),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0800211,0xE0800211,sizeof(TCSG_E0800211),sizeof(TCSG_E0800211),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0800212,0xE0800212,sizeof(TCSG_E0800212),sizeof(TCSG_E0800212),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
@@ -398,7 +401,7 @@ const TFunction_dataset  csg_func_dataset[]={
 	{0xE0020101,0xE0020101,sizeof(TCSG_E0020101),sizeof(TCSG_E0020101),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0020102,0xE0020102,sizeof(TCSG_E0020102),sizeof(TCSG_E0020102),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	{0xE0020106,0xE0020106,sizeof(TCSG_E0020106),sizeof(TCSG_E0020106),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
-	
+
 	//特殊参数，全部放在柔性控制参数内
 	{0xE0020107,0xE0020107,sizeof(TCSG_E0020107),sizeof(TCSG_E0020107),0x01,0x00,PARA_MET0,1,1,NULL,NULL},
 	{0xE0020108,0xE0020108,sizeof(TCSG_E0020108),sizeof(TCSG_E0020108),0x01,0x00,PARA_MET0,1,1,NULL,NULL},
@@ -415,7 +418,7 @@ const TFunction_dataset  csg_func_dataset[]={
 	{0xE0001215,0xE0001215,sizeof(TCSG_E0001215),sizeof(TCSG_E0001215),0x01,0x00,PARA_SYS0,0,1,NULL,(FB_WDH)ondeal_flexibleCtrl},
 
 #endif // FUNC_FLEXIBLE_CTRL
-
+	//电能质量监测参数
 	/*********************************自己扩展分界线********************************/
 	{0xEFFFFFE8,0xEFFFFFE8,sizeof(uint16),		 sizeof(uint16),       0x01,0x00,PARA_SYS0,1,1,NULL,NULL},	//历史日/月实时转冻结
 	{0xEFFFFFFA,0xEFFFFFFA,sizeof(TCSG_EFFFFFFA),sizeof(TCSG_EFFFFFFA),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},	//终端出厂日期
@@ -819,9 +822,15 @@ static BOOL _deal_special(uint16 mpno,uint32 dataId,uint8 *pwd,uint8 *pData,uint
 			if(mpno == 0)
 			{
 				TTime tTime;
-				
+
 				GetTime(&tTime);
 				creatProductFile(tTime);
+			}
+			break;
+		case 0xEFFFFFE9://电池输出控制
+			if (mpno == 0)
+			{
+				fresh_batPower(0);
 			}
 			break;
 		case 0xEFFFFFE7://显示信息
@@ -1009,6 +1018,7 @@ BOOL ondeal_CSGSetTime(uint16 mNo,uint32 dataid,uint8 *pData)
 	TCSG_DateTimeSmHDMY *pdt=NULL;
 	uint8 *pdelay=NULL;
 	TTime ttime;
+	int32 diffTime;
 
 	switch(llid)
 	{
@@ -1020,21 +1030,24 @@ BOOL ondeal_CSGSetTime(uint16 mNo,uint32 dataid,uint8 *pData)
 		if(!TimeIsValid(&ttime))
 			break;
 #if(MUSER == MAR_GUI_ZHOU)
-		mpTime_setTime(Time2Sec(&ttime));
+		diffTime = GetDiffTime(Time2Sec(&ttime)); 
 #endif
 		if(SetTime(&ttime))
 		{
+#if(MUSER == MAR_GUI_ZHOU)
+			mpTime_setTime(diffTime);
+#endif
 			mpCSGWriteERD9CaliTime(0,GetSec());
 			if(pcsg)
 				pcsg->lastParaTime = GetSec();
-#if(MUSER == MAR_GUI_ZHOU)
+/*#if(MUSER == MAR_GUI_ZHOU)
 			//终端接收主站对时命令后，对电能表与终端时钟差异5分钟内的电能表进行广播校时
 			p->broadTime.type |= (1<<BROADCAST_TYPE_SETTIME);
 			p->broadTime.mainTime.dealmp = 1;//0为广播
 			p->broadTime.mainTime.dealTime = 0;
 			p->broadTime.mainTime.type = 0;
 			p->broadTime.mainTime.step = 0;
-#endif
+#endif*/
 			return TRUE;
 		}
 		break;
@@ -1063,7 +1076,7 @@ BOOL ondeal_CSGSetTime(uint16 mNo,uint32 dataid,uint8 *pData)
 		if(!TimeIsValid(&ttime))
 			break;
 #if(MUSER == MAR_GUI_ZHOU)
-		mpTime_setTime(Time2Sec(&ttime));
+		diffTime = GetDiffTime(Time2Sec(&ttime)); 
 #endif
 		if(SetTime(&ttime))
 		{
@@ -1082,6 +1095,14 @@ BOOL ondeal_CSGSetTime(uint16 mNo,uint32 dataid,uint8 *pData)
 			else
 				p->broadTime.broad.error = error;
 			p->broadTime.broad.dealmp = 1;
+#if(MUSER == MAR_GUI_ZHOU)
+			mpTime_setTime(diffTime);
+			p->broadTime.type |= (1<<BROADCAST_TYPE_SETTIME);
+			p->broadTime.mainTime.dealmp = 1;//0为广播
+			p->broadTime.mainTime.dealTime = GetSec();
+			p->broadTime.mainTime.type = 1;
+			p->broadTime.mainTime.step = 0;
+#endif
 			return TRUE;
 		}
 		break;
@@ -1254,7 +1275,7 @@ BOOL ondeal_CSGSetMeterPara(uint16 mNo,uint32 dataid,uint8 *pData)
     if(dataid == 0xE080000F)
 	{
 		TCSG_E080000F *p_new_mp = (TCSG_E080000F *)pData;
-        if(csg_mp_IsValid(mNo) || (mNo == 0))
+        if(csg_mp_IsValid(mNo))
 		{
 #ifdef FUNC_DATASHARE
 			if (!p_new_mp->nvalid)
@@ -1448,7 +1469,7 @@ BOOL ondeal_CSGDiff(uint16 mNo,uint32 dataid,uint8 *pData)
 				pSysPara->DiffCfg.DiffRule[byI].dwMM = (uint32)(Bcd2Bin(pCSG_E00008FF->diff_arry[byI].arrDifAlmAbs[0])+Bcd2Bin(pCSG_E00008FF->diff_arry[byI].arrDifAlmAbs[1])*100+Bcd2Bin(pCSG_E00008FF->diff_arry[byI].arrDifAlmAbs[2])*10000);
 				pSysPara->DiffCfg.DiffRule[byI].wRR = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wDiffRateAlmThreshold);
 				pSysPara->DiffCfg.DiffRule[byI].wSS = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wDiffRateAlmRecThreshold);
-				DiffAlarmJcInit(byI,pSysPara->DiffCfg.DiffRule[byI].dwDI);		
+				diffAlarmJcInit(byI,pSysPara->DiffCfg.DiffRule[byI].dwDI);		
 			}
 		}
 		memcpy(pSysPara->DiffCfg.byTag,pCSG_E00008FF->diff_sta.arrDiffTag,sizeof(pSysPara->DiffCfg.byTag));
@@ -1456,6 +1477,58 @@ BOOL ondeal_CSGDiff(uint16 mNo,uint32 dataid,uint8 *pData)
 	}
 	else
 		return FALSE;
+}
+///////////////////////////////////////////////////////////////
+//	函 数 名 : ondeal_CSGOverLoad
+//	函数功能 : 负荷过载参数处理
+//	处理过程 :
+//	备    注 :
+//	作    者 :
+//	时    间 : 2026年01月21日
+//	返 回 值 :
+//	参数说明 : mNo-测量点 dataid -数据标识 pData-规约数据
+///////////////////////////////////////////////////////////////
+BOOL ondeal_CSGOverLoad(uint16 mNo,uint32 dataid,uint8 *pData)
+{
+	TCsgCfg *pSysPara = pGetCsgCfg();
+	TCSG_E000018F *pCSG_E000018F;
+	TCSG_E080010F *pCSG_E080010F;
+/*	TCSG_E0000180 *pCSG_E0000180;
+	TCSG_E0000181 *pCSG_E0000181;
+	TCSG_E0800105 *pCSG_E0800105;
+	TCSG_E0800106 *pCSG_E0800106;*/
+
+	switch (dataid)
+	{
+/*	case 0xE0000180:
+		pCSG_E0000180 = (TCSG_E0000180 *)pData;
+		pSysPara->OverLoadCfg.active_time = Bcd2Bin(*pCSG_E0000180);
+		return TRUE;
+	case 0xE0000181:
+		pCSG_E0000181 = (TCSG_E0000181 *)pData;
+		pSysPara->OverLoadCfg.recover_time = Bcd2Bin(*pCSG_E0000181);
+		return TRUE;
+	case 0xE0800105:
+		pCSG_E0800105 = (TCSG_E0800105 *)pData;
+		pSysPara->OverLoadCfg.active_limit = WBcd2Bin(*pCSG_E0800105);
+		return TRUE;
+	case 0xE0800106:
+		pCSG_E0800106 = (TCSG_E0800106 *)pData;
+		pSysPara->OverLoadCfg.recover_limit = WBcd2Bin(*pCSG_E0800106);
+		return TRUE;*/
+	case 0xE000018F:
+		pCSG_E000018F = (TCSG_E000018F *)pData;
+		pSysPara->OverLoadCfg.active_time = Bcd2Bin(pCSG_E000018F->threshold_upMin);
+		pSysPara->OverLoadCfg.recover_time = Bcd2Bin(pCSG_E000018F->threshold_upResmin);
+		return TRUE;
+	case 0xE080010F:
+		pCSG_E080010F = (TCSG_E080010F *)pData;
+		pSysPara->OverLoadCfg.active_limit = WBcd2Bin(pCSG_E080010F->threshold_PExLoadOn);
+		pSysPara->OverLoadCfg.recover_limit = WBcd2Bin(pCSG_E080010F->threshold_PExLoadOff);
+		return TRUE;
+	default:
+		return FALSE;
+	}
 }
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : CSGAfn04EventWrite

@@ -160,6 +160,7 @@ static void InitCMTDInfo(TCMTDUNIT *pCMTDUnit,uint64 nOccTime)
 	pCfgData = &pCMTDUnit->tCfgData;
 
 	pCfgData->dwANum = MAX_CH_NUM;
+	pCfgData->byCfg = 1;
 
 	for (dwI=0;dwI<pCfgData->dwANum;dwI++)
 	{		
@@ -171,7 +172,23 @@ static void InitCMTDInfo(TCMTDUNIT *pCMTDUnit,uint64 nOccTime)
 		pChanInfo_A->Max = 32767;
 		pChanInfo_A->Primary = 1.0;
 		pChanInfo_A->Secodary = 1.0;
-		pChanInfo_A->a = pGetPara()->Rates[dwI];
+
+		if (pCfgData->byCfg == 1)
+		{
+			if (dwI == 1)
+				pChanInfo_A->a = pGetPara()->Rates[3];
+			else if (dwI == 2)
+				pChanInfo_A->a = pGetPara()->Rates[1];
+			else if (dwI == 3)
+				pChanInfo_A->a = pGetPara()->Rates[4];
+			else if (dwI == 4)
+				pChanInfo_A->a = pGetPara()->Rates[2];
+			else
+				pChanInfo_A->a = pGetPara()->Rates[dwI];
+		}
+		else
+			pChanInfo_A->a = pGetPara()->Rates[dwI];
+
 		strcpy(pChanInfo_A->szPS,"S");
 		if (dwI == 0)
 		{
@@ -182,31 +199,71 @@ static void InitCMTDInfo(TCMTDUNIT *pCMTDUnit,uint64 nOccTime)
 		}
 		else if (dwI == 1)
 		{
-			strcpy(pChanInfo_A->szID,"UB");
-			strcpy(pChanInfo_A->szPh,"B");
-			strcpy(pChanInfo_A->szCcbm,"1PT");
-			strcpy(pChanInfo_A->szUU,"V");
+			if (pCfgData->byCfg == 1)
+			{
+				strcpy(pChanInfo_A->szID,"IA");
+				strcpy(pChanInfo_A->szPh,"A");
+				strcpy(pChanInfo_A->szCcbm,"1CT");
+				strcpy(pChanInfo_A->szUU,"A");
+			}
+			else
+			{
+				strcpy(pChanInfo_A->szID,"UB");
+				strcpy(pChanInfo_A->szPh,"B");
+				strcpy(pChanInfo_A->szCcbm,"1PT");
+				strcpy(pChanInfo_A->szUU,"V");				
+			}
 		}
 		else if (dwI == 2)
 		{
-			strcpy(pChanInfo_A->szID,"UC");
-			strcpy(pChanInfo_A->szPh,"C");
-			strcpy(pChanInfo_A->szCcbm,"1PT");
-			strcpy(pChanInfo_A->szUU,"V");
+			if (pCfgData->byCfg == 1)
+			{
+				strcpy(pChanInfo_A->szID,"UB");
+				strcpy(pChanInfo_A->szPh,"B");
+				strcpy(pChanInfo_A->szCcbm,"1PT");
+				strcpy(pChanInfo_A->szUU,"V");	
+			}
+			else
+			{
+				strcpy(pChanInfo_A->szID,"UC");
+				strcpy(pChanInfo_A->szPh,"C");
+				strcpy(pChanInfo_A->szCcbm,"1PT");
+				strcpy(pChanInfo_A->szUU,"V");				
+			}
 		}
 		else if (dwI == 3)
 		{
-			strcpy(pChanInfo_A->szID,"IA");
-			strcpy(pChanInfo_A->szPh,"A");
-			strcpy(pChanInfo_A->szCcbm,"1CT");
-			strcpy(pChanInfo_A->szUU,"A");
+			if (pCfgData->byCfg == 1)
+			{
+				strcpy(pChanInfo_A->szID,"IB");
+				strcpy(pChanInfo_A->szPh,"B");
+				strcpy(pChanInfo_A->szCcbm,"1CT");
+				strcpy(pChanInfo_A->szUU,"A");
+			}
+			else
+			{
+				strcpy(pChanInfo_A->szID,"IA");
+				strcpy(pChanInfo_A->szPh,"A");
+				strcpy(pChanInfo_A->szCcbm,"1CT");
+				strcpy(pChanInfo_A->szUU,"A");				
+			}
 		}
 		else if (dwI == 4)
 		{
-			strcpy(pChanInfo_A->szID,"IB");
-			strcpy(pChanInfo_A->szPh,"B");
-			strcpy(pChanInfo_A->szCcbm,"1CT");
-			strcpy(pChanInfo_A->szUU,"A");
+			if (pCfgData->byCfg == 1)
+			{
+				strcpy(pChanInfo_A->szID,"UC");
+				strcpy(pChanInfo_A->szPh,"C");
+				strcpy(pChanInfo_A->szCcbm,"1PT");
+				strcpy(pChanInfo_A->szUU,"V");	
+			}
+			else
+			{
+				strcpy(pChanInfo_A->szID,"IB");
+				strcpy(pChanInfo_A->szPh,"B");
+				strcpy(pChanInfo_A->szCcbm,"1CT");
+				strcpy(pChanInfo_A->szUU,"A");				
+			}
 		}
 		else
 		{
@@ -264,6 +321,7 @@ void UpDateWave(uint64 nOccTime,uint32 dwLen,uint8 *pData)
 	TCFGDATA *pCfgData;
 	TDATDATA *pDatData;
 	uint8 *pBuf;
+	uint8 byCh;
 	uint32 dwNum;
 	uint32 dwI;
 	BOOL bRc;
@@ -298,8 +356,15 @@ void UpDateWave(uint64 nOccTime,uint32 dwLen,uint8 *pData)
 			if (pDatData->dwNum >= MAX_DAT_NUM)
 				break;
 			
-			memcpy(pDatData->tDataUnit[pDatData->dwNum].Data,pBuf,MAX_CH_NUM*sizeof(uint16));
-			pBuf += (uint32)(MAX_CH_NUM*sizeof(uint16));				
+			for (byCh=0;byCh<MAX_CH_NUM;byCh++)
+			{
+				if (pCfgData->byCfg == 1)
+					memcpy(pDatData->tDataUnit[pDatData->dwNum].Data[byCh<3?byCh*2:2*(byCh-3)+1],pBuf,sizeof(uint16));
+				else
+					memcpy(pDatData->tDataUnit[pDatData->dwNum].Data[byCh],pBuf,sizeof(uint16));
+				pBuf += sizeof(uint16);
+			}
+							
 			pDatData->tDataUnit[pDatData->dwNum].dwSimpleNo = (uint32)(pDatData->dwNum+1);
 			pDatData->tDataUnit[pDatData->dwNum].dwTimeStamp = (uint32)(pDatData->dwNum*SAMPALE_CYCLE);				
 			pDatData->dwNum ++;

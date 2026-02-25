@@ -21,6 +21,7 @@ const uint8 PMin[]={18,19,20,21,26,27,28,29};//对应MM表中的项目
 BOOL mpReadHPCI(uint16 wMPNo,uint32 dwNo,uint32 *pCI,uint8 *pllCI);
 BOOL mpReadCI(uint16 wMPNo,uint32 dwNo,uint32 *pCI);
 void DiffAlarmProc(uint16 wMPNo,uint32 dwNo,uint32 dwCI);
+void OverLoadAlarmProc(uint16 wMPNo,uint32 dwNo,int32 dwAI);
 extern BOOL JC_GetDD(uint8 byType,uint32 *pDD);
 extern BOOL JC_GetYC(uint8 byType,int32 *pYC);
 extern BOOL JC_GetXL(uint8 byType,TXLDBase *pXL);
@@ -755,6 +756,8 @@ void mpWriteCI(uint16 wMPNo,uint32 dwNo,uint32 dwCI)
 ///////////////////////////////////////////////////////////////
 void mpWriteAI(uint16 wMPNo,uint32 dwNo,int32 nAI)
 {
+	if (dwNo == 25)
+		OverLoadAlarmProc(wMPNo,dwNo,nAI);
 	_mpWriteAI2(wMPNo,dwNo,nAI);
 }
 
@@ -1363,18 +1366,11 @@ BOOL mpTime_checkOverFlag(uint16 mpno)
 }
 
 //终端对时
-void mpTime_setTime(uint32 secs)
+void mpTime_setTime(int32 diffTime)
 {
 	TMPSData *p=gMPSData;
-	uint32 nowTime=GetSec();
-	int32 diffTime;
 	uint16 i;
-	
-	//相对终端当前时间 过去为+，未来为-
-	if(nowTime > secs)
-		diffTime = (int32)(nowTime - secs);
-	else
-		diffTime = -((int32)(secs - nowTime));
+
 	for (i=1;i<CSG_MAX_MP_NUM;i++)
 	{
 		if(p->mpData1[i].timeFlag&BIT0)
@@ -2230,7 +2226,7 @@ uint16 getFailList(uint16 start,uint16 *list,uint8 listNum)
 	return index;
 }
 
-void DiffAlarmJcInit(uint8 id,uint32 dataId)
+void diffAlarmJcInit(uint8 id,uint32 dataId)
 {
 	TMPSData *pMPSData;
 	uint32 value;
@@ -2244,7 +2240,6 @@ void DiffAlarmJcInit(uint8 id,uint32 dataId)
 	{
 		pMPSData->dwDiffCI[id][0] = value;
 		pMPSData->dwDiffInc[id][0] = 0;
-//		app_Trace("index %d value %d",id,value);
 	}
 }
 
@@ -2320,7 +2315,7 @@ void DiffAlarmProc(uint16 wMPNo,uint32 dwNo,uint32 dwCI)
 				if (pDiffCfg->DiffRule[byI].dwMM == 0)							//差动比率报警的最小绝对差值 默认值
 				{
 					if(GetJCType() == 0x34)
-						nLimit = (uint32)(nVol*nCur*3);								//转换为w.h
+					nLimit = (uint32)(nVol*nCur*3);								//转换为w.h
 					else
 						nLimit = (uint32)(nVol*nCur*2);
 					nLimit /= 10000;
@@ -2393,6 +2388,129 @@ void DiffAlarmProc(uint16 wMPNo,uint32 dwNo,uint32 dwCI)
 				}
 			}
 		}
+	}
+}
+///////////////////////////////////////////////////////////////
+//	函 数 名 : OverLoadAlarmProc
+//	函数功能 : 负荷过载告警处理
+//	处理过程 :
+//	备    注 :
+//	作    者 : 
+//	时    间 : 2026年01月21日
+//	返 回 值 : void
+//	参数说明 : uint16 wMPNo,uint32 dwNo,int32 dwAI
+///////////////////////////////////////////////////////////////
+void OverLoadAlarmProc(uint16 wMPNo,uint32 dwNo,int32 dwAI)
+{
+	uint8 byI;
+	BOOL bRc;
+	uint32 dwtime = GetSec();
+	uint32 activelimit,recoverlimit;
+	CSG_METER_T *p_mp = pGetMeter(wMPNo);
+	TCsgCfg *pSysPara;
+	TOverLoadCfg *pOverLoadCfg;
+	TMPSData *pMPSData;
+	
+	if (wMPNo == 0)
+		return;
+	
+	if (!CSGAlmIsCheck(0x29))
+		return;
+
+	pMPSData = gMPSData;
+	pSysPara = pGetCsgCfg();
+
+	CHECKPTR0(pMPSData);
+	CHECKPTR0(pSysPara);
+	CHECKPTR0(p_mp);
+
+#if(APP_SEL != APP_FK)
+	if (p_mp->cfg.basic.istotal != 1)
+		return;
+#endif
+	
+	pOverLoadCfg = &pSysPara->OverLoadCfg;
+
+	if (p_mp->cfg.extend.r_capacity == 0)
+		return;
+
+	if (pOverLoadCfg->active_limit == 0)
+		pOverLoadCfg->active_limit = 120;
+	
+	if (pOverLoadCfg->recover_limit == 0)
+		pOverLoadCfg->recover_limit = 95;
+	
+	if (pOverLoadCfg->active_time == 0)
+		pOverLoadCfg->active_time = 15;
+	
+	if (pOverLoadCfg->recover_time == 0)
+		pOverLoadCfg->recover_time = 15;
+	
+	for (byI=0;byI<ArraySize(pMPSData->mpOverloadData);byI++)
+	{
+		if (pMPSData->mpOverloadData[byI].mpNo == wMPNo)
+			break;
+	}
+	
+	if (byI >= ArraySize(pMPSData->mpOverloadData))
+	{
+		for (byI=0;byI<ArraySize(pMPSData->mpOverloadData);byI++)
+		{
+			if (pMPSData->mpOverloadData[byI].mpNo == 0)
+				break;
+		}
+
+		if (byI >= ArraySize(pMPSData->mpOverloadData))
+			return;
+	}
+
+	activelimit = (uint32)((float)(pOverLoadCfg->active_limit/100.0)*(WBcd2Bin(p_mp->cfg.extend.r_capacity)*10));
+	recoverlimit = (uint32)((float)(pOverLoadCfg->recover_limit/100.0)*(WBcd2Bin(p_mp->cfg.extend.r_capacity)*10));
+
+//	Trace("AI %d active_limit %d recover_limit %d active_time %d recover_time %d sta %X",dwAI,activelimit,recoverlimit,pOverLoadCfg->active_time,pOverLoadCfg->recover_time,pMPSData->mpOverloadData[byI].bySta);
+
+	if ((uint32)dwAI > activelimit)
+	{
+		if (pMPSData->mpOverloadData[byI].dwActiveTime == 0)
+			pMPSData->mpOverloadData[byI].dwActiveTime = dwtime;
+		else if ((uint32)(dwtime-pMPSData->mpOverloadData[byI].dwActiveTime) > (uint32)(pOverLoadCfg->active_time*60))
+		{
+			if (pMPSData->mpOverloadData[byI].bySta == 0x5A)
+				bRc = FALSE;
+			else
+				bRc = TRUE;
+			if (bRc)
+			{
+				pMPSData->mpOverloadData[byI].bySta = 0x5A;
+				mpCSGWriteAlmARD2(wMPNo,0x29,dwtime,1);	
+				Trace("OverLoadAlarm on");
+			}
+		}
+		pMPSData->mpOverloadData[byI].dwRecoverTime = 0;
+	}
+	else if ((uint32)dwAI < recoverlimit)
+	{
+		if (pMPSData->mpOverloadData[byI].dwRecoverTime == 0)
+			pMPSData->mpOverloadData[byI].dwRecoverTime = dwtime;
+		else if ((uint32)(dwtime-pMPSData->mpOverloadData[byI].dwRecoverTime) > (uint32)(pOverLoadCfg->recover_time*60))
+		{
+			if (pMPSData->mpOverloadData[byI].bySta == 0x5A)
+				bRc = TRUE;
+			else
+				bRc = FALSE;
+			if (bRc)
+			{
+				pMPSData->mpOverloadData[byI].bySta = 0xA5;
+				mpCSGWriteAlmARD2(wMPNo,0x29,dwtime,0);
+				Trace("OverLoadAlarm off");
+			}
+		}
+		pMPSData->mpOverloadData[byI].dwActiveTime = 0;
+	}
+	else
+	{
+		pMPSData->mpOverloadData[byI].dwActiveTime = 0;
+		pMPSData->mpOverloadData[byI].dwRecoverTime = 0;
 	}
 }
 
@@ -2531,4 +2649,3 @@ void JCSetRealStatus(uint8 phase,uint8 status,BOOL isRevPhase)
 			p->abyPhaseLoss[0]  &= ~phase;
 	}
 }
-

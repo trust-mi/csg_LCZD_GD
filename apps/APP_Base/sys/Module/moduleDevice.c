@@ -404,6 +404,17 @@ static void _parse_battery_manage(uint32 fn,uint8 *pBuf)
 			module_freshData(pMod->slot,2,0,(HPARA)&status);
 		}
 		break;
+	case 0xEC004520: //查询放电剩余时间
+		{
+			TMDEC004520 *p = (TMDEC004520 *)pBuf;
+			TCapRem remain;
+			
+			memset(&remain,0,sizeof(TCapRem));
+			remain.remaintime = p->remaintime;
+//			Trace("bat remain time %d",remain.remaintime);
+			module_freshData(pMod->slot,3,0,(HPARA)&remain);
+		}
+		break;
 	}
 	pMod->proc_Step++;
 }
@@ -828,6 +839,11 @@ static void _bat_idle(void)
 		{//1分钟查询一次电池状态
 			make_frame(0x45,0xEC004502,NULL,0);
 			pMod->lastOperTime = nowTime;
+		}
+		else if((pMod->lastOperTime)&&(!IsACSupply()))
+		{
+			if ((uint32)(nowTime-pMod->lastOperTime) > 5*1000)
+				make_frame(0x45,0xEC004520,NULL,0);	
 		}
 	}
 }

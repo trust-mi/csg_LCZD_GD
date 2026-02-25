@@ -721,12 +721,6 @@ typedef struct _DIE0001302{
 	uint8 bt;
 	uint8 ssh;
 }PACK TCSG_E0001302;
-
-// typedef  struct _effffffd{
-// 	uint32 dwMAC;							//低4字节
-// 	uint16 wMACEx;							//高2字节
-// }PACK TCSG_EFFFFFFD;						//终端MAC地址（16进制数）
-
 typedef TCSG_E0000B09 TCSG_EFFFFFFD;
 
 typedef  struct _effffffc{

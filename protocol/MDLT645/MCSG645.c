@@ -194,7 +194,32 @@ enum DIMSF_FLAG{
 		MSF_MON_R4,
 		MSF_MON_SZ_PDD,
 		MSF_MON_SZ_RDD,
+		MSF_MON_AP_A,
+		MSF_MON_AR_A,
+		MSF_MON_RP_A,
+		MSF_MON_RR_A,
+		MSF_MON_R1_A,
+		MSF_MON_R2_A,
+		MSF_MON_R3_A,
+		MSF_MON_R4_A,
+		MSF_MON_AP_B,
+		MSF_MON_AR_B,
+		MSF_MON_RP_B,
+		MSF_MON_RR_B,
+		MSF_MON_R1_B,
+		MSF_MON_R2_B,
+		MSF_MON_R3_B,
+		MSF_MON_R4_B,
+		MSF_MON_AP_C,
+		MSF_MON_AR_C,
+		MSF_MON_RP_C,
+		MSF_MON_RR_C,
+		MSF_MON_R1_C,
+		MSF_MON_R2_C,
+		MSF_MON_R3_C,
+		MSF_MON_R4_C,
 		//云南精确电能
+		MSF_HP_DAY_ARP,
 		MSF_HP_DAY_AP,
 		MSF_HP_DAY_AR,
 		MSF_HP_DAY_RP,
@@ -230,13 +255,24 @@ enum DIMSF_FLAG{
 		MSF_LOAD_DD_R,
 		MSF_LOAD_XL,
 
+		MSF_LOAD_VT_EX,		//0611
+		MSF_LOAD_CT_EX,
+		MSF_LOAD_PA_EX,
+		MSF_LOAD_PR_EX,
+		MSF_LOAD_PE_EX,
+
 		MSF_LOAD_HARP_4,	//高精度
 		MSF_LOAD_HARP_8,
+		MSF_LOAD_HARP_12,
 		MSF_LOAD_HDD,
 		MSF_LOAD_HDD_R,
 		MSF_LOAD_HXB,
 		MSF_LOAD_HJB,
+		MSF_LOAD_HARP_4_EX,	//高精度
+		MSF_LOAD_HARP_8_EX,
+		MSF_LOAD_HARP_12_EX,
 		MSF_LOAD_USER,
+		MSF_LOAD_HA_HR,
 		MSF_LOAD_END,
 		MSF_HOUR_DD,		//整点冻结数据
 		//CCO负荷记录
@@ -399,6 +435,30 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_MON_R4,       MSF_MON_R4,       0x0008FF01},
 	{MSF_MON_SZ_PDD,   MSF_MON_SZ_PDD,   0x0009FF01},
 	{MSF_MON_SZ_RDD,   MSF_MON_SZ_RDD,   0x000AFF01},
+	{MSF_MON_AP_A,     MSF_MON_AP_A,     0x00150001},
+	{MSF_MON_AR_A,     MSF_MON_AR_A,     0x00160001},
+	{MSF_MON_RP_A,     MSF_MON_RP_A,     0x00170001},
+	{MSF_MON_RR_A,     MSF_MON_RR_A,     0x00180001},
+	{MSF_MON_R1_A,     MSF_MON_R1_A,     0x00190001},
+	{MSF_MON_R2_A,     MSF_MON_R2_A,     0x001A0001},
+	{MSF_MON_R3_A,     MSF_MON_R3_A,     0x001B0001},
+	{MSF_MON_R4_A,     MSF_MON_R4_A,     0x001C0001},
+	{MSF_MON_AP_B,     MSF_MON_AP_B,     0x00290001},
+	{MSF_MON_AR_B,     MSF_MON_AR_B,     0x002A0001},
+	{MSF_MON_RP_B,     MSF_MON_RP_B,     0x002B0001},
+	{MSF_MON_RR_B,     MSF_MON_RR_B,     0x002C0001},
+	{MSF_MON_R1_B,     MSF_MON_R1_B,     0x002D0001},
+	{MSF_MON_R2_B,     MSF_MON_R2_B,     0x002E0001},
+	{MSF_MON_R3_B,     MSF_MON_R3_B,     0x002F0001},
+	{MSF_MON_R4_B,     MSF_MON_R4_B,     0x00300001},
+	{MSF_MON_AP_C,     MSF_MON_AP_C,     0x003D0001},
+	{MSF_MON_AR_C,     MSF_MON_AR_C,     0x003E0001},
+	{MSF_MON_RP_C,     MSF_MON_RP_C,     0x003F0001},
+	{MSF_MON_RR_C,     MSF_MON_RR_C,     0x00400001},
+	{MSF_MON_R1_C,     MSF_MON_R1_C,     0x00410001},
+	{MSF_MON_R2_C,     MSF_MON_R2_C,     0x00420001},
+	{MSF_MON_R3_C,     MSF_MON_R3_C,     0x00430001},
+	{MSF_MON_R4_C,     MSF_MON_R4_C,     0x00440001},
 
 	{MSF_HP_MON_ARP,   MSF_HP_MON_ARP,   0x0068FF01},
 	{MSF_HP_MON_AP,    MSF_HP_MON_AP,    0x0060FF01},
@@ -585,11 +645,21 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_LOAD_XL,      MSF_LOAD_XL,      0x061008FF},
 	{MSF_LOAD_HARP_4,  MSF_LOAD_HARP_4,  0x06100CFF},
 	{MSF_LOAD_HARP_8,  MSF_LOAD_HARP_8,  0x06100DFF},
+	{MSF_LOAD_HARP_12, MSF_LOAD_HARP_12, 0x06100EFF},
+	{MSF_LOAD_VT_EX,   MSF_LOAD_VT_EX,   0x061101FF},
+	{MSF_LOAD_CT_EX,   MSF_LOAD_CT_EX,   0x061102FF},
+	{MSF_LOAD_PA_EX,   MSF_LOAD_PA_EX,   0x061103FF},
+	{MSF_LOAD_PR_EX,   MSF_LOAD_PR_EX,   0x061104FF},
+	{MSF_LOAD_PE_EX,   MSF_LOAD_PE_EX,   0x061105FF},
 	{MSF_LOAD_HDD,     MSF_LOAD_HDD,     0x061106FF},
 	{MSF_LOAD_HDD_R,   MSF_LOAD_HDD_R,   0x061107FF},
 	{MSF_LOAD_HXB,     MSF_LOAD_HXB,     0x061109FF},
 	{MSF_LOAD_HJB,     MSF_LOAD_HJB,     0x06110AFF},
+	{MSF_LOAD_HARP_4_EX,  MSF_LOAD_HARP_4_EX,  0x06110CFF},
+	{MSF_LOAD_HARP_8_EX,  MSF_LOAD_HARP_8_EX,  0x06110DFF},
+	{MSF_LOAD_HARP_12_EX, MSF_LOAD_HARP_12_EX, 0x06110EFF},
 	{MSF_LOAD_USER,    MSF_LOAD_USER,    0x06E00001},
+	{MSF_LOAD_HA_HR,   MSF_LOAD_HA_HR,   0x05600001},
 	//CCO负荷纪录       CCO负荷纪录
 	{MSF_CCO_VT,       MSF_CCO_VT,       0x061201FF},
 	{MSF_CCO_CT,       MSF_CCO_CT,       0x061202FF},
@@ -697,19 +767,14 @@ const T645DI2FLAG _DI645FlagTable[] =
 
 	{MSF_U_DOWN_NUMA,   MSF_U_DOWN_NUMA,	0x03B10100},//A相电压暂降次数
 	{MSF_U_DOWN_INFOA,  MSF_U_DOWN_INFOA,	0x03B10101},//上1次 A相电压暂降记录
-
 	{MSF_U_DOWN_NUMB,   MSF_U_DOWN_NUMB,	0x03B10200},//B相电压暂降次数
 	{MSF_U_DOWN_INFOB,  MSF_U_DOWN_INFOB,	0x03B10201},//上1次 B相电压暂降记录
-
 	{MSF_U_DOWN_NUMC,   MSF_U_DOWN_NUMC,	0x03B10300},//C相电压暂降次数
 	{MSF_U_DOWN_INFOC,  MSF_U_DOWN_INFOC,	0x03B10301},//上1次 C相电压暂降记录
-
 	{MSF_U_UP_NUMA,		MSF_U_UP_NUMA,		0x03B20100},//A相电压暂升次数
 	{MSF_U_UP_INFOA,	MSF_U_UP_INFOA,		0x03B20101},//上1次 A相电压暂升记录
-
 	{MSF_U_UP_NUMB,		MSF_U_UP_NUMB,		0x03B20200},//B相电压暂升次数
 	{MSF_U_UP_INFOB,	MSF_U_UP_INFOB,		0x03B20201},//上1次 B相电压暂升记录
-
 	{MSF_U_UP_NUMC,		MSF_U_UP_NUMC,		0x03B20300},//C相电压暂升次数
 	{MSF_U_UP_INFOC,	MSF_U_UP_INFOC,		0x03B20301},//上1次 C相电压暂升记录
 
@@ -907,6 +972,18 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 			dltid = 0x06100CFF;
 		else if((dwID>=0x06100D01) && (dwID<=0x06100D04))
 			dltid = 0x06100DFF;
+		else if((dwID>=0x06100E01) && (dwID<=0x06100E04))
+			dltid = 0x06100EFF;
+		else if((dwID>0x06110101) && (dwID<=0x06110103))
+			dltid = 0x061101FF;
+		else if((dwID>0x06110201) && (dwID<=0x06110203))
+			dltid = 0x061102FF;
+		else if((dwID>0x06110300) && (dwID<=0x06110303))
+			dltid = 0x061103FF;
+		else if((dwID>=0x06110400) && (dwID<=0x06110403))
+			dltid = 0x061104FF;
+		else if((dwID>0x06110500) && (dwID<=0x06110503))
+			dltid = 0x061105FF;
 		else if((dwID>=0x06110601) && (dwID<=0x06110602))
 			dltid = 0x061106FF;
 		else if((dwID>=0x06110701) && (dwID<=0x06110704))
@@ -915,6 +992,12 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 			dltid = 0x061109FF;
 		else if((dwID>=0x06110A01) && (dwID<=0x06110A02))
 			dltid = 0x06110AFF;
+		else if((dwID>=0x06110C01) && (dwID<=0x06110C04))
+			dltid = 0x06110CFF;
+		else if((dwID>=0x06110D01) && (dwID<=0x06110D04))
+			dltid = 0x06110DFF;
+		else if((dwID>=0x06110E01) && (dwID<=0x06110E04))
+			dltid = 0x06110EFF;
 
 		//实时数据
         if((dwID & 0xFFFF00FF) == 0x00050000)
@@ -1408,14 +1491,17 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 				//1.4、曲线
 				if((iflag > MSF_LOAD_START) && (iflag < MSF_LOAD_END))
 				{
-					Min2Time(pFramePara->dwDataSaveTime,&ttime);
-					//					Trace("curve time %d-%d %d:%d",ttime.Mon,ttime.Day,ttime.Hour,ttime.Min);
-					databuf[datalen++] = 0x01;
-					databuf[datalen++] = Bin2Bcd(ttime.Min);
-					databuf[datalen++] = Bin2Bcd(ttime.Hour);
-					databuf[datalen++] = Bin2Bcd(ttime.Day);
-					databuf[datalen++] = Bin2Bcd(ttime.Mon);
-					databuf[datalen++] = Bin2Bcd((uint8)(ttime.wYear-2000));
+					if (iflag != MSF_LOAD_HA_HR)
+					{
+						Min2Time(pFramePara->dwDataSaveTime,&ttime);
+						//					Trace("curve time %d-%d %d:%d",ttime.Mon,ttime.Day,ttime.Hour,ttime.Min);
+						databuf[datalen++] = 0x01;
+						databuf[datalen++] = Bin2Bcd(ttime.Min);
+						databuf[datalen++] = Bin2Bcd(ttime.Hour);
+						databuf[datalen++] = Bin2Bcd(ttime.Day);
+						databuf[datalen++] = Bin2Bcd(ttime.Mon);
+						databuf[datalen++] = Bin2Bcd((uint8)(ttime.wYear-2000));
+					}
 				}
 				pApp->last_cj_dataid = dataid;
 				*pwFrameLen = (uint16)Tx_M645_07_Read(FALSE,(uint32)dataid,databuf,datalen,pSa->addr,pBuf);
@@ -2483,6 +2569,7 @@ uint64 ndata64;
 		db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,&Data[0], dataLen);
 		break;
 	case 0x061001FF:
+	case 0x061101FF:
 	case 0x06120101:
 	case 0x061201FF:
 		if(byLen < (2+5))
@@ -2537,6 +2624,7 @@ uint64 ndata64;
 		db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,&Data[0], dataLen);
 		break;
 	case 0x061002FF:
+	case 0x061102FF:
 	case 0x06120201:
 	case 0x061202FF:
 	case 0x06120900:
@@ -2625,6 +2713,7 @@ uint64 ndata64;
 		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
 		break;
 	case 0x061003FF: //有功功率
+	case 0x061103FF:
 	case 0x061203FF:
 		if(byLen < (3*4+5))
 			return;
@@ -2657,6 +2746,7 @@ uint64 ndata64;
 		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
 		break;
 	case 0x061004FF: //无功功率
+	case 0x061104FF:
 	case 0x061204FF:
 		if(byLen < (3*4+5))
 			return;
@@ -2717,6 +2807,7 @@ uint64 ndata64;
 		db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,&Data[0], dataLen);
 		break;
 	case 0x061005FF: //功率因素
+	case 0x061105FF:
 	case 0x061205FF:
 		if(byLen < (4*2+5))
 			return;
@@ -2854,6 +2945,10 @@ uint64 ndata64;
 		break;
 	case 0x06100CFF:
 	case 0x06100DFF:
+	case 0x06100EFF:
+	case 0x06110CFF:
+	case 0x06110DFF:
+	case 0x06110EFF:
         if(byLen < (20+5))
 			return;
 		Num = (byLen-5)/5;
@@ -4832,14 +4927,26 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x00160001: _Rx_MonDD(pFramePara,wMPNo,43,pRead,byRLen);	return;
 	case 0x00170001: _Rx_MonDD(pFramePara,wMPNo,46,pRead,byRLen);	return;
 	case 0x00180001: _Rx_MonDD(pFramePara,wMPNo,49,pRead,byRLen);	return;
+	case 0x00190001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
+	case 0x001A0001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
+	case 0x001B0001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
+	case 0x001C0001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
 	case 0x00290001: _Rx_MonDD(pFramePara,wMPNo,41,pRead,byRLen);	return;
 	case 0x002A0001: _Rx_MonDD(pFramePara,wMPNo,44,pRead,byRLen);	return;
 	case 0x002B0001: _Rx_MonDD(pFramePara,wMPNo,47,pRead,byRLen);	return;
 	case 0x002C0001: _Rx_MonDD(pFramePara,wMPNo,50,pRead,byRLen);	return;
+	case 0x002D0001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
+	case 0x002E0001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
+	case 0x002F0001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
+	case 0x00300001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
 	case 0x003D0001: _Rx_MonDD(pFramePara,wMPNo,42,pRead,byRLen);	return;
 	case 0x003E0001: _Rx_MonDD(pFramePara,wMPNo,45,pRead,byRLen);	return;
 	case 0x003F0001: _Rx_MonDD(pFramePara,wMPNo,48,pRead,byRLen);	return;
 	case 0x00400001: _Rx_MonDD(pFramePara,wMPNo,51,pRead,byRLen);	return;
+	case 0x00410001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
+	case 0x00420001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
+	case 0x00430001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
+	case 0x00440001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
 
 	case 0x0101FF01: _Rx_MonXL07(pFramePara,wMPNo,0,pRead,byRLen);	return;
 	case 0x0102FF01: _Rx_MonXL07(pFramePara,wMPNo,5,pRead,byRLen);	return;
@@ -5018,13 +5125,22 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x061008FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
 	case 0x06100CFF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
 	case 0x06100DFF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
+	case 0x06100EFF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
+
+	case 0x061101FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
+	case 0x061102FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
+	case 0x061103FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
+	case 0x061104FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
+	case 0x061105FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
 	case 0x061106FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
 	case 0x061107FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
 	case 0x061109FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
 	case 0x06110AFF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
+	case 0x06110CFF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
+	case 0x06110DFF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
+	case 0x06110EFF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
 
 	case 0x0612FFFF: _Rx_CurveCCO(pFramePara,wMPNo,pRead,byRLen);   return;
-
 	case 0x05040101:
 	case 0x05040201:
 	case 0x0504FF01: _Rx_hour_dd(pFramePara,wMPNo,pRead,byRLen);	return;
@@ -5189,7 +5305,9 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x0065FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	return;
 	case 0x0066FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	return;
 	case 0x0067FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	return;
-		
+
+	//贵州扩展
+	case 0x05600001:	return;
 	}
 }
 

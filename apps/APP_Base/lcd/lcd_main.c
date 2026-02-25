@@ -156,7 +156,7 @@ void QRCode_UpdateWin(void)
 }
 #endif
 
-static void _fresh_batPower(void)
+void fresh_batPower(uint8 flag)
 {
 	static uint32 lastCtrlTime = 0;
 	uint32 nowTime = GetMSecs();
@@ -166,13 +166,14 @@ static void _fresh_batPower(void)
 	if ((lastCtrlTime == 0)||((uint32)(nowTime - lastCtrlTime)>1*1000))
 	{
 		lastCtrlTime = nowTime;
-		module_setBatCtrl(MAX_MODULE_NUM-1,MODULE_BAT_CTRL,1);
+		module_setBatCtrl(MAX_MODULE_NUM-1,MODULE_BAT_CTRL,flag);
 	}
 }
 
 static void ReadKey(void)
 {
 TSysData *pSysData = pGetSysData();
+TCapRem remian;
 uint8 KeySta;
 static	uint8 KeyOldSta = KEY_NULL;
 static uint32 dwDCIdleCount=0,dwCloseCount=0;
@@ -211,7 +212,7 @@ uint32 nowTime = GetMSecs(), elapsed;
 				bRc = FALSE;
 				if ((uint32)(nowTime-dwLastKeyTime) >= (uint32)(30*1000))		//无按键30s后开始停电时长检索
 				{
-					if ((uint32)(nowTime-dwDCIdleCount) >= (uint32)(3*60*1000))	//停电3min后进入关机倒计时
+					if ((uint32)(nowTime-dwDCIdleCount) >= (uint32)(150*1000))	//停电3min后进入关机倒计时
 					{
 						DF_sprintf(Info,"!!!30秒后关机!!!");
 						MsgBox("提示",Info);
@@ -271,6 +272,11 @@ uint32 nowTime = GetMSecs(), elapsed;
 			pSysData->lock_screen_stime = 0;
 			MsgBoxAutoClose("提示","解锁屏幕", 2);
 		}
+		if((KeySta == KEY_LEFT_DOWN) && (elapsed >= 2000))
+		{
+			fresh_batPower(0);
+			MsgBoxAutoClose("提示","停止电池输出!", 2);
+		}
 		if (KeySta == KEY_PROG)
 		{
 			if (pSysData->Program.byAct == 0)
@@ -314,7 +320,7 @@ uint32 nowTime = GetMSecs(), elapsed;
 				WinOnKey(KeySta);
 			dwLastKeyTime = nowTime;
 			//刷新电池供电时间
-			_fresh_batPower();
+			fresh_batPower(1);
 			//有按键重新刷新直流供电时间
 			dwDCIdleCount = nowTime;
 			break;

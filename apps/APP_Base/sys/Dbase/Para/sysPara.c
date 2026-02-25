@@ -2320,6 +2320,218 @@ static void _InitSysParas_GuiZhou(void)
 		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000151,(uint8*)&t1,sizeof(TCSG_E0000151));
 		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
 	}
+	
+	{//A.8 阈值参数
+		TCSG_E000018F t0;
+		
+		arrynum = 0;
+		t0.threshold_upMin                  = 0x15;
+		t0.threshold_upResmin               = 0x15;
+		t0.threshold_dwnMin                 = 1;
+		t0.threshold_dwnResMin              = 1;
+		t0.threshold_vErrMin                = 0x15;
+		t0.threshold_vErrResMin             = 0x15;
+		t0.threshold_cPolarErrMin           = 0x15;
+		t0.threshold_cPolarErrResMin        = 0x15;
+		t0.threshold_timeErrMin             = 0x10;
+		t0.threshold_flyErr                 = 0x10;
+		t0.threshold_ddStop                 = MW(0x00,0x10);
+		t0.threshold_ddAlm.szRemainMoney[0] = 0;
+		t0.threshold_ddAlm.szRemainMoney[1] = 0x20;
+		t0.threshold_ddAlm.szRemainMoney[2] = 0;
+		t0.threshold_monflow.szMonFlow[0]   = 0x40;
+		t0.threshold_monflow.szMonFlow[1]   = 0x02;
+		t0.threshold_monflow.szMonFlow[2]   = 0x01;
+		
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE000018F,(uint8*)&t0,sizeof(TCSG_E000018F));
+		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
+	}
+	{//A.12 端口参数
+		TCSG_E0000A01 t0,t1;
+
+		t0.byFF = 00;	//端口功能-485抄表
+		t0.byBB = 20;	//通信波特率--9600
+		t0.byPP = 1;	//校验方式--偶校验
+		t0.byDD = 8;	//数据位-8
+		t0.bySS = 0;	//停止位-1
+
+		arrynum = 0;
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000A00,(uint8*)&t0,sizeof(TCSG_E0000A01));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000A01,(uint8*)&t0,sizeof(TCSG_E0000A01));
+
+		t1.byFF = 03;	//端口功能-485上传
+		t1.byBB = 20;	//通信波特率--9600
+		t1.byPP = 1;	//校验方式--偶校验
+		t1.byDD = 8;	//数据位-8
+		t1.bySS = 0;	//停止位-1
+
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000A02,(uint8*)&t1,sizeof(TCSG_E0000A01));
+		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
+	}
+	{//A.14负控参数
+
+		TCSG_E0000C40 t0;
+		TCSG_E0000C66 t1;
+		TCSG_E0000C67 t2;
+		TCSG_E0000C68 t3;
+		TCSG_E0000E30 t4;
+		TCSG_E0000E31 t5;
+		TCSG_E0000E32 t6;
+		TCSG_E0000E04 t7;			
+		uint8 j=0;
+
+		arrynum = 0;
+		t0.whhmm = 0;
+
+
+		t1.byHour = 0;
+		t1.byMin  = 0x10;
+		t1.bySec  = 0;
+
+
+		t2.byHour = 0;
+		t2.byMin  = 0x10;
+		t2.bySec  = 0;
+
+
+		t3 = 0;
+	//断线检测允许时间
+
+		t4 = MW(00,0x30);
+
+
+		t5 = MW(00,0x30);
+
+
+		t6 = MW(00,0x30);
+
+
+		t7.count = 4;
+		for (i=0;i<((8-0)*2);i++)
+			t7.rate[j++] = 3;//谷
+		for (i=0;i<((10-8)*2);i++)
+			t7.rate[j++] = 2;//平
+		for (i=0;i<((11-10)*2);i++)
+			t7.rate[j++] = 1;//峰
+		for (i=0;i<((12-11)*2);i++)
+			t7.rate[j++] = 0;//尖
+		for (i=0;i<((14-12)*2);i++)
+			t7.rate[j++] = 2;//平
+		for (i=0;i<((15-14)*2);i++)
+			t7.rate[j++] = 1;//峰
+		for (i=0;i<((17-15)*2);i++)
+			t7.rate[j++] = 0;//尖
+		for (i=0;i<((19-17)*2);i++)
+			t7.rate[j++] = 1;//峰
+		for (i=0;i<((24-19)*2);i++)
+			t7.rate[j++] = 2;//平
+
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000C40,(uint8*)&t0,sizeof(TCSG_E0000C40));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000C66,(uint8*)&t1,sizeof(TCSG_E0000C66));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000C67,(uint8*)&t2,sizeof(TCSG_E0000C67));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000C68,(uint8*)&t3,sizeof(TCSG_E0000C68));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000E30,(uint8*)&t4,sizeof(TCSG_E0000E30));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000E31,(uint8*)&t5,sizeof(TCSG_E0000E31));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000E32,(uint8*)&t6,sizeof(TCSG_E0000E32));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000E04,(uint8*)&t7,sizeof(TCSG_E0000E04));
+		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
+	}
+
+	{//A.17 功能控制参数
+		TCSG_E0001200 t0;
+		TCSG_E0001203 t1;
+		TCSG_E0001205 t2;
+		TCSG_E0001206 t3;
+		TCSG_E0001208 t4;
+
+		arrynum = 0;
+		t0.bySta = 0;
+		t0.tStartTime.byDay  = 0;
+		t0.tStartTime.byHour = 0x20;
+		t0.tStartTime.byMin  = 0;
+		t0.byDelay = 2;
+
+
+        t1.bySta   = 0;
+		t1.byDelay = 2;
+
+		t2.bySta = 1;
+
+		t3.bySta = 1;
+
+		t4.valid = 1;
+		t4.hhmm = MW(0x15,0x00);
+		t4.inter = 0x60;
+
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001200,(uint8*)&t0,sizeof(TCSG_E0001200));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001201,(uint8*)&t0,sizeof(TCSG_E0001201));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001202,(uint8*)&t0,sizeof(TCSG_E0001202));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001204,(uint8*)&t0,sizeof(TCSG_E0001204));	
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001203,(uint8*)&t1,sizeof(TCSG_E0001203));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001205,(uint8*)&t2,sizeof(TCSG_E0001205));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001206,(uint8*)&t3,sizeof(TCSG_E0001206));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001207,(uint8*)&t3,sizeof(TCSG_E0001207));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001208,(uint8*)&t4,sizeof(TCSG_E0001208));
+		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
+	}
+	{//B.2 电能质量监测参数
+		TCSG_E080010F t0;
+		TCSG_E0800205 t1;
+		uint16 xPara[20]={0};
+		arrynum = 0;
+		
+		t0.threshold_IUnbalOn = MW(0x50,0x00);
+		t0.threshold_IUnbalOff = MW(0x30,0x00);
+		t0.threshold_VMaxHg    = MW(0x01,0x07);
+		t0.threshold_VMinHg    = MW(0x00,0x93);
+		t0.threshold_IExLoad   = MW(0x01,0x30);
+		t0.threshold_PExLoadOn = MW(0x01,0x20);
+		t0.threshold_PExLoadOff= MW(0x00,0x95);
+		t0.threshold_I0AlmOn   = MW(0x25,0x00);
+		t0.threshold_I0AlmOff  = MW(0x15,0x00);
+		t0.threshold_IExLoadOff= MW(0x01,0x00);
+		t0.threshold_VUnbalOn  = MW(0x04,0x00);
+		t0.threshold_VUnbalOff = MW(0x02,0x00);
+		t0.threshold_sysldx.wYC[0] = MW(0x78,0x00);
+		t0.threshold_sysldx.wYC[1] = MW(0x85,0x00);
+		t0.threshold_sysldx.wYC[2] = MW(0x00,0x50);
+		t0.threshold_sysldx.wYC[3] = MW(0x05,0x00);
+		
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE080010F,(uint8*)&t0,sizeof(TCSG_E080010F));
+		
+		xPara[0] = MW(0x10,0x00); //0xE0800200
+		xPara[1] = MW(0x10,0x00);
+		xPara[2] = MW(0x03,0x00);
+		xPara[3] = MW(0x03,0x00);
+		for(i=0; i<4; i++)
+			arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800200+i,(uint8*)&xPara[i],sizeof(uint16));
+		
+		t1.byPwValue[0] = MW(0x08,0x00);
+		t1.byPwValue[1] = MW(0x08,0x50);
+		t1.byPwValue[2] = MW(0x09,0x00);
+		t1.byPwValue[3] = MW(0x10,0x00);
+		t1.byPwValue[4] = MW(0x10,0x00);
+		t1.byPwValue[5] = MW(0x10,0x00);
+		t1.byPwValue[6] = MW(0x10,0x00);
+		t1.byPwValue[7] = MW(0x10,0x00);
+		t1.byPwValue[8] = MW(0x10,0x00);
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800205,(uint8*)&t1,sizeof(TCSG_E0800205));
+		
+		xPara[6] = 0x19;
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800206,(uint8*)&xPara[6],sizeof(TCSG_E0800206));
+		
+		xPara[7]  = MW(0x30,0x00); //TCSG_E0800207
+		xPara[8]  = MW(0x22,0x00);
+		xPara[9]  = MW(0x10,0x00);
+		xPara[10] = MW(0x10,0x00);
+		xPara[11] = MW(0x01,0x00);
+		xPara[12] = MW(0x01,0x00);
+		xPara[13] = MW(0x08,0x00);
+		xPara[14] = MW(0x09,0x00);
+		for(i=0; i<8; i++)
+			arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800207+i,(uint8*)&xPara[7+i],sizeof(uint16));
+		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
+	}
 }
 
 static void _safe_portCtrl(void)

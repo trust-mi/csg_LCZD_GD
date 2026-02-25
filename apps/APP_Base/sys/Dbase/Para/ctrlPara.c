@@ -171,12 +171,10 @@ BOOL get_timePowerFix(TTime *pTime,int64 *pnFixVal,uint32 *pdwRc)
 			wTime	= (uint16)(pTime->Hour*60+pTime->Min);
 			for(byJ=0;(byJ<8)&&(byJ<(pCtrl->PkTM[byI].byTmNum));byJ++)
 			{
-//				app_Trace("sd ctrl time %d index %d star %d valid %X",wTime,byJ,pCtrl->PkTM[byI].awStartMin[byJ],pCtrl->PkTM[byI].byTMValid);
 				if(wTime >= pCtrl->PkTM[byI].awStartMin[byJ])
 				{//找到对应时段
 					if((byJ+1) < pCtrl->PkTM[byI].byTmNum)
 					{
-//						app_Trace("sd ctrl time %d index %d end %d",wTime,byJ+1,pCtrl->PkTM[byI].awStartMin[byJ+1]);
 						if(wTime < pCtrl->PkTM[byI].awStartMin[byJ+1])
 						{
 							if(pCtrl->PkTM[byI].byTMValid&(1<<byJ))

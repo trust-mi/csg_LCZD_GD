@@ -670,6 +670,7 @@ extern HPARA _PV_Hisbuf;
 #define MTP_RR_PWR              95          //功率（实时）
 #define MTP_RR_PF               96          //功率因数（实时）
 #define MTP_RR_ANG              97          //相角（实时）
+#define MTP_RR_HZ				98          //频率（实时）
 
 #define MTP_AI_VOL             100          //电压（曲线）
 #define MTP_AI_CUR             101          //电流（曲线）

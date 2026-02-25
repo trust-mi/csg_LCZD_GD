@@ -297,7 +297,7 @@ DBC_READDATA_T dbRd;
 		{
 			if (pNormal->dataitem.datalen)
 			{				
-				if (gUsrCfg.byUsrType == MAR_HAI_NAN)
+				if ((gUsrCfg.byUsrType==MAR_HAI_NAN) || (gUsrCfg.byUsrType==MAR_GUI_ZHOU))
 				{
 					pPara->AcsPara.line_cfg = Bcd2Bin(pNormal->dataitem.databuf[0]);
 					if (pPara->AcsPara.line_cfg == 0)

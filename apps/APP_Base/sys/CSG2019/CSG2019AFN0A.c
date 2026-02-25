@@ -340,11 +340,11 @@ uint8 *pBuf;
 						DATA_PTR_TRANS(E0800040,shBaseUp);
 						{
 							uint32 dwDI = 0x061006FF;
-
 							memset(afnPoint.pDIE0800040,0,sizeof(TCSG_E0800040));
 							bRc = bDirectGetData(p->pnArray[wPn],&dwDI,1,NULL);
 							if (bRc)
 								afnPoint.pDIE0800040->status |= BIT15;
+							bRc = TRUE;
 						}
 						break;
 					default:

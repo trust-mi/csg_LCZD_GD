@@ -525,6 +525,65 @@ void InitDiffPara(void)
 	}
 }
 
+///////////////////////////////////////////////////////////////
+//	函 数 名 : InitOverLoadPara
+//	函数功能 : 负荷过载参数初始化
+//	处理过程 :
+//	备    注 :
+//	作    者 : Wangyl
+//	时    间 : 2026年01月21日
+//	返 回 值 : void
+//	参数说明 : void
+///////////////////////////////////////////////////////////////
+void InitOverLoadPara(void)
+{
+	uint8 *pData;
+	TCsgCfg *pSysPara;
+	TCSG_E0000180 *pCSG_E0000180;
+	TCSG_E0000181 *pCSG_E0000181;
+	TCSG_E0800105 *pCSG_E0800105;
+	TCSG_E0800106 *pCSG_E0800106;
+
+	pData = MemAlloc(4096);
+	if (pData)
+	{
+		pSysPara = pGetCsgCfg();
+		if (sys_CSGxxParaRead(0,0xE0000180,pData,4096) == CSG_PARAM_SUCCESS)
+		{
+			pCSG_E0000180 = (TCSG_E0000180 *)pData;
+			pSysPara->OverLoadCfg.active_time = Bcd2Bin(*pCSG_E0000180);
+		}
+		else
+			pSysPara->OverLoadCfg.active_time = 0;
+
+		if (sys_CSGxxParaRead(0,0xE0000181,pData,4096) == CSG_PARAM_SUCCESS)
+		{
+			pCSG_E0000181 = (TCSG_E0000181 *)pData;
+			pSysPara->OverLoadCfg.recover_time = Bcd2Bin(*pCSG_E0000181);
+		}
+		else
+			pSysPara->OverLoadCfg.recover_time = 0;
+
+		if (sys_CSGxxParaRead(0,0xE0800105,pData,4096) == CSG_PARAM_SUCCESS)
+		{
+			pCSG_E0800105 = (TCSG_E0800105 *)pData;
+			pSysPara->OverLoadCfg.active_limit= WBcd2Bin(*pCSG_E0800105);
+		}
+		else
+			pSysPara->OverLoadCfg.active_limit = 0;
+
+		if (sys_CSGxxParaRead(0,0xE0800106,pData,4096) == CSG_PARAM_SUCCESS)
+		{
+			pCSG_E0800106 = (TCSG_E0800106 *)pData;
+			pSysPara->OverLoadCfg.recover_limit = WBcd2Bin(*pCSG_E0800106);
+		}
+		else
+			pSysPara->OverLoadCfg.recover_limit = 0;
+
+		MemFree(pData);
+	}
+}
+
 static void _default_userDic(void)
 {
 	dataCenter_AddUserDic(default_user_dic,(uint8)ArraySize(default_user_dic),NULL,0);
@@ -652,6 +711,8 @@ void InitSystem(void)
 	_default_userDic();
 	//加载差动配置参数
 	InitDiffPara();
+	//加载负荷过载参数
+	InitOverLoadPara();
 	//系统启动过程中，一些必要检查
 	_system_check();
 	//端口授权

@@ -20,7 +20,7 @@ extern uint16 g_LCDMPNo;
 //extern uint32 DWSub33(uint32 dwData);
 extern void _app_lcd_screen_refresh(void);
 extern BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 byDINum,uint8 *pOutBuf);
-extern uint8 Make645CtrlFrame(uint16 wMPNo,uint8 byCtrl,uint8 *pBuf,uint32 dwDI,TTime *tTime);
+
 BOOL TransparentDI(uint16 wMPNo,uint32 dwDI,uint8 **pRxBuf,uint8 *pRxLen);
 typedef struct TLcdDirectData{
 	char Buf[WS_TXT_SIZE][31];

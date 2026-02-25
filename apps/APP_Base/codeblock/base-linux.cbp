@@ -211,6 +211,9 @@
 		<Unit filename="../lcd/HPLC/HPLCExportData.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="../lcd/HPLC/HPLCMinCurvCfg.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="../lcd/HPLC/HPLCModAssetManage.c">
 			<Option compilerVar="CC" />
 		</Unit>

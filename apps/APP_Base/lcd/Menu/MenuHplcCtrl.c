@@ -16,6 +16,7 @@ extern void ModLoadCurve(HPARA hPara);
 extern void ModAssetManage(HPARA hPara);
 extern void HPLCSetTime(HPARA hPara);
 extern void exportPlcData(HPARA hPara);
+extern void MinCurvCfg(HPARA hPara);
 
 const WIN_STRUCT g_wsHPLC[]=
 {
@@ -24,7 +25,8 @@ const WIN_STRUCT g_wsHPLC[]=
 	{CT_FIXED_MENU, 0 ,0,0, "模块负荷曲线",		NULL, ModLoadCurve,		NULL, 0},
 	{CT_FIXED_MENU, 0 ,0,0, "模块资产管理",		NULL, ModAssetManage,	NULL, 0},
 	{CT_FIXED_MENU, 0 ,0,0, "精准对时及万年历", NULL, HPLCSetTime,		NULL, 0},
-	{CT_FIXED_MENU, 0 ,0,0, "一键导出",			NULL, exportPlcData,	NULL, 0},
+	{CT_FIXED_MENU, 0 ,0,0, "一键导出",			NULL, exportPlcData,	NULL, 0},//TaskStatsMenu
+	{CT_FIXED_MENU, 0 ,0,0, "分钟采集调试",		NULL, MinCurvCfg,		NULL, 0},
 };
 
 void HPLCLocalCtrl(HPARA hUser)

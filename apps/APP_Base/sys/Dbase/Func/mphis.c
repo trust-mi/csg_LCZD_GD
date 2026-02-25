@@ -681,6 +681,24 @@ static void csg_dbasebuf_phAng(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
 	}
 }
 
+static void csg_dbasebuf_freq(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
+{
+	int i;
+	uint16 len;
+	uint8 datBuf[512];
+
+	for(i=0; i<pBuf[1]; i++)
+	{
+		memset(datBuf,0,sizeof(datBuf));
+		if(!get_X_data_of_buf(pBuf,(uint8)(i+1),datBuf,&len))
+			continue;
+		if(datBuf[0] != dt_long_unsigned)
+			continue;
+		gdw698Buf_long_unsigned(&datBuf[1],&pdsu->dht.freq_val[i],TD12);
+		pdsu->dht.validflag |= (1<<i);
+	}
+}
+
 static void csg_dbasebuf_curve_dd(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
 {
 	int i;
@@ -1177,6 +1195,9 @@ void csg_dbasebuf_2_structdata(uint8 byType,uint8 *pBuf,uint32 datalen,HPARA hDa
 		case MTP_AI_HN2:
 		case MTP_AI_HN4:
 			csg_dbasebuf_curve_highdd(pBuf,datalen,pdsu);
+			break;
+		case MTP_RR_HZ:
+			csg_dbasebuf_freq(pBuf,datalen,pdsu);
 			break;
 		case MTP_DXB:
 		case MTP_MXB:

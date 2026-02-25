@@ -499,3 +499,26 @@ uint32 GetMonRunTime(TTime *pTime)
 	tTime.Day = 1;
 	return (uint32)(Time2Min(pTime)-Time2Min(&tTime));
 }
+///////////////////////////////////////////////////////////////
+//	函 数 名 : GetDiffTime
+//	函数功能 : 获取时间差
+//	处理过程 :
+//	备    注 :
+//	作    者 : 
+//	时    间 : 2026年01月29日
+//	返 回 值 : uint32
+//	参数说明 : uint32 Sec
+///////////////////////////////////////////////////////////////
+int32 GetDiffTime(uint32 secs)
+{
+	uint32 nowTime=GetSec();
+	int32 diffTime;
+	
+	//相对终端当前时间 过去为+，未来为-
+	if(nowTime > secs)
+		diffTime = (int32)(nowTime - secs);
+	else
+		diffTime = -((int32)(secs - nowTime));
+
+	return diffTime;
+}

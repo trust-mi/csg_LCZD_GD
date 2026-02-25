@@ -342,13 +342,13 @@ void sys_WriteAI(uint32 dwNo,uint32 dwVal)
 		static uint8 count = 0;
 		uint32 nowTime = GetMSecs()/1000;
 
-		if(batErrTime == 0)
-			batErrTime = nowTime;
 		if(dwVal < 400)
 		{
-			if((p->byAlmStatus & BIT5) == 0)
-			{//发生
-				if((uint32)(nowTime - batErrTime) >= (3*24*60*60))//持续3天处于欠压状态判断为电池异常
+			if(batErrTime == 0)
+				batErrTime = nowTime;
+			if((p->byAlmStatus & BIT5) == 0)								//发生
+			{				
+				if((uint32)(nowTime - batErrTime) >= (uint32)(3*24*60*60))	//持续3天处于欠压状态判断为电池异常
 				{
 					if(CSGAlmIsCheck(0x56))
 						mpCSGWriteAlmARD33(0,0x56,1,(uint16)dwVal,1);
@@ -359,10 +359,12 @@ void sys_WriteAI(uint32 dwNo,uint32 dwVal)
 		}
 		else
 		{
-			if(++count > 5)
-			{//5分钟
-				batErrTime = nowTime;
-				p->byAlmStatus &= ~BIT5;
+			batErrTime = nowTime;
+			if (p->byAlmStatus&BIT5)										//恢复
+			{
+				count ++;
+				if (count > 5)
+					p->byAlmStatus &= ~BIT5;
 			}
 		}
 	}

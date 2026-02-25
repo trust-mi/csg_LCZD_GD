@@ -107,7 +107,12 @@ typedef struct _T_IMPORTANT_DI{
 //-----------------------------------------------------------------
 //采集任务运行信息
 //-----------------------------------------------------------------
+#if (MUSER == MAR_GUI_ZHOU && APP_SEL == APP_FK)
+#define TASK_MAX_RETRY_NUM         (672)    //任务最大
+#else
 #define TASK_MAX_RETRY_NUM         (192)    //任务最大补采点数 
+#endif
+
 #define TASK_MAX_FIXED_STORAGE_NO  (100)    
 
 enum _TASK_EXEC_STA

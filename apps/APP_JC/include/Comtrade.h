@@ -41,52 +41,55 @@
 
 typedef struct 
 {
-	uint32	dwI;							//模拟通道索引(必要)
-	char	szID[16];						//通道标识(可选)
-	char	szPh[8];						//相位(可选)
-	char	szCcbm[16];						//被监视的电路元件(可选)
-	char	szUU[16];						//通道单位(必要)
-	float	a;								//通道增益系数(必要)
-	float	b;								//通道偏移因子(必要)
-	float	skew;							//从采样起始的通道时间时滞(可选)
-	short	Min;							//数值范围最小值(必要)
-	short	Max;							//数值范围最大值(必要)
-	float	Primary;						//互感器变比一次因子(必要)
-	float	Secodary;						//互感器变比二次因子(必要)
-	char	szPS[8];						//PS(必要)
+	uint32	dwI;								//模拟通道索引(必要)
+	char	szID[16];							//通道标识(可选)
+	char	szPh[8];							//相位(可选)
+	char	szCcbm[16];							//被监视的电路元件(可选)
+	char	szUU[16];							//通道单位(必要)
+	float	a;									//通道增益系数(必要)
+	float	b;									//通道偏移因子(必要)
+	float	skew;								//从采样起始的通道时间时滞(可选)
+	short	Min;								//数值范围最小值(必要)
+	short	Max;								//数值范围最大值(必要)
+	float	Primary;							//互感器变比一次因子(必要)
+	float	Secodary;							//互感器变比二次因子(必要)
+	char	szPS[8];							//PS(必要)
 }TCHANINFO_A;
 
 typedef struct 
 {
-	uint32	dwSampRate;						//采样速率
-	uint32	dwSampNum;						//采样数
+	uint32	dwSampRate;							//采样速率
+	uint32	dwSampNum;							//采样数
 }TSIMPINFO;
 
 typedef struct 
 {
-	uint32		dwANum;						//模拟通道数
-	TCHANINFO_A tCHANINFO_A[MAX_CH_NUM];	//模拟通道信息
-	uint32		dwDNum;						//数字通道数
-	float		Freq;						//电网频率
-	uint16		wRates;						//采样信息数
-	TSIMPINFO	tSimpInfo[MAX_RATE_NUM];	//采样信息
-	uint64		nDataStartTime;				//数据起始时间
-	uint64		nTriggerTime;				//触发时间
-	uint8		ft;							//数据文件格式:0表示ascii码，1表示二进制
-	float		TimeMult;					//时标倍率因子
+	uint8		byCfg;							//通道配置
+												//0:Ua、Ub、Uc、Ia、Ib、Ic
+												//1:Ua、Ia、Ub、Ib、Uc、Ic
+	uint32		dwANum;							//模拟通道数					
+	TCHANINFO_A tCHANINFO_A[MAX_CH_NUM];		//模拟通道信息
+	uint32		dwDNum;							//数字通道数
+	float		Freq;							//电网频率
+	uint16		wRates;							//采样信息数
+	TSIMPINFO	tSimpInfo[MAX_RATE_NUM];		//采样信息
+	uint64		nDataStartTime;					//数据起始时间
+	uint64		nTriggerTime;					//触发时间
+	uint8		ft;								//数据文件格式:0表示ascii码，1表示二进制
+	float		TimeMult;						//时标倍率因子
 }TCFGDATA;
 
 typedef struct
 {
-	uint32	dwSimpleNo;						//采样编号
-	uint32	dwTimeStamp;					//采样时间
-	uint8	Data[MAX_CH_NUM*sizeof(uint16)];//采样数据
+	uint32	dwSimpleNo;							//采样编号
+	uint32	dwTimeStamp;						//采样时间
+	uint8	Data[MAX_CH_NUM][sizeof(uint16)];	//采样数据
 }PACK TDATAUNIT;
 
 typedef struct  
 {
 	uint32 dwNum;
-	TDATAUNIT tDataUnit[MAX_DAT_NUM];		//采样点数据
+	TDATAUNIT tDataUnit[MAX_DAT_NUM];			//采样点数据
 }TDATDATA;
 
 typedef struct  

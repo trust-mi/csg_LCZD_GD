@@ -427,6 +427,12 @@ const TSize_dataset  csg_afnd_size_dataset[]={
 	{0x061109FF,0x061109FF,0,'Q',MTP_AI_HN2,sizeof(TCSG_HPCI) * 2},                 //谐波总电能数据块
 	{0x06110A01,0x06110A02,1,'Q',MTP_AI_HN2,sizeof(TCSG_HPCI)},
 	{0x06110AFF,0x06110AFF,0,'Q',MTP_AI_HN2,sizeof(TCSG_HPCI) * 2},                 //基波总电能数据块
+	{0x06110C01,0x06110C04,1,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI)},
+	{0x06110CFF,0x06110CFF,0,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI) * 4},                 //组合有功费率1~4电能曲线数据块
+	{0x06110D01,0x06110D04,1,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI)},
+	{0x06110DFF,0x06110DFF,0,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI) * 4},                 //组合有功费率5~8电能曲线数据块
+	{0x06110E01,0x06110E04,1,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI)},
+	{0x06110EFF,0x06110EFF,0,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI) * 4},                 //组合有功费率9~12电能曲线数据块
     //C.7 宽带载波模块负荷记录
     {0x06120101,0x06120103,1,'q',MTP_AI_VOL,sizeof(uint16)},
 	{0x061201FF,0x061201FF,0,'q',MTP_AI_VOL,sizeof(uint16) * 3},                    //电压数据块
@@ -445,7 +451,6 @@ const TSize_dataset  csg_afnd_size_dataset[]={
 	{0x06120801,0x06120802,1,'q',MTP_AI_XL ,sizeof(T3Bytes)},
 	{0x061208FF,0x061208FF,0,'q',MTP_AI_XL ,sizeof(T3Bytes) * 2},                   //当前需量数据块
     {0x06120900,0x06120900,0,'q',MTP_AI_I0 ,sizeof(T3Bytes)},                       //零线电流
-
 	{0x05040101,0x05040201,1,'Q',MTP_HOUR_DD,sizeof(TCSG_NORMALCI)},					//整点冻结正反向有功总电能
 	{0x0504FF01,0x0504FF01,0,'Q',MTP_HOUR_DD,sizeof(TCSG_NORMALCI) * 2},				//整点冻结数据块
 };

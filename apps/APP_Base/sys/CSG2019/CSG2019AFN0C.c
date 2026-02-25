@@ -161,8 +161,8 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 	{0x02090100,0x02090300,1,'R',MTP_NUL,sizeof(uint16)},
 	{0x0209FF00,0x0209FF00,0,'R',MTP_NUL,sizeof(uint16) * 3},                        //电流波形失真度数据块
 	{0x02800001,0x02800001,0,'R',MTP_RR_I0,sizeof(T3Bytes)},                         //零线电流
-	{0x0220000D,0x0220000D,0,'R',MTP_NUL,sizeof(T3Bytes)},                         //零序电流
-	{0x02800002,0x02800002,0,'R',MTP_AI_VOL,sizeof(uint16)},                            //电网频率
+	{0x0220000D,0x0220000D,0,'R',MTP_NUL,sizeof(T3Bytes)},                         	//零序电流
+	{0x02800002,0x02800002,0,'R',MTP_RR_HZ,sizeof(uint16)},                          //电网频率
 	{0x02800003,0x02800003,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //一分钟有功平均功率
 	{0x02800004,0x02800004,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //当前有功需量
 	{0x02800005,0x02800005,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //当前无功需量
@@ -2600,7 +2600,6 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 									if(p_mp->cfg.extend.r_capacity)
 										nvalue = ((nvalue *100) / WBcd2Bin(p_mp->cfg.extend.r_capacity));
 									DataofDB2CSGBCD(3,Data(&shBaseUp),&nvalue);
-
 								}
 							}
 							break;
@@ -3104,6 +3103,7 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 	TProxyInfo proxy;
 	HPARA hData=NULL;
 	TMDlt645Fm *pHead = NULL;
+	TTime tTime = {0};
 	uint32 hash=0xFFFFFFFF;
 	uint16 len;
 	uint8 i,num = 0,dataLen,pack,res;
@@ -3143,7 +3143,7 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 				dwDI2 = 0x03700000 + (pDIList[0] - 0xe1000060) * 0x100;
 			else
 				dwDI2 = pDIList[0];
-			proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,dwDI2);
+			proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,dwDI2,&tTime);
 		}
 
 		proxy.hData = Data;
@@ -3273,6 +3273,93 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 								}
 								bRc = TRUE;
 							}
+						}
+					}
+				}
+			}
+			else
+				bRc = FALSE;
+		}
+		//销毁
+		proxy_distory(hash);
+	}
+	return bRc;
+}
+
+////////////////////////////////////////////
+//	函 数 名 : bDirectGetCurvData
+//	函数功能 : 立即采集电能表曲线数据
+//	处理过程 :
+//	备    注 :
+//	作    者 :
+//	时    间 : 2026年1月30日
+//	返 回 值 :
+//	参数说明 :
+//           :
+////////////////////////////////////////////
+BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,TTime tTime)
+{
+	TProxyInfo proxy;
+	HPARA hData=NULL;
+	TMDlt645Fm *pHead = NULL;
+	uint32 hash=0xFFFFFFFF;
+	uint16 len;
+	uint8 dataLen,res;
+	uint8 *pRec,*pData = NULL;
+	uint8 Data[256];
+	BOOL bRc=FALSE;
+	uint32 dwRc;
+	uint32 dwOffset=0;
+
+	if (csg_mp_IsValid(wMPNo))
+	{
+		memset(Data,0,sizeof(Data));
+		memset(&proxy,0,sizeof(proxy));
+		//组织参数
+		proxy_mpParam(wMPNo,&proxy,0,200);
+		proxy.taskWord = 0x80;
+
+		proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,pDIList[0],&tTime);
+
+		proxy.hData = Data;
+		if(proxy_send(&proxy,&hash) == PROXY_ERR_SUCCESS)
+		{
+			res = proxy_revc(hash,&hData,&len,proxy.timeOut+1);
+			if (res == PROXY_ERR_SUCCESS)
+				pRec = (uint8 *)hData;
+		}
+		if(hData)
+		{
+			dwRc	= Search645_07Frame(FALSE,TRUE,pRec,(uint32)len,&dwOffset);
+			if((dwRc & FM_SHIELD) == FM_OK)
+			{
+				pHead = (TMDlt645Fm *)&pRec[dwOffset];
+
+				if((pHead->byCtrl&BIT7) && ((pHead->byCtrl&BIT6)==0))
+				{
+					pData = (uint8 *)(pHead+1);
+					Sub33(pData,pHead->byDataLen);
+					dataLen = pHead->byDataLen;
+					if (csg_mp_IsGy97(wMPNo))
+					{
+						if (dataLen >= sizeof(uint16))
+						{
+							dataLen -= sizeof(uint16);
+							pData += sizeof(uint16);
+							if(pOutBuf)
+								memcpy(pOutBuf,pData,dataLen);
+							bRc = TRUE;
+						}
+					}
+					else
+					{
+						dataLen -= sizeof(uint32);
+						pData += sizeof(uint32);
+						if (dataLen >= sizeof(uint32))
+						{
+							if(pOutBuf)
+								memcpy(pOutBuf,pData,dataLen);
+							bRc = TRUE;
 						}
 					}
 				}

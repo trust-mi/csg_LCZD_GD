@@ -283,7 +283,9 @@ static BOOL _broadcast_deal(BOOL bBroad,uint16 mpno,int diff,TTime *tTime,BOOL b
 	memset(&proxy,0,sizeof(TProxyInfo));
 	proxy.hData = buf;
 //	app_Trace("broadcast %d mpno %d diff %d",bBroad,mpno,diff);
-	if(!proxy_mpParam(mpno,&proxy,timeOut,200))
+	if (bBroad)
+		timeOut = 1;
+	if(!proxy_mpParam(mpno,&proxy,timeOut,200))//超时时间暂定为3秒，与采集保持一致
 		return TRUE;
 	if(proxy.protocol == 1)
 		proxy.len = _make_64507_broadCast(bBroad,proxy.addr,diff,tTime,buf);
@@ -405,6 +407,8 @@ static BOOL _broadcast_mainTime(TMSetTime *pRec)
 	}
 	else
 	{
+		if ((GetSec() - pRec->dealTime) < 5)
+			return FALSE;
 		if(pRec->step == 0)
 		{
 			pRec->dealmp = _broad_getOverTimeMp(pRec->dealmp);
@@ -415,7 +419,7 @@ static BOOL _broadcast_mainTime(TMSetTime *pRec)
 					diffTime -= 5*60;
 				else 
 					diffTime += 5*60;
-				_broadcast_deal(TRUE,pRec->dealmp,diffTime,&tTime,TRUE);
+				_broadcast_deal(FALSE,pRec->dealmp,diffTime,&tTime,FALSE);
 				pRec->dealTime = GetSec();
 			}
 			else
@@ -620,7 +624,9 @@ static void _dataFresh(void)
 	ctrlSaveData();
 	mpFreshDataDaemon();
 	_broadcastDaemon();
+#if(MUSER != MAR_GUI_ZHOU)
 	AuxVolDaemon();
+#endif
 }
 
 static BOOL _is_otherDay(uint8 type)
@@ -847,7 +853,6 @@ static void _check_power(void)
 			}
 			if(ratedV == 0)
 				ratedV = 2200;
-//			app_Trace("max u %d rate %d",maxU,ratedV);
 			if(flag == 1)
 			{//电压数据有效
 				if(maxU >= (int32)(ratedV*6)/10)
@@ -1070,7 +1075,7 @@ static BOOL InitSetSubscribe(void)
 	para.params[num].idclass[classNum++] = 4;				//para
 	para.params[num].idclass[classNum++] = 5;				//para
 	para.params[num].idclass[classNum++] = 20;				//real （T7）交采现很少写实时数据到数据中心(状态字)
-	para.params[num].idclass[classNum++] = 30;				//real （D9）
+	para.params[num].idclass[classNum++] = 30;				//real 交采现很少写实时数据到数据中心(状态字实现)
 	para.params[num].idclass[classNum++] = 53;				//task
 	para.params[num].metid = 0;
 	para.params[num].classnum = classNum;

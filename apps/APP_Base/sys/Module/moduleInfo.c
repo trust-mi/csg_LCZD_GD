@@ -216,6 +216,8 @@ void module_freshData(uint8 index,uint8 id,uint8 no,HPARA hData)
 				memcpy(&pData->now,hData,sizeof(TCapNow));
 			else if(id == 2)
 				memcpy(&pData->status,hData,sizeof(TCapSta));
+			else if (id == 3)
+				memcpy(&pData->remain,hData,sizeof(TCapRem));
 			else
 				break;
 			pData->valid |= (1<<id);
@@ -287,6 +289,8 @@ BOOL module_getData(uint8 index,uint8 id,HPARA hData)
 				memcpy(hData,&pData->now,sizeof(TCapNow));
 			else if(id == 2)
 				memcpy(hData,&pData->status,sizeof(TCapSta));
+			else if(id == 3)
+				memcpy(hData,&pData->remain,sizeof(TCapRem));
 			else
 				return FALSE;
 		}

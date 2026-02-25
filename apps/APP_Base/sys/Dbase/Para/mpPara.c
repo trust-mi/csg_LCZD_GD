@@ -258,7 +258,7 @@ uint16 csg_mp_GetRatedVol(uint16 mpno)
 	return (WBcd2Bin(p_mp->cfg.extend.ratedvol));
 }
 
-uint16 csg_mp_GetRatedCurrent(uint16 mpno)
+uint32 csg_mp_GetRatedCurrent(uint16 mpno)
 {
 	CSG_METER_T *p_mp = pGetMeter(mpno);
 	uint32 rated_cur = 0;
@@ -963,8 +963,16 @@ void InitMPParas(void)
 	
 	if (bRc)
 		Trace("交采测量点额定电压添加 失败");
-	
+
+//贵州要求
+#if ((MUSER == MAR_GUI_ZHOU) && (APP_SEL == APP_FK))
+	if (gVars.ACSCfg.wRate_I == 1)
+		dwTmp = 5*1000; //小电流
+	else
+		dwTmp = 80*1000; //大电流
+#else
 	dwTmp = gVars.ACSCfg.wRate_I*1000;
+#endif
 	dwTmp = DWBin2Bcd(dwTmp);
 	nI[0] = HLBYTE(dwTmp);
 	nI[1] = LHBYTE(dwTmp);
@@ -976,8 +984,6 @@ void InitMPParas(void)
 	
 	if (bRc)
 		Trace("交采测量点额定流添加 失败");
-
-
 #if(APP_SEL == APP_FK)
 	_init_meterParam();
 #endif

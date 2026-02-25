@@ -1086,7 +1086,6 @@ BOOL sysCtrl_port(uint8 type,uint16 port,BOOL bStart)
 #if(!MOS_MSVC)
 	char cmd[128];
 
-//	app_Trace("type %d status %d",type,bStart);
 	if(type == SER_MONITOR_SSH)
 	{
 #ifdef SOFTWARE_PLAT_EULER
