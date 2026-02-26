@@ -24,8 +24,6 @@
 
 #define TIMER_1000MS		1000												//定时器时间(Ms)
 #define CFG_FILE_SIEZ		2048												//配置文件大小(Byte)
-#define STATION_NAME		"DWSD"												//站位置名称
-#define REC_DEV_ID			"MT11-DF03"											//记录装置名称
 #define	REV_YEAR			"1999"												//文件版本
 #define FILE_PATH			"/data0/WaveRecord"									//录波文件存储路径
 #define MAX_FILE_NUM		256													//录波文件最大存储数量

@@ -494,6 +494,7 @@ void mpAddTxCount(uint16 wMPNo);
 void mpWriteMeterData(uint16 wMPNo,uint32 dwNo,uint32 dwData);
 BOOL mpReadMeterData(uint16 wMPNo,uint32 dwNo,uint32 *pData);
 void mpWriteOtherData(uint16 wMPNo,uint32 dwNo,uint32 dwData);
+BOOL mpReadOtherData(uint16 wMPNo,uint32 dwNo,uint32 *pData);
 BOOL mpDealInfo(uint16 wMPNo,uint32 dwNo,uint32 dwData);
 void mpFreshSta(uint16 wMPNo,uint32 dwAddMins);
 void ClearMPDataFlag(uint16 wMPNo);

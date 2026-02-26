@@ -1679,6 +1679,24 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 			}
 		}
 		break;
+	case MTP_RR_HZ:
+		for(i=0; i<1; i++)
+		{
+			if( !(flag & (1<<i)) )
+				continue;
+			if(pdsu->dht.validflag & (1<<i))
+			{
+				ndata =  Long2CSGSignBcd(pdsu->dht.freq_val[i],2,1);
+				pOutData[outlen++] = LLBYTE(ndata);
+				pOutData[outlen++] = LHBYTE(ndata);
+			}
+			else
+			{
+				memset(&pOutData[outlen],0xFF,2);
+				outlen += 2;
+			}
+		}
+		break;
 	case MTP_RR_ANG:
 		for(i=0; i<6; i++)
 		{

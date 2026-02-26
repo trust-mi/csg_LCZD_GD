@@ -167,7 +167,7 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 	{0x02800004,0x02800004,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //当前有功需量
 	{0x02800005,0x02800005,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //当前无功需量
 	{0x02800006,0x02800006,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //当前视在需量
-	{0x02800007,0x02800007,0,'R',MTP_GY,sizeof(uint16)},                            //表内温度
+	{0x02800007,0x02800007,0,'R',MTP_GY,sizeof(uint16)},							 //表内温度
 	{0x02800008,0x02800008,0,'R',MTP_NUL,sizeof(uint16)},                            //时钟电池电压（内部）
 	{0x02800009,0x02800009,0,'R',MTP_NUL,sizeof(uint16)},                            //备用电池电压（外部）
 	{0x0280000A,0x0280000A,0,'R',MTP_NUL,sizeof(uint32)},                            //内部电池工作时间

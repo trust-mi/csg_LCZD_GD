@@ -173,7 +173,7 @@ void fresh_batPower(uint8 flag)
 static void ReadKey(void)
 {
 TSysData *pSysData = pGetSysData();
-TCapRem remian;
+//TCapRem remian;
 uint8 KeySta;
 static	uint8 KeyOldSta = KEY_NULL;
 static uint32 dwDCIdleCount=0,dwCloseCount=0;

@@ -114,7 +114,7 @@ enum DIMSF_FLAG{
 
 		MSF_I0,				//零线电流
 		MSF_FREQ,			//电网频率
-		
+
 		MSF_PA0,
 		MSF_PAA,
 		MSF_PAB,
@@ -389,17 +389,17 @@ enum DIMSF_FLAG{
 		MSF_U_UP_NUMB,		//B相电压暂升次数
 		MSF_U_UP_NUMC,		//C相电压暂升次数
 
-		MSF_U_BREAK_INFO,	//电压中断记录		
-		MSF_U_DOWN_INFOA,	//A相电压暂降记录		
-		MSF_U_DOWN_INFOB,	//B相电压暂降记录		
-		MSF_U_DOWN_INFOC,	//C相电压暂降记录		
-		MSF_U_UP_INFOA,		//A相电压暂降记录		
-		MSF_U_UP_INFOB,		//B相电压暂降记录		
+		MSF_U_BREAK_INFO,	//电压中断记录
+		MSF_U_DOWN_INFOA,	//A相电压暂降记录
+		MSF_U_DOWN_INFOB,	//B相电压暂降记录
+		MSF_U_DOWN_INFOC,	//C相电压暂降记录
+		MSF_U_UP_INFOA,		//A相电压暂降记录
+		MSF_U_UP_INFOB,		//B相电压暂降记录
 		MSF_U_UP_INFOC,		//C相电压暂降记录
 
 		MSF_U_FK_NUMA,		//A相电压短时闪变超限总次数
 		MSF_U_FK_NUMB,		//B相电压短时闪变超限总次数
-		MSF_U_FK_NUMC,		//C相电压短时闪变超限总次数		
+		MSF_U_FK_NUMC,		//C相电压短时闪变超限总次数
 		MSF_U_FK_INFOA,		//A相电压短时闪变超限信息
 		MSF_U_FK_INFOB,		//B相电压短时闪变超限信息
 		MSF_U_FK_INFOC,		//C相电压短时闪变超限信息
@@ -867,7 +867,7 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 			dltid = 0x03700001 + (dwID-0xE1008060)*0x100;
 		else if(dwID == 0xE100806C)
 			dltid = 0x05060001;
-        
+
 		//云南扩展
 		if((dwID>=0x05610100 && dwID<=0x0561013F) || (dwID==0x056101FF))
 			dltid = 0x05610101;
@@ -885,7 +885,7 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 			dltid = 0x05610701;
 		else if((dwID>=0x05610800 && dwID<=0x0561083F) || (dwID==0x056108FF))
 			dltid = 0x05610801;
-		
+
 		//月冻结（先采集电表结算日数据，后续是否采集月冻结数据再讨论（电表21规范后增加）
 		if((dwID & 0xFFFF00FF) == 0x00000001)
 			dltid = 0x0000FF01;
@@ -1430,7 +1430,7 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 		for(iflag=MSF_CCO_START+1; iflag < MSF_CCO_END; iflag++)
 		{
 			if(CheckClearFlagEx(iflag,pFramePara->cj_Flags))
-			{	
+			{
 				if(!csg_MPAddr2No(pSa->addr,&mpno))
 					continue;
 				if(protocol_645_id2flag(&dataid,&iflag,NULL,TD21))
@@ -1476,7 +1476,7 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 					}
 				}
 				//1.3、月冻结
-				if(((iflag>=MSF_MON_ARP)&&(iflag<=MSF_MON_R4)) || ((iflag>=MSF_HP_MON_ARP)&&(iflag<=MSF_HP_MON_R4))) 
+				if(((iflag>=MSF_MON_ARP)&&(iflag<=MSF_MON_R4)) || ((iflag>=MSF_HP_MON_ARP)&&(iflag<=MSF_HP_MON_R4)))
 				{
 					GetTime(&ttime);
 					dwTime = Time2Min(&ttime);
@@ -2205,7 +2205,7 @@ uint8 data[100] = {0};
 uint64 ndata64;
 int64 ldata64;
 BOOL bSignbit = FALSE;
-	
+
 	data[len++] = dt_array;
 	data[len++] = min((byLen/5),5);
 	for(byNo=0;(byNo<(byLen/5))&&(byNo<5);byNo++)
@@ -2259,7 +2259,7 @@ uint32 dataid;
 uint64 ndata64;
 int64 ldata64;
 BOOL bSignbit = FALSE;
-	
+
 	data[len++] = dt_array;
 	data[len++] = min((byLen/5),5);
 	for(byNo=0;(byNo<(byLen/5))&&(byNo<5);byNo++)
@@ -3237,7 +3237,7 @@ static void _Rx_hour_dd(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pInBuf,uint8
 	uint8 Data[50]={0},dataLen;
 	uint32 dwType,dwTmp;
 	uint8 *pBuf=pInBuf;
-	
+
 	dwType = pPara->dwMainOad;
 	switch(dwType)
 	{
@@ -4082,12 +4082,12 @@ static void WriteSY_SL_DX(uint16 mpno,uint8 id,uint32 *base,uint32 *data)
 
 static void _Rx_SY_DX_Event(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uint8 *pBuf,uint8 byLen)
 {//失压、断相记录
-	TMDLT645 *p=(TMDLT645 *)pPara->App;
+//	TMDLT645 *p=(TMDLT645 *)pPara->App;
 	uint8 byI;
 	TTime Time,ETime;
-	uint32 dwTmp,Array[8],Data[3];
-	
-	
+	uint32 Array[8],Data[3];
+
+
 	if((byNo == 4)||(byNo == 5)||(byNo == 6)||(byNo == 11)||(byNo == 12)||(byNo == 13))
 	{
 		//发生时间
@@ -4109,7 +4109,7 @@ static void _Rx_SY_DX_Event(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uint
 	//	Data[0]	 = p->dwOpenNum1;
 		Data[0] =1;
 		Data[1]  = Time2Sec(&Time);
-		
+
         pBuf += (119 - 16);
 		//结束时间
 		ETime.wMSec = 0;
@@ -4134,11 +4134,11 @@ static void _Rx_SY_DX_Event(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uint
 
 static void _Rx_SL_Event(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uint8 *pBuf,uint8 byLen)
 {//失流记录
-	TMDLT645 *p=(TMDLT645 *)pPara->App;
+//	TMDLT645 *p=(TMDLT645 *)pPara->App;
 	uint8 byI;
 	TTime Time,ETime;
-	uint32 dwTmp,Array[8],Data[3];
-	
+	uint32 Array[8],Data[3];
+
 	if((byNo == 7)||(byNo == 8)||(byNo == 9))
 	{
 		//发生时间
@@ -4150,7 +4150,7 @@ static void _Rx_SL_Event(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uint8 *
 		Time.Mon  = Bcd2Bin((uint8)(pBuf[4]&0x1F));
 		Time.wYear= (uint16)(Bcd2Bin(pBuf[5]) + 2000);
 		pBuf += 6;
-		
+
 		//发生前电能
 		for(byI=0;byI<4;byI++)
 		{
@@ -4160,7 +4160,7 @@ static void _Rx_SL_Event(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uint8 *
 		//	Data[0]	 = p->dwOpenNum1;
 		Data[0] =1;
 		Data[1]  = Time2Sec(&Time);
-		
+
         pBuf += (103 - 16);
 		//结束时间
 		ETime.wMSec = 0;
@@ -4172,7 +4172,7 @@ static void _Rx_SL_Event(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uint8 *
 		ETime.wYear= (uint16)(Bcd2Bin(pBuf[5]) + 2000);
 		pBuf += 6;
 		Data[2] = Time2Sec(&ETime);
-		
+
 		//发生后电能
 		for(byI=0;byI<4;byI++)
 		{
@@ -4185,10 +4185,10 @@ static void _Rx_SL_Event(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uint8 *
 
 static void _Rx_PwrOffEvent(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLen)
 {//电表停电记录
-	TMDLT645 *p=(TMDLT645 *)pPara->App;
+//	TMDLT645 *p=(TMDLT645 *)pPara->App;
 	TTime STime,ETime;
 	uint32 dwStime,dwEtime;
-	
+
 	//发生时间
 	STime.wMSec = 0;
 	STime.Sec  = Bcd2Bin((uint8)(pBuf[0]&0x7F));
@@ -4209,7 +4209,7 @@ static void _Rx_PwrOffEvent(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uin
 	ETime.Mon  = Bcd2Bin((uint8)(pBuf[4]&0x7F));
 	ETime.wYear= (uint16)(Bcd2Bin(pBuf[5]) + 2000);
 	dwEtime = Time2Sec(&ETime);
-	
+
 	mpCSGWriteERD4(0x0A, wMPNo, dwStime, dwEtime);
 }
 
@@ -4590,11 +4590,11 @@ static void _Rx_AC_QulityNum(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uin
 	uint32 dwCount;
 	uint32 dwTmp;
 	uint32 dwNo;
-	
+
 	//将BCD转化为二进制
 	dwCount	= MDW(0, pBuf[2],pBuf[1],pBuf[0]);
 	dwCount	= DWBcd2Bin(dwCount);
-	
+
 	dwNo = (uint32)(32+byNo);
 
 	if(dwCount)
@@ -4603,9 +4603,9 @@ static void _Rx_AC_QulityNum(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uin
 		{
 			if (dwCount != dwTmp)
 				SetFlagEx((uint32)(MSF_U_BREAK_INFO+byNo),pPara->cj_Flags);
-		}		
+		}
 	}
-	
+
 	WritePre(wMPNo,dwNo,dwCount);
 }
 
@@ -4629,11 +4629,11 @@ static void _Rx_AC_QulityInfo(TMasterFramePara *pPara,uint16 wMPNo,uint8 byType,
 	tTime.wYear= (uint16)(Bcd2Bin(pBuf[7]) + 2000);
 	memset(&tCsgAlm,0,sizeof(TCsgAlm));
 	tCsgAlm.Head.byStatus = 1;
-	tCsgAlm.Head.byType = 20;	
-	tCsgAlm.Head.byAlmNo = (uint8)(0x80+byNo);	
+	tCsgAlm.Head.byType = 20;
+	tCsgAlm.Head.byAlmNo = (uint8)(0x80+byNo);
 	tCsgAlm.Head.wMPNo = wMPNo;
 	tCsgAlm.Head.nTimeMs = Time2MSec(&tTime);
-	tCsgAlm.Ard.Ard20.byType = byType;		
+	tCsgAlm.Ard.Ard20.byType = byType;
 
 	dwTmp = MDW(0,pBuf[10],pBuf[9],pBuf[8]);
 	dwTmp = DWBcd2Bin(dwTmp);
@@ -4651,13 +4651,13 @@ static void _Rx_FK_Num(TMasterFramePara *pPara,uint16 wMPNo,uint8 id,uint8 *pBuf
 	uint32 dwCount;
 	uint32 dwTmp;
 	uint32 dwNo;
-	
+
 	//将BCD转化为二进制
 	dwCount	= MDW(0, pBuf[2],pBuf[1],pBuf[0]);
 	dwCount	= DWBcd2Bin(dwCount);
-	
+
 	dwNo = (uint32)id;
-	
+
 //	app_Trace("fk %c count %d",id+'A',dwCount);
 	if(dwCount)
 	{
@@ -4666,7 +4666,7 @@ static void _Rx_FK_Num(TMasterFramePara *pPara,uint16 wMPNo,uint8 id,uint8 *pBuf
 //			app_Trace("fk %c old count %d",id+'A',dwTmp);
 			if (dwCount != dwTmp)
 				SetFlagEx((uint32)(MSF_U_FK_INFOA+id),pPara->cj_Flags);
-		}		
+		}
 	}
 	WriteOtherData(wMPNo,dwNo,dwCount);
 }
@@ -4688,8 +4688,8 @@ static void _Rx_FK_Info(TMasterFramePara *pPara,uint16 wMPNo,uint8 id,uint8 *pBu
 	wTmp = MW(pBuf[13],pBuf[12]);
 	memset(&tCsgAlm,0,sizeof(TCsgAlm));
 	tCsgAlm.Head.byStatus = 1;
-	tCsgAlm.Head.byType = 14;	
-	tCsgAlm.Head.byAlmNo = (uint8)(0x48+id);	
+	tCsgAlm.Head.byType = 14;
+	tCsgAlm.Head.byAlmNo = (uint8)(0x48+id);
 	tCsgAlm.Head.wMPNo = wMPNo;
 	tCsgAlm.Head.nTimeMs = Time2Sec(&tTime);
 //	app_Trace("write fk %c alm ",id+'A');
@@ -4883,7 +4883,7 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 		{
 			return;
 		}
-	}	
+	}
 	switch(dwDI)//TODO 临时
 	{
 	case 0x03700001: pFramePara->dwMainOad = 0xE1008010; break;
@@ -4896,9 +4896,9 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 		uint32 csgId = protocol_CsgId2Dlt645Id(dwDI,TD21);
         if((HIWORD(csgId) == 0x0610) && (pRxFm->byDataLen == 4))
 		{//负荷记录回复9104
-			if(GetMin()/15 != pFramePara->dwDataSaveTime/15) 
+			if(GetMin()/15 != pFramePara->dwDataSaveTime/15)
 			{//跨周期的当做采集成功，当前周期的，等待后续补抄
-				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwDataSaveTime,csgId);	
+				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwDataSaveTime,csgId);
 			}
 		}
 		else
@@ -5222,16 +5222,16 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x034E0001: _Rx_JlChipFail(pFramePara,wMPNo,1,pRead,byRLen);  return;
 	case 0x03B00000: _Rx_AC_QulityNum(pFramePara,wMPNo,0,pRead,byRLen);  return;
 	case 0x03B10100:
-	case 0x03B10200: 
-	case 0x03B10300: 
-	case 0x03B20100: 
+	case 0x03B10200:
+	case 0x03B10300:
+	case 0x03B20100:
 	case 0x03B20200:
 	case 0x03B20300: _Rx_AC_QulityNum(pFramePara,wMPNo,(uint8)((HLBYTE(dwDI)-0xB1)*3+(LHBYTE(dwDI)&0x03)),pRead,byRLen);  return;
 	case 0x03B00001: _Rx_AC_QulityInfo(pFramePara,wMPNo,0x03,0x01,pRead,byRLen);  return;
 	case 0x03B10101:
-	case 0x03B10201: 
-	case 0x03B10301: 
-	case 0x03B20101: 
+	case 0x03B10201:
+	case 0x03B10301:
+	case 0x03B20101:
 	case 0x03B20201:
 	case 0x03B20301: _Rx_AC_QulityInfo(pFramePara,wMPNo,(uint8)(HLBYTE(dwDI)&0x03),(uint8)(LHBYTE(dwDI)&0x03),pRead,byRLen);  return;
 
@@ -5258,16 +5258,16 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x05060601:	_Rx_DayDD(pFramePara,wMPNo,25,pRead,byRLen);	return;//上1次日冻结2无功
 	case 0x05060701:	_Rx_DayDD(pFramePara,wMPNo,30,pRead,byRLen);	return;//上1次日冻结3无功
 	case 0x05060801:	_Rx_DayDD(pFramePara,wMPNo,35,pRead,byRLen);	return;//上1次日冻结4无功
-	case 0x05061301:   
+	case 0x05061301:
 		pFramePara->dwMainOad &= 0xFFFF00FF;
-		_Rx_DayDD(pFramePara,wMPNo,55,pRead,byRLen);    
+		_Rx_DayDD(pFramePara,wMPNo,55,pRead,byRLen);
 		return;																   //上一次日冻结组合有功
-		
+
 	case 0x05060901:	_Rx_DayXL07(pFramePara,wMPNo,0,pRead,byRLen);	return;//上1次日冻结正有需量
 	case 0x05060A01:	_Rx_DayXL07(pFramePara,wMPNo,5,pRead,byRLen);	return;//上1次日冻结反有需量
 	case 0x05060B01:	_Rx_DayXL07(pFramePara,wMPNo,10,pRead,byRLen);	return;//上1次日冻结正无需量
 	case 0x05060C01:	_Rx_DayXL07(pFramePara,wMPNo,15,pRead,byRLen);	return;//上1次日冻结反无需量
-		
+
 		//云南扩展精确日冻结
 	case 0x05610101:    _Rx_HP_DayDD(pFramePara,wMPNo,0,pRead,byRLen);  return;//上1次日冻结正向有功
 	case 0x05610201:    _Rx_HP_DayDD(pFramePara,wMPNo,0,pRead,byRLen);  return;//上1次日冻结反向有功
@@ -5277,12 +5277,12 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x05610601:    _Rx_HP_DayDD(pFramePara,wMPNo,0,pRead,byRLen);  return;//上1次日冻结2无功
 	case 0x05610701:    _Rx_HP_DayDD(pFramePara,wMPNo,0,pRead,byRLen);  return;//上1次日冻结3无功
 	case 0x05610801:    _Rx_HP_DayDD(pFramePara,wMPNo,0,pRead,byRLen);  return;//上1次日冻结4无功
-		
+
 	case 0x03700001:
 	case 0x03700101:
 	case 0x03700201:
 	case 0x03700301:    _Rx_DayVolRateSta(pFramePara,wMPNo,0,pRead,byRLen); return;//上1次日冻结电压合格率统计
-		
+
 	case 0x0000FF01:    _Rx_MonDD(pFramePara,wMPNo,55,pRead,byRLen);	return;
 	case 0x0001FF01:    _Rx_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	    return;
 	case 0x0002FF01:    _Rx_MonDD(pFramePara,wMPNo,5,pRead,byRLen);	    return;
@@ -5294,7 +5294,7 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x0008FF01:    _Rx_MonDD(pFramePara,wMPNo,35,pRead,byRLen);	return;
 	case 0x0009FF01:    _Rx_MonDD(pFramePara,wMPNo,40,pRead,byRLen);	return;
 	case 0x000AFF01:    _Rx_MonDD(pFramePara,wMPNo,45,pRead,byRLen);	return;
-		
+
 		//云南扩展
 	case 0x0068FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,1,pRead,byRLen);	return;
     case 0x0060FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	return;

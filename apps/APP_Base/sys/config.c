@@ -102,7 +102,7 @@ BOOL load_pd_portCfg(void)
 		{
 			port = (uint16)atoi(pPortList->string);
 			data = (uint8)atoi(pPortList->valuestring);
-			
+
 			add_safeMonitor(SER_MONITOR_MAX,port,data,GetSec(),FALSE);
 		}
 	}
@@ -117,7 +117,7 @@ BOOL del_portCfg(char *port)
 	char *p = NULL;
 	TFileWrite FW = { 0 };
 	BOOL bRc = FALSE;
-	
+
 	pRoot = (cJSON *)pGet_json_file(PORT_CONFIG);
 	if (NULL == pRoot)
 		return FALSE;
@@ -156,7 +156,7 @@ BOOL set_serCfg(char *ssh,char *mqtt)
 	char *p = NULL;
 	TFileWrite FW = { 0 };
 //	BOOL bRc = FALSE;
-	
+
 	pRoot = (cJSON *)pGet_json_file(PORT_CONFIG);
 	if (cJSON_IsObject(pRoot))
 	{
@@ -197,7 +197,7 @@ BOOL set_serCfg(char *ssh,char *mqtt)
 BOOL get_serCfg(uint8 *ssh,uint8 *mqtt)
 {
 	cJSON *pRoot,*pItem;
-	
+
 	pRoot = (cJSON *)pGet_json_file(PORT_CONFIG);
 	if(NULL == pRoot)
 		return FALSE;
@@ -248,7 +248,7 @@ BOOL set_portCfg(char *port,char *data)
 	char *p = NULL;
 	TFileWrite FW = { 0 };
 	BOOL bRc = FALSE;
-	
+
 	pRoot = (cJSON *)pGet_json_file(PORT_CONFIG);
 	if (cJSON_IsObject(pRoot))
 	{
@@ -270,7 +270,7 @@ BOOL set_portCfg(char *port,char *data)
 				cJSON_AddItemToObject(pRoot,"Port",pPort);
 				cJSON_AddStringToObject(pPort, port,data);
 			}
-		}		
+		}
 	}
 	else
 	{
@@ -372,7 +372,7 @@ BOOL set_videoCfg(char *status,char *dev,char *ipType,char *ip,char *mask,char *
 	char *p = NULL;
 	BOOL bRc = FALSE;
 	TFileWrite FW = { 0 };
-	
+
 	pRoot = cJSON_CreateObject();
 	if (NULL == pRoot)
 		return FALSE;
@@ -382,7 +382,7 @@ BOOL set_videoCfg(char *status,char *dev,char *ipType,char *ip,char *mask,char *
 	cJSON_AddStringToObject(pRoot,"video_platform_ip",ip);
 	cJSON_AddStringToObject(pRoot,"video_platform_masklen",mask);
 	cJSON_AddStringToObject(pRoot,"video_gateway",gateway);
-	
+
 	p = cJSON_Print(pRoot);
 	if (p)
 	{
@@ -491,7 +491,7 @@ void init_terCfg(uint8 *stdVol,uint16 *stdCur,uint16 *pulse)
 {
 	cJSON *pRoot,*pItem;
 	char path[128];
-	
+
 	snprintf(path,sizeof(path),"%s%s",FOLDER_CFG_PATH_MAIN,TERMINAL_BASE_NAME);
 	pRoot = (cJSON *)pGet_json_file(path);
 	if(NULL == pRoot)
@@ -537,7 +537,7 @@ BOOL check_file_back(BOOL IsSet,char *name)
 	char main_path[64];
 	char bak_path[64];
 	char szTmp[132];
-	
+
 	snprintf(main_path,sizeof(main_path),"%s%s",get_terCfg_patch(TRUE),name);
 	snprintf(bak_path,sizeof(bak_path),"%s%s",get_terCfg_patch(FALSE),name);
 	if(!FileIsExist(main_path))
@@ -636,7 +636,7 @@ void init_safeMonitor(void)
 {
 	cJSON *pRoot;
 	char path[128];
-	
+
 	_pv_monitor = os_SEMInit();
 	check_file_back(FALSE,TERMINAL_MONITOR_NAME);
 	snprintf(path,sizeof(path),"%s%s",get_terCfg_patch(TRUE),TERMINAL_MONITOR_NAME);
@@ -691,11 +691,11 @@ static BOOL _monitor_del(cJSON *pRoot,uint8 type,uint16 port)
 static BOOL _monitor_update(cJSON *pRoot,uint8 type,uint16 port,uint8 data,uint32 dealTime,BOOL bRes)
 {
 	cJSON *pMon,*pItem;
-	cJSON *pName,*pPort,*pSta,*pRes;
+	cJSON *pName,*pPort;
 	uint32 i,num;
 	uint8 monType;
 	BOOL bRc = FALSE,bSave=FALSE;
-	
+
 	pMon = cJSON_GetObjectItem(pRoot,"monitor");
 	if(!cJSON_IsArray(pMon))
 		return FALSE;
@@ -746,7 +746,7 @@ static BOOL _monitor_update(cJSON *pRoot,uint8 type,uint16 port,uint8 data,uint3
 				cJSON_AddNumberToObject(pItem,"dealTime",dealTime);
 				cJSON_AddItemToArray(pMon,pItem);
 				bSave = TRUE;
-			}	
+			}
 		}
 	}
 	return bSave;
@@ -793,7 +793,7 @@ void updata_safeMonitor(uint8 type,uint16 port,uint8 data,uint32 dealTime,BOOL b
 		{//¿ªÆô
 			sysCtrl_port(type,port,TRUE);
 		}
-		else 
+		else
 		{
 			sysCtrl_port(type,port,FALSE);
 		}
@@ -806,7 +806,7 @@ void updata_safeMonitor(uint8 type,uint16 port,uint8 data,uint32 dealTime,BOOL b
 	if(bSave)
 	{
 		char *p = cJSON_Print(pRoot);
-		
+
 		if (p)
 		{
 			TFileWrite FW = { 0 };

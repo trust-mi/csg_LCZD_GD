@@ -50,9 +50,9 @@
 //	宏 名 称 : APP_SEL
 //	功    能 : 选择用户类型
 ///////////////////////////////////////////////////////////////
-#define MUSER                   MAR_GUANG_ZHOU
+#define MUSER                   MAR_GUI_ZHOU
 
-#define	APP_SEL					APP_JZQ //.APP_FK//.     /* !!! must choose !!! */
+#define	APP_SEL					APP_FK //.APP_FK//.     /* !!! must choose !!! */
 
 //现阶段同一款产品不涉及两个平台，此处暂时使用产品型号，强制规整以下类型
 #if(APP_SEL == APP_STTU)		//台区终端
