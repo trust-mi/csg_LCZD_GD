@@ -1038,7 +1038,7 @@ void ondeal_deepen_application(uint32 funId,uint32 arg1,HPARA hData)
 	}
 }
 
-#if(MUSER == MAR_GUANG_ZHOU)
+#ifdef FUNC_MINUTE_CJ
 
 BOOL IsMinuteDataInCache(uint16 mpno,uint32 frztime,uint32 dataId)
 {//在内存中是否存在对应的0612分钟曲线数据
@@ -1054,6 +1054,30 @@ BOOL IsMinuteDataInCache(uint16 mpno,uint32 frztime,uint32 dataId)
 			return TRUE;
 	}
 	return FALSE;
+}
+
+//简易锁
+static uint16 _pv_minute_saveindex = MAX_MINUTE_DATA_NUM;
+
+static void _lock_minute_save(uint16 saveIndex)
+{
+	uint32 tickout = 0;
+	
+	while( _pv_minute_saveindex == saveIndex )
+	{
+		os_Sleep(10);
+		if(++tickout > 100)
+		{
+			app_Trace("_lock_minute err %d !!!",saveIndex);
+			break;
+		}
+	}
+	_pv_minute_saveindex = saveIndex;
+}
+
+static void _unlock_minute_save()
+{
+	_pv_minute_saveindex = MAX_MINUTE_DATA_NUM;
 }
 
 static uint16 _GetMinuteSaveIndex(uint16 mpno,uint32 frztime)
@@ -1121,6 +1145,8 @@ static void _WriteMinuteData(uint16 mpno,uint32 frztime,uint8 curvetype,uint8 da
 {
 	MINUTE_BLOCK_T *pblock = NULL;
 	uint16 index = _GetMinuteSaveIndex(mpno,frztime);
+
+	 _lock_minute_save(index);
 
 	pblock = &minuteData[index];
 
@@ -1197,6 +1223,7 @@ static void _WriteMinuteData(uint16 mpno,uint32 frztime,uint8 curvetype,uint8 da
 		}
 		break;
 	}
+	_unlock_minute_save();
 }
 
 uint16 getMinuteData(uint16 mpno,uint32 frztime,uint8 curvetype,uint8 *pOutBuf)
@@ -1344,7 +1371,7 @@ static void _check_minutedata(void)
 {//检查分钟数据，写入数据库
 	MINUTE_BLOCK_T *pblock = NULL;
 	CSG_METER_T *p_mp = NULL;
-	DBC_INSERTRECORD_T dbIns[32];
+	DBC_INSERTRECORD_T dbIns[48];
 	uint8 Buff[1024]={0};
 	uint8 i,num=0,WrNum=0;
 	uint16 len=0,tmp_len=0;
@@ -1361,9 +1388,10 @@ static void _check_minutedata(void)
 			continue;
 		if(pblock->saveflag == 0)
 			continue;
+		_lock_minute_save(no);
 		p_mp = pGetMeter(pblock->mpno);
 		for(i=1; i<=8; i++)
-		{
+		{//8个数据项
 			if(pblock->saveflag & (1<<i))
 			{
 				pblock->saveflag &= ~(1<<i);
@@ -1374,8 +1402,8 @@ static void _check_minutedata(void)
 				SET_DBC_InsertRecord_T(&dbIns[num],pblock->mpno,0x0D,dataId,pblock->frztime*60,p_mp->cfg.basic.addr.szaddr,tmp_len,&Buff[len]);
 				len += tmp_len;
 				num ++;
-
-				if((len > 950) || (num >= 32))
+				
+				if((len > 950) || (num >= 48))
 				{//触发，写一次数据库
 					dataCenter_mult_InsertRecord(&dbIns[0],num,NULL,0);
 					len = 0;
@@ -1385,11 +1413,14 @@ static void _check_minutedata(void)
 					if(WrNum >= 8)
 					{//写8次后退出，等待下次		
 						last_minute_no = no;
+						_unlock_minute_save();
+						//app_Trace("-----------chk minute data no %d ------------",last_minute_no);
 						return;
 					}
 				}
 			}
 		}
+		_unlock_minute_save();
 	}
 	if(len && num)
 	{
@@ -1558,9 +1589,9 @@ void ondeal_cco_minutedata(uint16 InLen,uint8 *pBuf)
 			else
 			{
 				if(LLBYTE(dataId) <= 2)
-					dwTmp	= MDW(pdata[4*j+3],pdata[4*j+2],pdata[4*j+1],pdata[4*j]);
+					dwTmp	= MDW(pdata[3],pdata[2],pdata[1],pdata[0]);
 				else
-					dwTmp	= MDW(pdata[4*j+3]&0x7f,pdata[4*j+2],pdata[4*j+1],pdata[4*j]);
+					dwTmp	= MDW(pdata[3]&0x7f,pdata[2],pdata[1],pdata[0]);
 				if(IsBCD(dwTmp))
 				{
 					if(LLBYTE(dataId) <= 2)
@@ -1572,7 +1603,7 @@ void ondeal_cco_minutedata(uint16 InLen,uint8 *pBuf)
 					else
 					{
 						nTmp = (int32)DWBcd2Bin(dwTmp);
-						if((pdata[4*j+3]&0x80)==0x80)
+						if((pdata[3]&0x80)==0x80)
 						{
 							nTmp = 0-nTmp;
 						}
@@ -1619,6 +1650,10 @@ void ondeal_cco_minutedata(uint16 InLen,uint8 *pBuf)
 	}
 }
 
+void ondeal_cco_minutefinish(void)
+{//本周期主动上报结束
+	Trace("----rx e80505f2-------");
+}
 
 static void _router_MinuteDataDaemon(void)
 {//分钟数据
@@ -1626,29 +1661,53 @@ static void _router_MinuteDataDaemon(void)
 	uint8 Buff[16]={0};
 	uint32 dwTime = GetMin();
 	
-	if(pVar->deepenapp.minute_sta == 0)
-	{
-		if((uint32)(dwTime - pVar->deepenapp.minute_lasttime) >= 1)
+	if( sys_IsMinuteDataEnable() )
+	{//开启了分钟数据功能
+		if(pVar->deepenapp.minute_sta == 0)
 		{
-			pVar->deepenapp.minute_lasttime = dwTime;
-			if(clldnlink_GetMinColl(Buff,1))
-			{
-				if(Buff[0])
+			if((uint32)(dwTime - pVar->deepenapp.minute_lasttime) >= 1)
+			{//每分钟检查一次
+				if(pVar->deepenapp.minute_askcount < 30)
 				{
-					clldnlink_SetRepInterv(1,NULL,0);
-					clldnlink_SetRepSwitch(1,NULL,0);
-					pVar->deepenapp.minute_sta = 1;
+					pVar->deepenapp.minute_askcount++;
+					pVar->deepenapp.minute_lasttime = dwTime;
+					if(clldnlink_GetMinColl(Buff,1))
+					{
+						if(Buff[0])
+						{
+							clldnlink_SetRepInterv(1,NULL,0);
+							clldnlink_SetRepSwitch(1,NULL,0);
+							pVar->deepenapp.minute_sta = 1;
+						}
+						clldnlink_GetRepInterv(NULL,0);
+						clldnlink_GetRepSwitch(NULL,0);		
+					}
 				}
-				clldnlink_GetRepInterv(NULL,0);
-				clldnlink_GetRepSwitch(NULL,0);
+				else
+				{
+					if((uint32)(dwTime - pVar->deepenapp.minute_lasttime) >= 600)
+					{//超过10个小时，再次检查
+						pVar->deepenapp.minute_askcount = 0;
+						pVar->deepenapp.minute_lasttime = dwTime;
+					}
+				}
 			}
 		}
+		else 
+			_check_minutedata();
 	}
-	else 
-		_check_minutedata();
+	else
+	{//关闭分钟数据
+		if(pVar->deepenapp.minute_sta == 1)
+		{
+			clldnlink_SetRepSwitch(0,NULL,0);
+			clldnlink_GetRepSwitch(NULL,0);
+			pVar->deepenapp.minute_sta = 0;
+		}
+	}
 }
 
-#endif //MUSER == MAR_GUANG_ZHOU
+#endif //FUNC_MINUTE_CJ
 
 static void _router_SearchDaemon(void)
 {//搜表
@@ -2057,7 +2116,7 @@ void RouterDaemon(void)
 	//6、其他监测
 	_router_OtherDaemon();
 
-#if(MUSER == MAR_GUANG_ZHOU)
+#ifdef FUNC_MINUTE_CJ
 	//7、分钟数据
 	_router_MinuteDataDaemon();
 	

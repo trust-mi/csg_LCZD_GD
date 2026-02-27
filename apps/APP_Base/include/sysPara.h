@@ -157,7 +157,7 @@ BOOL sys_IsMeterPwrRptEnable(void);
 BOOL sys_IsPortEsamEnable(uint8 ptno);
 BOOL sys_IsPrecisetimeEnable(void);
 BOOL sys_IsBcEnable(void);
-
+BOOL sys_IsMinuteDataEnable(void);
 //
 void cache_add_dataid(uint8 paratype,uint16 mpno,uint32 dataid);
 void cache_remove_dataid(uint8 paratype,uint16 mpno,uint32 dataid);

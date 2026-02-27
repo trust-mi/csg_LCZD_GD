@@ -402,7 +402,7 @@ TTime Time,Time1;
 				}
 				else
 				{
-#if(MUSER == MAR_GUANG_ZHOU)
+#ifdef FUNC_MINUTE_CJ
 					if((dwInterval == 1) && (byType == 2))
 					{//分钟任务&&表端任务
 						dwDataTime += dwCjInterval;

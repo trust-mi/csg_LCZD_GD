@@ -840,10 +840,15 @@ static void _bat_idle(void)
 			make_frame(0x45,0xEC004502,NULL,0);
 			pMod->lastOperTime = nowTime;
 		}
-		else if((pMod->lastOperTime)&&(!IsACSupply()))
+		else 
 		{
-			if ((uint32)(nowTime-pMod->lastOperTime) > 5*1000)
-				make_frame(0x45,0xEC004520,NULL,0);	
+			if(IsACSupply())
+				pMod->tmpFlag = 1;
+			else if(pMod->tmpFlag)
+			{//停电刷新一次
+				make_frame(0x45,0xEC004520,NULL,0);
+				pMod->tmpFlag = 0;
+			}
 		}
 	}
 }

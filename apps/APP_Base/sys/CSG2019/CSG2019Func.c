@@ -79,6 +79,10 @@ uint8 byTmp;
 			tr = csgCheckTxUpFM();//清主动上报帧
 			if ( (tr == TR_SEND_NEW) || (tr == TR_CAN_SEND))
 			{
+				if (tr == TR_SEND_NEW)
+				{//清缓冲区的发送帧时，不再等待接收确认帧，直接跳到下一发送帧
+					pAfnBaseUp->pTxCtrl->byRIndex++;
+				}
 				break;
 			}
 		}

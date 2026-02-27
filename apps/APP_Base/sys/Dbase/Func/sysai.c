@@ -53,9 +53,14 @@ char szName[120]={0};
 				if (FileRead(&FR) == 0)
 				{
 					if((gpSysData->dwImagicB==IMAGIC_START) && (gpSysData->dwImagicE==IMAGIC_END))
+					{
+						app_Trace("----- Init SysData Fail offset error -----");
 						bRc = FALSE;
+					}
 				}
 			}
+			else
+				app_Trace("----- Init SysData Fail len %d %d -----",dwSize,FI.FileLen);
 		}
 
 		if (bRc)

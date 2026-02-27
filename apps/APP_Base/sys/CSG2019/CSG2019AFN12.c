@@ -417,7 +417,7 @@ void DealTaskData(TCSG_DATA_SHELL_BASE *pShBaseUp,TCSG_FULL_FRAME_AFN_BASE *pAfn
 										sys_GetBlockDataIdAndIndex(dwDI,&dataId);
 										if(dataId == 0xE100806C) //日冻结时间
 											dataId = 0x05060001;
-#if(MUSER == MAR_GUANG_ZHOU)
+#ifdef FUNC_MINUTE_CJ
 										bRc = IsMinuteDataInCache(wPn,Time2Min(pTime),dataId);
 #endif
 										if(!cache_checkIn(wPn,0x0D,dataId,Time2Sec(pTime)) && !bRc)

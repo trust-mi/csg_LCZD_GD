@@ -80,6 +80,7 @@ typedef struct{
 	uint8  curve_sta;       //---负荷曲线---
 
 	uint8  minute_sta;      //---分钟采集---
+	uint8  minute_askcount; //查询次数（查询CCO是否支持分钟采集）
 	uint32 minute_lasttime;
 }TCCODeepenApp;
 

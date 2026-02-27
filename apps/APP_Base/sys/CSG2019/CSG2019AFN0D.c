@@ -13,6 +13,7 @@ extern BOOL mpReadCurvData(uint16 wMPNo,uint8 byType,TTime *pTime,uint32 dwID,HP
 extern BOOL ReadHAPPCurvData(uint16 wMPNo,uint8 byType,TTime *pTime,uint32 dwNo,uint32 *pdwData);
 
 extern BOOL mpReadDData(uint16 wMPNo,uint8 byType,TTime *pTime,uint32 dataid,uint32 *pData);
+extern BOOL mpReadMetDiffInfo(uint16 wMPNo,uint32 *dwValue);
 extern uint32 GetAfn0ADISize(TCSG_DATA_SHELL_BASE *pShBase, uint32 dwDI );
 extern BOOL sys_afn0c_GetDataIdInfo(uint32 dataid,TSize_dataset *pDataSet);
 extern uint16 sys_afn0c_GetDataIdSize(uint32 dataid);

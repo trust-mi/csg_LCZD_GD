@@ -1323,6 +1323,19 @@ BOOL sys_IsBcEnable(void)
 	return TRUE;
 }
 
+BOOL sys_IsMinuteDataEnable(void)
+{//是否开启分钟曲线主动上报功能
+	uint8 Buf[6] = {0};
+	uint32 dataid = 0xE000120B;
+	
+	if(CSG_PARAM_SUCCESS == sys_CSGxxParaRead(0,dataid,Buf,sizeof(Buf)))
+	{
+		if(Buf[0] == 0)
+			return FALSE;
+	}
+	return TRUE;
+}
+
 BOOL sys_CSGGetSysAlmPara(uint8 id,uint8 *pBuf,uint32 size)
 {
 	uint32 dataid = 0xE0000190+id;
@@ -2547,6 +2560,8 @@ static void _InitSysParas_GuangDong(void)
 	DBC_WRITEDATA_T dbWrArry[16];
 	uint8 i,arrynum = 0;
 	uint8 Buffer[256] = {0};
+
+//	_safe_portCtrl();
 
 	{//A.2通信参数
 		TCSG_E000010F* hPara = (TCSG_E000010F*)Buffer;

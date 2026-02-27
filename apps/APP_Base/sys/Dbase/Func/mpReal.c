@@ -2131,6 +2131,28 @@ uint32 dwTmp;
 	return pWArray[0];
 }
 
+void mpWriteMetDiffInfo(uint16 wMPNo,uint32 dwNo,uint32 dwVal)
+{
+	mpWriteMeterData(wMPNo,29+dwNo,dwVal);
+}
+
+BOOL mpReadMetDiffInfo(uint16 wMPNo,uint32 *dwValue)
+{
+	uint32 dwTmp[3];
+
+	uint8 byI = 0;
+	for(byI = 0;byI<3;byI++)
+	{
+		if(!mpReadMeterData(wMPNo,29+byI,&dwTmp[byI]))
+			return FALSE;
+	}
+	for(byI = 0;byI<3;byI++)
+	{
+		dwValue[byI] = dwTmp[byI];
+	}
+	return TRUE;
+}
+
 uint16 GetSuccNum(uint8 byType,uint8 byPortNo)
 {
 	TMPSData *pMPSData;

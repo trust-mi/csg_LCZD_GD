@@ -1353,7 +1353,7 @@ BOOL mpReadCurvData(uint16 wMPNo,uint8 byType,TTime *pTime,uint32 dwID,HPARA hDa
 	uint16 len;
 	uint8 *pBuf = NULL;
 
-#if(MUSER == MAR_GUANG_ZHOU)
+#ifdef FUNC_MINUTE_CJ
     if(HIWORD(dwID) == 0x0612)
 	{//广州分钟采集，先检查内存
 		uint8 curveBuf[64] = {0};

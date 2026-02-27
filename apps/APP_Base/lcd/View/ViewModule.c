@@ -384,7 +384,7 @@ uint8 pageSize = 9;
 /*---------------------------------------------------------------------*/
 /* 查看遥信状态   													   */
 /*---------------------------------------------------------------------*/
-void ViewYXstat()
+void ViewYXstat(void)
 {
 TWin *pWin=GetActiveWin();
 TLcdViewInfo *pCfg=(TLcdViewInfo *)(((size_t)pWin->hWinVar)+ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
@@ -397,7 +397,6 @@ char szTmp[4];
 
 	SetStatus(0,PS_WIN_CENT,"开关状态");
 	SetTxtStyle(0, 0|PS_WIN_LEFT);
-	SetLineInfo( FONT16, 3 );
 	memset(szTitle,0,sizeof(szTitle));
 	memset(szStat,0,sizeof(szStat));
 
@@ -433,6 +432,7 @@ char szTmp[4];
 	}
 }
 
+#if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
 void ViewTerminalStatusWord(int nPage)
 {
 	TWin *pWin=GetActiveWin();
@@ -440,10 +440,13 @@ void ViewTerminalStatusWord(int nPage)
 	uint8 status = 0;
 	uint8 nIndx = 0;
 	
-	SetPageMax(2);
+	SetPageMax(3);
 	SetTxtStyle(0,PS_WIN_LEFT);
-	//	SetLineInfo( FONT16, 1 );
 	if (nPage == 0)
+	{
+		ViewYXstat();
+	}
+	else if (nPage == 1)
 	{
 		SetStatus(0,PS_WIN_CENT,"遥信状态");
 		status = LOBYTE(sysTerStatus());
@@ -455,7 +458,7 @@ void ViewTerminalStatusWord(int nPage)
 		DF_sprintf(pCfg->Buf[nIndx++], "第三轮开关: %s", status&BIT5?"合":"分" );
 		DF_sprintf(pCfg->Buf[nIndx++], "第四轮开关: %s", status&BIT6?"合":"分" );
 	}
-	else if(nPage == 1)
+	else if(nPage == 2)
 	{
 		SetStatus(0,PS_WIN_CENT,"遥控状态");
 		status = HIBYTE(sysTerStatus());
@@ -469,6 +472,7 @@ void ViewTerminalStatusWord(int nPage)
 		DF_sprintf(pCfg->Buf[nIndx++], "保电  状态: %s", status&BIT7?"投入":"解除" );
 	}
 }
+#endif
 
 void ViewPowerStatis(void)
 {

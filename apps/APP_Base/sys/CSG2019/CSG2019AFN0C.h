@@ -98,6 +98,10 @@ typedef  struct _e1800040{
 	uint8 slidtime;								//滑差时间
 }PACK TCSG_E1800040;
 
+typedef  struct _e1800060{
+	uint16 cycle_time;							//分钟级采集本轮用时(秒)
+}PACK TCSG_E1800060;
+
 typedef  struct _searchresult{
 	uint16 wMPNo;								//测量点号
 	uint8 byAddr[6];							//节点地址

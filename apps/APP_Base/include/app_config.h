@@ -50,7 +50,7 @@
 //	宏 名 称 : APP_SEL
 //	功    能 : 选择用户类型
 ///////////////////////////////////////////////////////////////
-#define MUSER                   MAR_GUI_ZHOU
+#define MUSER                   MAR_GUANG_DONG
 
 #define	APP_SEL					APP_FK //.APP_FK//.     /* !!! must choose !!! */
 
@@ -86,6 +86,7 @@
 /********* 广州 *********/
 #if(MUSER == MAR_GUANG_ZHOU)
 #define FUNC_CURVE_REPORT       //曲线补上送
+#define FUNC_MINUTE_CJ          //分钟采集
 #endif
 
 #if(APP_SEL == APP_STTU)

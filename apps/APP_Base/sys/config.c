@@ -723,7 +723,8 @@ static BOOL _monitor_update(cJSON *pRoot,uint8 type,uint16 port,uint8 data,uint3
 	{
 		char name[12];
 
-		cJSON_DeleteItemFromArray(pMon, i);
+		if(i<num)
+			cJSON_DeleteItemFromArray(pMon, i);
 		pItem = cJSON_CreateObject();
 		if(pItem)
 		{

@@ -173,5 +173,7 @@ typedef struct
 	uint32	lastOperTime;	//最近操作时间
 	uint8	nextFlag;		//下一步操作
 
+	uint8	tmpFlag;
+
 }TMDevice;
 #endif

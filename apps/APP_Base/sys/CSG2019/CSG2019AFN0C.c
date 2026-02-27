@@ -72,6 +72,7 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 //	{0xE1800040,0xE1800040,0,'R',MTP_NUL,sizeof(TCSG_E1800040)},                     //终端需量计量参数
 	{0xE1800050,0xE1800050,0,'R',MTP_NUL,sizeof(TCSG_E1800050)},                     //负荷控制回路断线检测结果
 	{0xE1800051,0xE1800051,0,'R',MTP_NUL,sizeof(TCSG_E1800051)},                     //负荷控制状态字
+	{0xE1800060,0xE1800060,0,'R',MTP_NUL,sizeof(TCSG_E1800060)},                     //分钟级采集本轮用时
 
 	{0xE1800101,0xE1800101,0,'R',MTP_NUL,sizeof(TCSG_E1800101)},                     //终端mac地址
 	{0xE1800102,0xE1800102,0,'R',MTP_NUL,sizeof(TCSG_E1800102)},					 //远程通信模块信息

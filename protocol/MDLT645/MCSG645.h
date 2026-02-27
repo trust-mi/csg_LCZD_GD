@@ -154,6 +154,6 @@ extern void WriteDayDD(uint8 byLastDays,uint16 wMPNo,uint32 dwNo,uint32 dwValue)
 extern void WriteMonDD(uint16 wMPNo,uint32 dwNo,uint32 dwValue);
 extern void WriteMeterData(uint16 wMPNo,uint32 dwNo,uint32 dwVal);
 extern void csgWriteAlm(WORD wMPNo,TCsgAlm *pAlm);
-extern void dealInfo(uint16 wMPNo,uint32 dwNo,uint32 dwVal);
+extern BOOL dealInfo(uint16 wMPNo,uint32 dwNo,uint32 dwVal);
 extern void WriteOtherData(uint16 wMPNo,uint32 dwNo,uint32 dwVal);
 #endif

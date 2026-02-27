@@ -137,6 +137,7 @@ typedef union _pDI{
 	DIpDeclare(E100401C);
 	DIpDeclare(E1800050);
 	DIpDeclare(E1800051);
+	DIpDeclare(E1800060);
 #ifdef FUNC_FLEXIBLE_CTRL
 	DIpDeclare(E1800100);
 #endif

@@ -93,6 +93,10 @@ SOURCE=.\sys\app_log.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\sys\Comtrade.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\sys\Demand.c
 # End Source File
 # Begin Source File
@@ -146,6 +150,10 @@ SOURCE=.\include\app_jc.h
 # Begin Source File
 
 SOURCE=.\include\app_log.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\include\Comtrade.h
 # End Source File
 # Begin Source File
 
@@ -302,6 +310,14 @@ SOURCE=.\jcMeter\JcPowStat.c
 # Begin Source File
 
 SOURCE=.\jcMeter\JcPowStat.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\jcMeter\JcQualityStat.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\jcMeter\JcQualityStat.h
 # End Source File
 # Begin Source File
 

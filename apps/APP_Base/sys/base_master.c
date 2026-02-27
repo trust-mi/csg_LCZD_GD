@@ -316,6 +316,10 @@ void task_ClearMemInfo(uint16 wTaskNo,uint16 mpno)
 			{
 				pTaskQ->RunInfos[j].failure_mp_flags[mpno>>3] |= (1<<(mpno&0x07));
 			}
+			else if(mpno == CSG_MAX_MP_NUM)
+			{
+				pTaskQ->RunInfos[j].byStatus = 0;
+			}
 		}
 	}
 }
@@ -332,7 +336,7 @@ void task_ClearAllMemInfo(void)
 	memset((uint8*)gVars.cuvdata_reup,0,sizeof(gVars.cuvdata_reup));
 	for(i=0; i<task_num; i++)
 	{
-		task_ClearMemInfo(i,0);
+		task_ClearMemInfo(i,CSG_MAX_MP_NUM);
 	}
 }
 
@@ -675,7 +679,7 @@ static BOOL IsTaskExecSuccess(TPort *pPort,uint16 wTaskNo,uint32 dwTaskTime)
 		}
 	}
 #if(EN_TRACE_LOG)
-	app_Trace("p_%d task %d %s success >>>",ptno,wTaskNo,ctimestr(0,dwTaskTime));
+	app_Trace("p_%d task %d %s success >>>",pPort->wPortNo,wTaskNo,ctimestr(0,dwTaskTime));
 #endif
 	return TRUE;
 }
@@ -2369,21 +2373,31 @@ BOOL bFlag = FALSE;
 	}
 	else if(data_type == REQ_REAL)
 	{//实时数据（只需考虑当前周期）
-//		uint8 waittime = 15;
+		uint8 waittime = 15;
 		if(wInterv == 0)
 			return FALSE;
 		task_time  = (task_time/wInterv)*wInterv;
-//		if(wInterv == 1440)
-//			waittime = 60;
-//		else
-//			waittime = 15;
+		if(wInterv == 1440)
+			waittime = 60;
+		else
+			waittime = 15;
 		_GetHisTaskStatus(pcfg->wTaskId,task_time,&task_stamp_t);
 		if(task_stamp_t.status[ptno] == TASK_EXEC_FAIL)
 		{
-			if((task_stamp_t.roundx[ptno] == 0)/* || ((uint32)(dwTime - task_stamp_t.cjtime[ptno]) >= waittime)*/)
+			if(task_stamp_t.roundx[ptno] == 0)
 			{
 				*pTkTime = task_time;
 				bRc = TRUE;
+			}
+			else if((uint32)(dwTime - task_stamp_t.cjtime[ptno]) >= waittime)
+			{
+#if((MUSER == MAR_GUANG_DONG)||(MUSER == MAR_GUANG_ZHOU))
+				if((pcfg->byDiNum == 1) && (pcfg->DiArray[0] == 0x040005FF))
+				{//广东-日实时状态字采集增加补抄
+					*pTkTime = task_time;
+					bRc = TRUE;
+				}
+#endif
 			}
 		}
 	}
@@ -2656,6 +2670,16 @@ void smeter_revdata_callback(uint16 type,HPARA hData)
 		{//从节点事件
 			ondeal_cco_event(pReport->datalen,pReport->pframe);
 		}
+#ifdef FUNC_MINUTE_CJ
+		else if(pReport->DI == 0xE80505F1)
+		{
+			ondeal_cco_minutedata(pReport->datalen,pReport->pframe);
+		}
+		else if(pReport->DI == 0xE80505F2)
+		{
+            ondeal_cco_minutefinish();
+		}
+#endif
 #ifdef PEE_DEEP_APP
 		else if(pReport->DI == 0xE80505A0)
 		{

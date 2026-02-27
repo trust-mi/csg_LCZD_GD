@@ -129,6 +129,7 @@ void ondeal_cco_event(uint16 datalen,uint8 *pBuf);
 void ondeal_search_finish(void);
 //分钟采集数据
 void ondeal_cco_minutedata(uint16 InLen,uint8 *pBuf);
+void ondeal_cco_minutefinish(void);
 BOOL IsMinuteDataInCache(uint16 mpno,uint32 frztime,uint32 dataId);
 //
 void RouterDaemon(void);

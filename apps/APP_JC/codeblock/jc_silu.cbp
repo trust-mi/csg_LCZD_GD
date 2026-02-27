@@ -23,7 +23,6 @@
 					<Add directory="../../Flat_MZH/Drivers/Gpio" />
 					<Add directory="../../Flat_MZH/Drivers/SpiAcs" />
 					<Add directory="../include" />
-					<Add directory="../../../flat/include" />
 				</Compiler>
 				<Linker>
 					<Add option="-L../../libs" />
@@ -214,6 +213,9 @@
 		<Unit filename="../jcMeter/JcPowStat.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="../jcMeter/JcQualityStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="../jcMeter/JcVolAberStat.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -243,6 +245,9 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../jcMeter/meter_timefun.h" />
+		<Unit filename="../sys/Comtrade.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="../sys/Demand.c">
 			<Option compilerVar="CC" />
 		</Unit>

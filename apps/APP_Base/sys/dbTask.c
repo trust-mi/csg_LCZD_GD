@@ -407,7 +407,7 @@ static BOOL _broadcast_mainTime(TMSetTime *pRec)
 	}
 	else
 	{
-		if ((GetSec() - pRec->dealTime) < 5)
+		if ((uint32)(GetSec() - pRec->dealTime) < 5)
 			return FALSE;
 		if(pRec->step == 0)
 		{

@@ -435,7 +435,7 @@ BOOL bRc = FALSE;
 
 	SetLineInfo(FONT16,1);
 	SetTxtStyle( 0, PS_WIN_LEFT );
-	DF_sprintf( pCfg->Buf[nInd++], "正向无功电能示值kVarh" );
+	DF_sprintf( pCfg->Buf[nInd++], "正向无功电能示值kvarh" );
 	for(w=0;w<5;w++)
 	{
 		bRc = mpReadCI(wMPNo,w+10,&dwValue);
@@ -476,7 +476,7 @@ BOOL bRc = FALSE;
 
 	SetLineInfo(FONT16,1);
 	SetTxtStyle( 0, PS_WIN_LEFT );
-	DF_sprintf( pCfg->Buf[nInd++],"反向无功电能示值kVarh");
+	DF_sprintf( pCfg->Buf[nInd++],"反向无功电能示值kvarh");
 	for(w=0;w<5;w++)
 	{
 		bRc = mpReadCI(wMPNo,w+15,&dwValue);
@@ -560,7 +560,7 @@ TTime time;
 int32 AI;
 	SetLineInfo(FONT16,3);
 	SetTxtStyle( 0, PS_WIN_LEFT );
-	DF_sprintf( pCfg->Buf[nInd++], "    无功功率 (kVar)" );
+	DF_sprintf( pCfg->Buf[nInd++], "    无功功率 (kvar)" );
 	for ( w=0; w<4; ++w )
 	{
 		if(mpReadAI(wMPNo,w+10 ,&AI))
@@ -649,7 +649,7 @@ BOOL bRc=FALSE;
 
 	SetLineInfo(FONT16,1);
 	SetTxtStyle( 0, PS_WIN_LEFT );
-	DF_sprintf( pCfg->Buf[nInd++],"  一象限无功 kVarh");
+	DF_sprintf( pCfg->Buf[nInd++],"  一象限无功 kvarh");
 	for(w=0;w<5;w++)
 	{
 		snprintf(szTmp,sizeof(szTmp),"    %s: ",FVDec[w]);
@@ -681,7 +681,7 @@ BOOL bRc=FALSE;
 
 	SetLineInfo(FONT16,1);
 	SetTxtStyle( 0, PS_WIN_LEFT );
-	DF_sprintf( pCfg->Buf[nInd++],"  二象限无功 kVarh");
+	DF_sprintf( pCfg->Buf[nInd++],"  二象限无功 kvarh");
 	for(w=0;w<5;w++)
 	{
 		snprintf(szTmp,sizeof(szTmp),"    %s: ",FVDec[w]);
@@ -713,7 +713,7 @@ BOOL bRc=FALSE;
 
 	SetLineInfo(FONT16,1);
 	SetTxtStyle( 0, PS_WIN_LEFT );
-	DF_sprintf( pCfg->Buf[nInd++],"  三象限无功 kVarh");
+	DF_sprintf( pCfg->Buf[nInd++],"  三象限无功 kvarh");
 	for(w=0;w<5;w++)
 	{
 		snprintf(szTmp,sizeof(szTmp),"    %s: ",FVDec[w]);
@@ -745,7 +745,7 @@ BOOL bRc=FALSE;
 
 	SetLineInfo(FONT16,1);
 	SetTxtStyle( 0, PS_WIN_LEFT );
-	DF_sprintf( pCfg->Buf[nInd++],"  四象限无功 kVarh");
+	DF_sprintf( pCfg->Buf[nInd++],"  四象限无功 kvarh");
 	for(w=0;w<5;w++)
 	{
 		snprintf(szTmp,sizeof(szTmp),"    %s: ",FVDec[w]);
