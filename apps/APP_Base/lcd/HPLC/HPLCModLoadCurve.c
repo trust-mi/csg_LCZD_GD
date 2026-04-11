@@ -154,7 +154,6 @@ void OnCreate(HPARA hPara)
 // 		dwMin = dwMin + byI*15;
 // 		if(!cache_checkIn(MpNo,0x0D,DI,dwMin*60))
 // 		{
-// 			DEBUG_LINE;
 // 			readRecord(MpNo,dwMin*60,(dwMin+12*15)*60,0x0D,DI,2,0);
 // 		}
 // 	}

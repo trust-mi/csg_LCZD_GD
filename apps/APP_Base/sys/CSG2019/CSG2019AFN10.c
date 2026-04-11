@@ -55,7 +55,7 @@ TCSG_E3020002up *pUp2;
 TCSG_DATA_UNIT_ID DUId;//存储的临时的测量点信息和数据标识
 TProxyInfo proxy;
 HPARA hData=NULL;
-uint16 len;
+uint16 len=0;
 uint32 hash=0;
 uint8 res;
 uint8 *pRec;	

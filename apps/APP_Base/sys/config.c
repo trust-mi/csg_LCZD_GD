@@ -66,7 +66,11 @@ char *pOffset=NULL;
 			if(NULL == pRoot)
 				app_Trace("get json file %s error",patch);
 		}
+		else
+			app_Trace("file %s json fail",patch);
 	}
+	else
+		app_Trace("read file %s fail",patch);
 	MemFree(pFile);
 	return (HPARA)pRoot;
 }
@@ -492,10 +496,13 @@ void init_terCfg(uint8 *stdVol,uint16 *stdCur,uint16 *pulse)
 	cJSON *pRoot,*pItem;
 	char path[128];
 
+	memset(path,0,sizeof(path));
 	snprintf(path,sizeof(path),"%s%s",FOLDER_CFG_PATH_MAIN,TERMINAL_BASE_NAME);
 	pRoot = (cJSON *)pGet_json_file(path);
 	if(NULL == pRoot)
 	{//主不存，则使用备
+		app_Trace("tercfg path %s error",path);
+		memset(path,0,sizeof(path));
 		snprintf(path,sizeof(path),"%s%s",FOLDER_CFG_PATH_BAK,TERMINAL_BASE_NAME);
 		pRoot = (cJSON *)pGet_json_file(path);
 	}
@@ -506,21 +513,29 @@ void init_terCfg(uint8 *stdVol,uint16 *stdCur,uint16 *pulse)
 			pItem = cJSON_GetObjectItem(pRoot,"ratedVoltage");
 			if(cJSON_IsString(pItem))
 				*stdVol = (uint8)atoi(pItem->valuestring);
+			else
+				app_Trace("tercfg cfg ratedVoltage error");
 		}
 		if(stdCur)
 		{
 			pItem = cJSON_GetObjectItem(pRoot,"ratedCurrent");
 			if(cJSON_IsString(pItem))
 				*stdCur = (uint16)atoi(pItem->valuestring);
+			else
+				app_Trace("tercfg cfg ratedCurrent error");
 		}
 		if(pulse)
 		{
 			pItem = cJSON_GetObjectItem(pRoot,"pulse");
 			if(cJSON_IsString(pItem))
 				*pulse = (uint16)atoi(pItem->valuestring);
+			else
+				app_Trace("tercfg cfg pulse error");
 		}
 		cJSON_Delete(pRoot);
 	}
+	else
+		app_Trace("tercfg bak path %s error",path);
 }
 
 char *get_terCfg_patch(BOOL bMain)

@@ -68,11 +68,9 @@ void cJson_get_token(cJSON *pItem, TToken *pToken)
 {
 	if(NULL == pToken)
 		return;
+	memset(pToken,0,sizeof(TToken));
 	if(NULL == pItem)
-	{
-		memset(pToken,0,sizeof(TToken));
 		return;
-	}
 	if (cJSON_IsString(pItem))
 	{
 		pToken->byType = TOKEN_STRING;

@@ -964,6 +964,9 @@ tOneXLDB XL[OOP_FULL_RATES];
 		memcpy(pAlarmLinkData->MetStat,MetStat,3*sizeof(uint16));
 		WriteNormalData(0,0x0C,0x040005FF,(uint8 *)pAlarmLinkData->MetStat,(uint16)sizeof(pAlarmLinkData->MetStat));
 	}
+
+	Get_Data_From_JC_Dbase(JC_DBASE_MMXU_VOL_SEQ_WORDx3,pAlarmLinkData->U_Seq,NULL);
+	Get_Data_From_JC_Dbase(JC_DBASE_MMXU_CUR_SEQ_INTx3,pAlarmLinkData->I_Seq,NULL);
 }
 
 static void GetAlarmLinkData(uint32 dwDI,uint8 byType,uAlarmArd *pAlarmArd) 
@@ -1447,6 +1450,7 @@ void WriteQualityAlarm(uint64 nTime,uint32 dwDI,uint8 bySta,void *pArd)
 {
 	uint8 *pData;
 	tCsgAlarm *pAlarm;
+	TTime tTime;
 	
 	if (AlarmMask(dwDI))
 	{
@@ -1464,6 +1468,17 @@ void WriteQualityAlarm(uint64 nTime,uint32 dwDI,uint8 bySta,void *pArd)
 			pAlarm->Head.byAlmNo = LLBYTE(dwDI);
 			switch(dwDI)
 			{
+			case 0xE2000081:
+			case 0xE2000082:
+			case 0xE2000083:
+				pAlarm->Head.byType = ARD20;
+				if (pArd)
+				{
+					memcpy(&pAlarm->Ard.CsgArd_20,pArd,sizeof(pAlarm->Ard.CsgArd_20));
+					MSec2Time(nTime,&tTime);
+					WriteAlarmData(0,dwDI,Time2Sec(&tTime),pData,(uint16)(sizeof(tAlarmHead)+sizeof(tCsgArd_20)));
+				}
+				break;
 			case 0xE2000085:
 			case 0xE2000086:
 			case 0xE2000087:
@@ -1471,7 +1486,8 @@ void WriteQualityAlarm(uint64 nTime,uint32 dwDI,uint8 bySta,void *pArd)
 				if (pArd)
 				{
 					memcpy(&pAlarm->Ard.CsgArd_43,pArd,sizeof(pAlarm->Ard.CsgArd_43));
-					WriteAlarmData(0,dwDI,GetSec(),pData,(uint16)(sizeof(tAlarmHead)+sizeof(tCsgArd_43)));
+					MSec2Time(nTime,&tTime);
+					WriteAlarmData(0,dwDI,Time2Sec(&tTime),pData,(uint16)(sizeof(tAlarmHead)+sizeof(tCsgArd_43)));
 				}
 				break;
 			default:
@@ -3216,6 +3232,7 @@ static void UnbalanceVol_Proc(uint32 dwTime)
 	tAlaUnbalanceVolPara *pPara = &pGetPara()->AlaUnbalanceVolPara;
 	tUnbalanceVolData *pUnbalanceVolData;
 	tAlarmLinkData *pAlarmLinkData;
+	uint16 wRate;
 	BOOL bRc;
 	
 	if (pPara->Rate_active_limit == 0)
@@ -3232,10 +3249,28 @@ static void UnbalanceVol_Proc(uint32 dwTime)
 	
 	pUnbalanceVolData = &AlarmData.WorkCondition.UnbalanceVolData;
 	pAlarmLinkData = &AlarmData.AlarmLinkData;
+
+	if (gUsrCfg.byUsrType == MAR_GUI_ZHOU)
+	{
+		if (pAlarmLinkData->U_Seq[0])
+		{
+			wRate = (uint16)(pAlarmLinkData->U_Seq[1]*100/pAlarmLinkData->U_Seq[0]);	//负序电压不平衡度
+			wRate *= 100;
+		}
+		else
+			wRate = pAlarmLinkData->U_Unbalance;										//电压不平衡率
+	}	
+	else
+		wRate = pAlarmLinkData->U_Unbalance;											//电压不平衡率
+
 #if(MOS_MSVC)
-		Trace("U_Unbalance:%u Limit:%u-%u",pAlarmLinkData->U_Unbalance,pPara->Rate_active_limit,pPara->Rate_recover_limit);
+	if (gUsrCfg.byUsrType == MAR_GUI_ZHOU)
+		app_Trace("U_Unbalance:%u[%u-%u] Limit:%u-%u",wRate,pAlarmLinkData->U_Seq[1],pAlarmLinkData->U_Seq[0],pPara->Rate_active_limit,pPara->Rate_recover_limit);
+	else
+		app_Trace("U_Unbalance:%u Limit:%u-%u",wRate,pPara->Rate_active_limit,pPara->Rate_recover_limit);
 #endif
-	if (pAlarmLinkData->U_Unbalance > pPara->Rate_active_limit)
+
+	if (wRate > pPara->Rate_active_limit)
 	{
 		if (pUnbalanceVolData->dwActiveTime == 0)
 			pUnbalanceVolData->dwActiveTime = dwTime;
@@ -3256,7 +3291,7 @@ static void UnbalanceVol_Proc(uint32 dwTime)
 		}
 		pUnbalanceVolData->dwRecoverTime = 0;
 	}
-	else if (pAlarmLinkData->U_Unbalance < pPara->Rate_recover_limit)
+	else if (wRate < pPara->Rate_recover_limit)
 	{
 		if (pUnbalanceVolData->dwRecoverTime == 0)
 			pUnbalanceVolData->dwRecoverTime = dwTime;
@@ -3288,6 +3323,7 @@ static void OverZeroCur_Proc(uint32 dwTime)
 	tAlaOverZeroCurData *pOverZeroCurData;
 	tAlarmLinkData *pAlarmLinkData;
 	uint32 I;
+	int32 nCur;
 	BOOL bRc;
 	
 	if (pPara->I_active_limit == 0)
@@ -3305,12 +3341,18 @@ static void OverZeroCur_Proc(uint32 dwTime)
 	pOverZeroCurData = &AlarmData.WorkCondition.OverZeroCurData;
 	pAlarmLinkData = &AlarmData.AlarmLinkData;
 	
-	if (pAlarmLinkData->I_Zero < 0)
-		I = (uint32)(0-pAlarmLinkData->I_Zero);
+	if (gUsrCfg.byUsrType == MAR_GUI_ZHOU)
+		nCur = pAlarmLinkData->I_Seq[2];								//电流零序分量
 	else
-		I = (uint32)pAlarmLinkData->I_Zero;
+		nCur = pAlarmLinkData->I_Zero;									//零序电流
+
+	if (nCur < 0)
+		I = (uint32)(0-nCur);
+	else
+		I = (uint32)nCur;
+
 #if(MOS_MSVC)
-	Trace("ZeroCur:%u Limit:%u-%u",I,pPara->I_active_limit,pPara->I_recover_limit);
+	app_Trace("ZeroCur:%u Limit:%u-%u",I,pPara->I_active_limit,pPara->I_recover_limit);
 #endif
 	if (I > pPara->I_active_limit)
 	{
@@ -3633,7 +3675,10 @@ static void FlickOver_Proc(uint32 dwTime)
 			if (byPh == PH_B)
 				continue;
 		}
-
+#if(MOS_MSVC)
+		if (byPh == PH_A)
+			Trace("Flick:%u Limit:%u",pAlarmLinkData->ShortFlick[byPh],pGetPara()->FlickOverPara.UpShort);
+#endif
 		if (pAlarmLinkData->ShortFlick[byPh] > pGetPara()->FlickOverPara.UpShort)
 		{			
 			if (pFlickOverData->bySta[byPh] == 0x5A)

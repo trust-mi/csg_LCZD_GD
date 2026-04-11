@@ -169,6 +169,9 @@ static TAlmType tAlmType[]=
 	{0x70,	2,	"操作系统异常告警"},		//ard39
 	{0x71,	2,	"微应用异常告警"},			//ard40
 	{0x80,	4,	"安全管理告警"},			//ard41
+	{0x81,	2,	"A相电压质量异常"},			//ard20
+	{0x82,	2,	"B相电压质量异常"},			//ard20
+	{0x83,	2,	"C相电压质量异常"},			//ard20
 	{0x85,	44,	"A相暂态电压异常"},			//ard43
 	{0x86,	44,	"B相暂态电压异常"},			//ard43
 	{0x87,	44,	"C相暂态电压异常"},			//ard43
@@ -506,7 +509,7 @@ int32 data;
 	}
 	else if (nPage == 5)
 	{
-		DF_sprintf( pCfg->Buf[nInd++], "发生时无功功率 KVar");
+		DF_sprintf( pCfg->Buf[nInd++], "发生时无功功率 Kvar");
 		for (w=0;w<4;w++)
 		{
 			if(pAlm->Ard.Ard2.YC[w+10] != 0xFFFFFFFF)
@@ -634,7 +637,7 @@ int32 data;
 	}
 	else if (nPage == 5)
 	{
-		DF_sprintf( pCfg->Buf[nInd++], "发生前无功功率 KVar");
+		DF_sprintf( pCfg->Buf[nInd++], "发生前无功功率 Kvar");
 		for (w=0;w<4;w++)
 		{
 			if((uint32)pAlm->Ard.Ard3.YCbef[w+10] != 0xFFFFFFFF)
@@ -753,7 +756,7 @@ int32 data;
 	}
 	else if (nPage == 10)
 	{
-		DF_sprintf( pCfg->Buf[nInd++], "发生后无功功率 KVar");
+		DF_sprintf( pCfg->Buf[nInd++], "发生后无功功率 Kvar");
 		for (w=0;w<4;w++)
 		{
 			if(pAlm->Ard.Ard3.YCaft[w+10] != 0xFFFFFFFF)
@@ -900,11 +903,11 @@ int32 data;
 	{
 		DF_sprintf( pCfg->Buf[nInd++], "发生前电表常数");
 		DF_sprintf( pCfg->Buf[nInd++], "有功:%06d p/(kWh)",pAlm->Ard.Ard6.AConstbef);
-		DF_sprintf( pCfg->Buf[nInd++], "无功:%06d p/(kVarh)",pAlm->Ard.Ard6.RConstbef);
+		DF_sprintf( pCfg->Buf[nInd++], "无功:%06d p/(kvarh)",pAlm->Ard.Ard6.RConstbef);
 		DF_sprintf( pCfg->Buf[nInd++], "");
 		DF_sprintf( pCfg->Buf[nInd++], "发生后电表常数");
 		DF_sprintf( pCfg->Buf[nInd++], "有功:%06d p/(kWh)",pAlm->Ard.Ard6.AConstaft);
-		DF_sprintf( pCfg->Buf[nInd++], "无功:%06d p/(kVarh)",pAlm->Ard.Ard6.RConstaft);
+		DF_sprintf( pCfg->Buf[nInd++], "无功:%06d p/(kvarh)",pAlm->Ard.Ard6.RConstaft);
 	}
 }
 
@@ -1345,6 +1348,7 @@ TWin *pWin = GetActiveWin();
 TLcdAlarmInfo *pCfg = (TLcdAlarmInfo *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
 int nInd = 0;
 char *szPref[]={"未知","暂降","暂升","短时中断"};
+
 	if ((pAlm->Ard.Ard20.byType<=0)||(pAlm->Ard.Ard20.byType>3))
 	{
 		DF_sprintf(pCfg->Buf[nInd++],"类型: %s",szPref[0]);
@@ -1356,7 +1360,7 @@ char *szPref[]={"未知","暂降","暂升","短时中断"};
 		DF_sprintf(pCfg->Buf[nInd++],"持续时间: **** ms");
 	}
 	else
-		DF_sprintf(pCfg->Buf[nInd++],"持续时间: %04d ms",szPref[pAlm->Ard.Ard20.wDurationpe]);
+		DF_sprintf(pCfg->Buf[nInd++],"持续时间: %04d ms",pAlm->Ard.Ard20.wDurationpe);
 	if(pAlm->Ard.Ard20.wVol<0)
 	{
 		DF_sprintf(pCfg->Buf[nInd++],"电压极值: ***.* V");
@@ -1738,7 +1742,7 @@ uint8 i;
 	if (nPage == 1)
 	{
 		DF_sprintf(pCfg->Buf[nInd++],"暂态类型:%s",pInfo->byType==1?"暂降":"");
-		DF_sprintf(pCfg->Buf[nInd++],"持续时间:%d ms",pInfo->wDurationpe*10);
+		DF_sprintf(pCfg->Buf[nInd++],"持续时间:%d ms",pInfo->wDurationpe);
 		DF_sprintf(pCfg->Buf[nInd++],"电压极值:%03d.%d V",pInfo->wVol/10,pInfo->wVol%10);
 		DF_sprintf(pCfg->Buf[nInd++],"预留字段:%04X",pInfo->wBack);
 	}
@@ -1752,18 +1756,29 @@ uint8 i;
 			pData = &pInfo->RecData;
 		DF_sprintf(pCfg->Buf[nInd++],"事件%s后5s有效数据",nPage==2?"发生":"结束");
 		for(i=0;i<3;i++)
-			DF_sprintf(pCfg->Buf[nInd++],"%c 相电压:%3d.%d V",'A'+i,pData->U[i]/10,pData->U[i]%10);
+			DF_sprintf(pCfg->Buf[nInd++],"%c 相电压: %3d.%d    V",'A'+i,pData->U[i]/10,pData->U[i]%10);
 		for(i=0;i<3;i++)
-			DF_sprintf(pCfg->Buf[nInd++],"%c 相电流:%3d.%d A",'A'+i,pData->I[i]/1000,pData->I[i]%1000);
+		{
+			if (pData->I[i] < 0)
+			{
+				iValue = (0-pData->I[i]);
+				DF_sprintf( pCfg->Buf[nInd++], "%c 相电流:-%3d.%03d  A",'A'+i,iValue/1000,iValue%1000);
+			}
+			else
+			{
+				iValue = pData->I[i];
+				DF_sprintf( pCfg->Buf[nInd++], "%c 相电流: %3d.%03d  A",'A'+i,iValue/1000,iValue%1000);
+			}
+		}
 		if (pData->P < 0)
 		{
 			iValue = (0-pData->P);
-			DF_sprintf( pCfg->Buf[nInd++], "有功功率:-%2d.%04d KW",iValue/10000,iValue%10000);
+			DF_sprintf( pCfg->Buf[nInd++], "有功功率:- %2d.%04d KW",iValue/10000,iValue%10000);
 		}
 		else
 		{
 			iValue = pData->P;
-			DF_sprintf( pCfg->Buf[nInd++], "有功功率: %2d.%04d KW",iValue/10000,iValue%10000);
+			DF_sprintf( pCfg->Buf[nInd++], "有功功率:  %2d.%04d KW",iValue/10000,iValue%10000);
 		}
 	}
 	else if((nPage>=4)&&(nPage<=43))
@@ -1779,23 +1794,34 @@ uint8 i;
 		else
 		{
 			index = nPage-24;
-			pData = &pInfo->OccWave[index];
+			pData = &pInfo->RecWave[index];
 		}
 		DF_sprintf(pCfg->Buf[nInd++],"%s%s%d个周波有效数据%d",nPage<=23?"发生":"结束",index<10?"前":"后",index<10?(5-(index/2)):((index-10)/2+1),index%2);
 
 		for(i=0;i<3;i++)
-			DF_sprintf(pCfg->Buf[nInd++],"%c 相电压:%3d.%d V",'A'+i,pData->U[i]/10,pData->U[i]%10);
+			DF_sprintf(pCfg->Buf[nInd++],"%c 相电压: %3d.%d    V",'A'+i,pData->U[i]/10,pData->U[i]%10);
 		for(i=0;i<3;i++)
-			DF_sprintf(pCfg->Buf[nInd++],"%c 相电流:%3d.%d A",'A'+i,pData->I[i]/1000,pData->I[i]%1000);
+		{
+			if (pData->I[i] < 0)
+			{
+				iValue = (0-pData->I[i]);
+				DF_sprintf( pCfg->Buf[nInd++], "%c 相电流:-%3d.%03d  A",'A'+i,iValue/1000,iValue%1000);
+			}
+			else
+			{
+				iValue = pData->I[i];
+				DF_sprintf( pCfg->Buf[nInd++], "%c 相电流: %3d.%03d  A",'A'+i,iValue/1000,iValue%1000);
+			}
+		}
 		if (pData->P < 0)
 		{
 			iValue = (0-pData->P);
-			DF_sprintf( pCfg->Buf[nInd++], "有功功率:-%2d.%04d KW",iValue/10000,iValue%10000);
+			DF_sprintf( pCfg->Buf[nInd++], "有功功率:- %2d.%04d KW",iValue/10000,iValue%10000);
 		}
 		else
 		{
 			iValue = pData->P;
-			DF_sprintf( pCfg->Buf[nInd++], "有功功率: %2d.%04d KW",iValue/10000,iValue%10000);
+			DF_sprintf( pCfg->Buf[nInd++], "有功功率:  %2d.%04d KW",iValue/10000,iValue%10000);
 		}
 	}
 }

@@ -309,6 +309,11 @@ BOOL readRecord(uint16 mpno,uint32 sTime,uint32 eTime,uint8 afn,uint32 dataId,ui
 					if((res == DBC_ERR_SUCCESS)||(res == DBC_ERR_BREAK))
 					{
 						pRecord->currentnum+=pStep->arrynum;
+						if(pStep->arrynum == 0)
+						{
+							pCache->status = 2;
+							break;
+						}
 //						Trace("add record i %d num %d total %d",count,pRecord->currentnum,pRecord->recordcount);
 					//	i+=pStep->arrynum;
 						memmove(pStep,&pStep->dataitem,len-sizeof(pStep->arrynum));//-1È¥µôpStep->arrynum

@@ -1027,8 +1027,8 @@ TTime tUp;
 	Sec2Time(pAlm->Head.dwTime,&tUp);
 	CSG_DTToTimeSmHDMY(&almPoit.pAlmARD27->almHead.aTime,&tUp,TD21);
 	almPoit.pAlmARD27->almHead.byAlmStatus = pAlm->Head.byStatus;
-	memcpy(almPoit.pAlmARD27->szIMEI,pAlm->Ard.Ard27.szIMEI,sizeof(almPoit.pAlmARD27->szIMEI));
-	memcpy(almPoit.pAlmARD27->szICCID,pAlm->Ard.Ard27.szICCID,sizeof(almPoit.pAlmARD27->szICCID));
+	memcpy(almPoit.pAlmARD27->szIMEI,pAlm->Ard.Ard27.szIMEI,min(sizeof(pAlm->Ard.Ard27.szIMEI),sizeof(almPoit.pAlmARD27->szIMEI)));
+	memcpy(almPoit.pAlmARD27->szICCID,pAlm->Ard.Ard27.szICCID,min(sizeof(pAlm->Ard.Ard27.szICCID),sizeof(almPoit.pAlmARD27->szICCID)));
 }
 
 void ARD28ToBuf (TCsgAlm *pAlm,uint8 *pBuf)
@@ -1211,7 +1211,10 @@ uint32 dwTmp;
 	CSG_DTToTimeYMDHMSMs(&almPoit.pAlmARD43->aTime,&tUp,TD21);
 	almPoit.pAlmARD43->byAlmStatus = pAlm->Head.byStatus;
 	almPoit.pAlmARD43->byType = pAlm->Ard.Ard43.byType;
-	almPoit.pAlmARD43->wDurationpe = WBin2Bcd((uint16)(pAlm->Ard.Ard43.wDurationpe/10));
+	if (pAlm->Ard.Ard43.wDurationpe >= 0xEE60)
+		almPoit.pAlmARD43->wDurationpe = pAlm->Ard.Ard43.wDurationpe;
+	else
+		almPoit.pAlmARD43->wDurationpe = WBin2Bcd((uint16)(pAlm->Ard.Ard43.wDurationpe/10));
 	almPoit.pAlmARD43->wVol = WBin2Bcd(pAlm->Ard.Ard43.wVol);
 
 	for (byI=0;byI<3;byI++)

@@ -63,3 +63,31 @@ void show_ddPoint(char *showInfo,uint8 infoSize,char *pHead,uint64 value,uint8 v
 	}
 }
 
+void show_xlInfo(char *showInfo,uint8 infoSize,char *pHead,uint32 dwValue,TTime time,BOOL bValid)
+{
+	int32 value;
+	uint32 integer,decimal;
+	char szTmp[31];
+	BOOL bNeg=FALSE;
+	
+	memset(showInfo,0,infoSize);
+	if(bValid)
+	{
+		value = (int32)dwValue;
+		if (value < 0)
+		{
+			value = (int32)(0-value);
+			bNeg = TRUE;
+		}
+		//数据正式和小数部分
+		integer = value/10000;
+		decimal = value%10000;
+		
+		snprintf(szTmp,sizeof(szTmp),"%s%s%%2u.%%04u %02d-%02d-%02d %02d:%02d",pHead,bNeg?"-":" ",time.wYear%100,time.Mon,time.Day,time.Hour,time.Min);
+		snprintf(showInfo,infoSize,szTmp,integer,decimal);
+	}
+	else
+	{
+		snprintf(showInfo,infoSize,"%s--.----",pHead);
+	}
+}

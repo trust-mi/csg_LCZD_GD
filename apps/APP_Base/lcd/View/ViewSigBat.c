@@ -110,9 +110,8 @@ TCapSta batSta;
 	{
 		batCount=0;
 		DF_sprintf(pCfg->Buf[nIndx++],"       备用电池状态");	
-		nIndx++;
-
-		DF_sprintf(pCfg->Buf[nIndx++],"电池容量: %03u mAh",nowInfo.capacity*nowInfo.power/100);
+		DF_sprintf(pCfg->Buf[nIndx++],"电池容量: %03u mAh",nowInfo.capacity);
+		DF_sprintf(pCfg->Buf[nIndx++],"电池电量: %03u %%",nowInfo.power);
 		DF_sprintf(pCfg->Buf[nIndx++],"电池电压: %01u.%u V",nowInfo.voltage/10,nowInfo.voltage%10);
 		DF_sprintf(pCfg->Buf[nIndx++],"电池电流: %u mA",nowInfo.current);
 		DF_sprintf(pCfg->Buf[nIndx++],"电池温度: %02u",nowInfo.temper);

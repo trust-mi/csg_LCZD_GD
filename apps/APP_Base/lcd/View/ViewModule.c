@@ -74,17 +74,12 @@ void OnPaint(HPARA hPara,int nPage)
 {
 	switch (nFuncType)
 	{
-	case LCD_VS_NET:		ViewNetStatus(nPage);	break;
-	case LCD_VS_SYS:		ViewSysInfo(nPage);		break;
-	case LCD_VS_STST:
-#if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
-		ViewTerminalStatusWord(nPage);	break;
-#else
-		ViewYXstat(); break;
-#endif
-	case LCD_VS_PC:			ViewPowerStatis();		break;
-	case LCD_VS_MODUINFO:	ViewLocalModuleInfo();	break;
-	case LCD_VS_PROG_STA:	ViewProgramStatus();	break;
+	case LCD_VS_NET:		ViewNetStatus(nPage);			break;
+	case LCD_VS_SYS:		ViewSysInfo(nPage);				break;
+	case LCD_VS_STST:		ViewTerminalStatusWord(nPage);	break;
+	case LCD_VS_PC:			ViewPowerStatis();				break;
+	case LCD_VS_MODUINFO:	ViewLocalModuleInfo();			break;
+	case LCD_VS_PROG_STA:	ViewProgramStatus();			break;
 	}
 }
 
@@ -432,7 +427,6 @@ char szTmp[4];
 	}
 }
 
-#if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
 void ViewTerminalStatusWord(int nPage)
 {
 	TWin *pWin=GetActiveWin();
@@ -472,7 +466,6 @@ void ViewTerminalStatusWord(int nPage)
 		DF_sprintf(pCfg->Buf[nIndx++], "保电  状态: %s", status&BIT7?"投入":"解除" );
 	}
 }
-#endif
 
 void ViewPowerStatis(void)
 {
@@ -502,6 +495,7 @@ TLcdViewInfo *pCfg=(TLcdViewInfo *)(((size_t)pWin->hWinVar)+ArraySize(g_wsTxt)*s
 int nInd=0;
 uint8 data[25];
 uint8 index = module_getFunIndex(MODULE_TYPE_LOCAL,1);
+uint16 nodeNum=0;
 	
 	SetTxtStyle(0, 0|PS_WIN_LEFT);
 	SetLineInfo( FONT16, 2 );
@@ -518,7 +512,9 @@ uint8 index = module_getFunIndex(MODULE_TYPE_LOCAL,1);
 	module_getIndexInfo(index,2,data,3);
 	DF_sprintf(pCfg->Buf[nInd++],"版本日期:%02X%02X%02X",data[0],data[1],data[2]);
 	
-	DF_sprintf(pCfg->Buf[nInd++],"节点数量:%d",0);
+	nodeNum = csg_mp_GetNumInPort(0x1F,NULL);
+	nodeNum += csg_mp_GetNumInPort(0x20,NULL);
+	DF_sprintf(pCfg->Buf[nInd++],"节点数量:%d",nodeNum);
 	DF_sprintf(pCfg->Buf[nInd++],"通信方式:%s","宽带");
 }
 

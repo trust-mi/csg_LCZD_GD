@@ -250,6 +250,7 @@ static BOOL _upc_req_Information(TUPCJsnHead *pHead,cJSON *pRoot,uint32 dwMaxDel
 	upcMsg_Rx->byFid = pHead->nfid;
 	upcMsg_Rx->wDatalen = 0;
 	upcMsg_Rx->chanNum = pHead->chanNum;
+	memset(upcMsg_Rx->byData,0,sizeof(upcMsg_Rx->byData));
 	memcpy(upcMsg_Rx->chanList,pHead->chanList,pHead->chanNum*sizeof(uint16));
     _upc_mqtt_PushMessage(pHead,pRoot);
 

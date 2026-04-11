@@ -12,7 +12,7 @@ extern "C" {
 #define MAX_DD_NUM		70							//最多电度个数
 #define MAX_HPDD_NUM    46							//最多精确电能数据个数 HP：high precision高精度
 #ifndef MAX_DIFF_NUM
-#define MAX_DIFF_NUM	8
+#define MAX_DIFF_NUM	253
 #define MAX_OVERLOAD_NUM 10
 #endif
 #define MAX_XL_NUM		20							//最多需量个数	
@@ -335,6 +335,34 @@ typedef struct _DATA_QUALITY_T{
 	uint32	Freq;						//频次
 }DATA_QUALITY_T;
 
+//云南光伏
+#ifdef	PV_CTRL
+/** @brief 逆变器电压数据块定义	 */
+typedef struct _DATA_VOL_PV_T{
+	uint16   validflag;
+	int32    vol_val[12][3];
+}DATA_VOL_PV_T;
+
+/** @brief 逆变器电流数据块定义	 */
+typedef struct _DATA_CURR_PV_T{
+	uint16   validflag;
+	int32    curr_val[12][3];
+}DATA_CURR_PV_T;
+
+/** @brief 逆变器功率数据块定义	 */
+typedef struct _DATA_PWR_PV_T{
+	uint16   validflag;
+	int32    pwr_val[12][4];
+}DATA_PWR_PV_T;
+
+/** @brief 逆变器功率因数数据定义	 */
+typedef struct _DATA_FACTOR_PV_T{
+	uint16   validflag;
+	short    factor_val[12][4];
+}DATA_FACTOR_PV_T;
+
+#endif
+
 typedef union
 {
 	uint8             buff[128];
@@ -365,6 +393,12 @@ typedef union
 	DATA_FLICK_VOL_T  dfvt;
 	DATA_FLUC_VOL_T   dfluc;
 	DATA_QUALITY_T	  dquality;
+#ifdef	PV_CTRL
+	DATA_VOL_PV_T     dvt_gf;
+	DATA_CURR_PV_T	  dct_gf;
+	DATA_PWR_PV_T	  dpt_gf;
+	DATA_FACTOR_PV_T  dft_gf;
+#endif
 }DATA_SET_UNION;
 
 typedef struct _TPrepaid{
@@ -867,7 +901,7 @@ void mpCSGWriteAlmARD12(uint16 wMPNo,uint8 byAlmNo);
 void mpCSGWriteAlmARD18(uint16 wMPNo,uint8 byAlmNo,uint32 count);
 void mpCSGWriteAlmARD21(uint16 wMPNo,uint8 byAlmNo,const uint8 MPFlag[],uint8 bySize,uint8 byStatus);
 void mpCSGWriteAlmARD23(uint16 wMPNo,uint8 byAlmNo,uint8 *buf,uint8 bySize);
-void mpCSGWriteAlmARD27(uint16 wMPNo,uint8 byAlmNo,const char *szIMEI,const char *szICCID,uint8 byStatus);
+void mpCSGWriteAlmARD27(uint16 wMPNo,uint8 byAlmNo,const char *szIMEI,uint8 imeiLen,const char *szICCID,uint8 iccidLen,uint8 byStatus);
 void mpCSGWriteAlmARD28(uint16 wMPNo,uint8 byAlmNo,const char *szMD5,uint8 byStatus);
 void mpCSGWriteAlmARD29(uint16 wMPNo,uint8 byAlmNo,uint8 ErrNo,uint8 byStatus);
 void mpCSGWriteAlmARD30(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint8 *pInfo);

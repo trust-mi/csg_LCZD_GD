@@ -93,10 +93,6 @@ SOURCE=.\sys\app_log.c
 # End Source File
 # Begin Source File
 
-SOURCE=.\sys\Comtrade.c
-# End Source File
-# Begin Source File
-
 SOURCE=.\sys\Demand.c
 # End Source File
 # Begin Source File
@@ -135,6 +131,10 @@ SOURCE=.\sys\root.c
 
 SOURCE=.\sys\s698up.c
 # End Source File
+# Begin Source File
+
+SOURCE=.\sys\WaveRecord.c
+# End Source File
 # End Group
 # Begin Group "include"
 
@@ -150,10 +150,6 @@ SOURCE=.\include\app_jc.h
 # Begin Source File
 
 SOURCE=.\include\app_log.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\include\Comtrade.h
 # End Source File
 # Begin Source File
 
@@ -190,6 +186,10 @@ SOURCE=.\include\Para.h
 # Begin Source File
 
 SOURCE=.\include\PowerOff.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\include\WaveRecord.h
 # End Source File
 # End Group
 # Begin Group "codeblock"

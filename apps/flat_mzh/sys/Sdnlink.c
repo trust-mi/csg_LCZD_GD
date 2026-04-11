@@ -631,6 +631,7 @@ static BOOL _dnc_req_Information(TDNCJsnHead *pHead,cJSON *pRoot,uint32 dwMaxDel
 	dncMsg_Rx->byRxValid	= 0;
 	dncMsg_Rx->byFid = pHead->nfid;
 	dncMsg_Rx->wDatalen = 0;
+	memset(dncMsg_Rx->byData,0,sizeof(dncMsg_Rx->byData));
     _dnc_mqtt_PushMessage(pHead,pRoot);
 
 	while (dwMaxDelay>TIMER_LOOP)

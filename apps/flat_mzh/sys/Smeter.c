@@ -906,6 +906,7 @@ static BOOL _cll_req_Information(TCLLJsnHead *pHead,cJSON *pRoot,uint32 dwMaxDel
 	cllMsg_Rx->byRxValid	= 0;
 	cllMsg_Rx->byFid = pHead->nfid;
 	cllMsg_Rx->wDatalen = 0;
+	memset(cllMsg_Rx->byData,0,sizeof(cllMsg_Rx->byData));
     _cll_mqtt_PushMessage(pHead,pRoot);
 
 	while (dwMaxDelay>TIMER_LOOP)

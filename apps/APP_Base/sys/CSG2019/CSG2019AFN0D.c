@@ -51,6 +51,10 @@ const TSize_dataset  csg_afnd_size_dataset[]={
 	{0x05060BFF,0x05060BFF,0,'D',MTP_XL ,sizeof(TCSG_05060900) * OOP_FULL_RATES},    //日冻结组合无功1最大需量及发生时间数据块
 	{0x05060C00,0x05060C3F,1,'D',MTP_XL ,sizeof(TCSG_05060900)},
 	{0x05060CFF,0x05060CFF,0,'D',MTP_XL ,sizeof(TCSG_05060900) * OOP_FULL_RATES},    //日冻结组合无功2最大需量及发生时间数据块
+	{0x01810001,0x01813F01,1,'D',MTP_XL,sizeof(TCSG_01810000)},
+	{0x0181FF01,0x0181FF01,0,'D',MTP_XL,sizeof(TCSG_01810000) * OOP_FULL_RATES},     //日冻结正向有功最大需量及发生时间数据块
+	{0x01820001,0x01823F01,1,'D',MTP_XL,sizeof(TCSG_01810000)},
+	{0x0182FF01,0x0182FF01,0,'D',MTP_XL,sizeof(TCSG_01810000) * OOP_FULL_RATES},     //日冻结反向有功最大需量及发生时间数据块
 	{0x040015FF,0x040015FF,0,'D',MTP_NUL,sizeof(uint8) * 12},                        //主动上报状态字
 	{0xE1008010,0xE1008013,0,'D',MTP_VHG,sizeof(TCSG_E1008010)},                     //日 电压合格率统计数据
 	{0xE1008014,0xE1008014,0,'D',MTP_FREQ_STAT,sizeof(TCSG_E1008014)},               //日 频率合格率统计数据
@@ -548,8 +552,20 @@ uint8 sys_GetBlockDataIdAndIndex(uint32 dataid,uint32 *poutid)
 		case MTP_CI:
 		case MTP_HCI:
 		case MTP_XL:
-			*poutid = (dataid | 0x0000FF00);
-			idx = LHBYTE(dataid);
+		case MTP_HMCI:
+			if (((dataid >= 0x05060900) && (dataid <= 0x0506093F))
+				|| ((dataid >= 0x05060A00) && (dataid <= 0x05060A3F))
+				|| ((dataid >= 0x05060B00) && (dataid <= 0x05060B3F))
+				|| ((dataid >= 0x05060C00) && (dataid <= 0x05060C3F)))
+			{//日冻结需量
+				*poutid = (dataid | 0x000000FF);
+				idx = LLBYTE(dataid);
+			}
+			else
+			{
+				*poutid = (dataid | 0x0000FF00);
+				idx = LHBYTE(dataid);
+			}
 			break;
 		case MTP_AI_VOL:
 		case MTP_AI_CUR:
@@ -558,6 +574,12 @@ uint8 sys_GetBlockDataIdAndIndex(uint32 dataid,uint32 *poutid)
 		case MTP_AI_EN2:
 		case MTP_AI_HN2:
 		case MTP_AI_HN4:
+#ifdef	PV_CTRL
+		case MTP_RR_VOL_PV://云南光伏
+		case MTP_RR_CUR_PV:
+		case MTP_RR_PWR_PV:
+		case MTP_RR_PF_PV:
+#endif
 			*poutid = (dataid | 0x000000FF);
 			idx = LLBYTE(dataid);
 			if(idx) {
@@ -1445,7 +1467,7 @@ static uint16 csg_build_gybuf_quality_stat(DATA_SET_UNION *pdsu,uint8 *pOutData)
 uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA hData,uint8 *pOutData)
 {
 	DATA_SET_UNION *pdsu=(DATA_SET_UNION*)hData;
-	int i;
+	int i,j;
 	int32 lTmp;
 	uint32 ndata;
 	uint16 outlen = 0;
@@ -1880,7 +1902,134 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 			outlen = pdsu->commont.len;
 		}
 		break;
-	}
+#ifdef	PV_CTRL
+	case MTP_RR_VOL_PV://云南光伏
+		for(i=0; i<12; i++)
+		{
+			if( !(flag & (1<<i)) )
+				continue;
+			if(pdsu->dvt_gf.validflag & (1<<i))
+			{
+				for(j=0; j<3; j++)
+				{
+					ndata = pdsu->dvt_gf.vol_val[i][j];
+					if(ndata == 0xffff)
+					{//需补齐空位
+						memset(&pOutData[outlen],0xFF,2);
+					}
+					else
+					{
+						DataofDB2CSGBCD(sizeof(uint16),&pOutData[outlen],&ndata);
+					}
+					outlen += 2;
+				}
+
+			}
+			else
+			{
+				memset(&pOutData[outlen],0xFF,6);
+				outlen += 6;
+			}
+		}
+		break;	
+	case MTP_RR_CUR_PV:
+		for(i=0; i<12; i++)
+		{
+			if( !(flag & (1<<i)) )
+				continue;
+			if(pdsu->dct_gf.validflag & (1<<i))
+			{
+				for(j=0; j<3; j++)
+				{
+					ndata = pdsu->dct_gf.curr_val[i][j];
+					if(ndata == 0xffffffff)
+					{
+						memset(&pOutData[outlen],0xFF,3);
+						outlen += 3;
+					}
+					else
+					{
+						ndata =  Long2CSGSignBcd(pdsu->dct_gf.curr_val[i][j],3,1);
+						pOutData[outlen++] = LLBYTE(ndata);
+						pOutData[outlen++] = LHBYTE(ndata);
+						pOutData[outlen++] = HLBYTE(ndata);
+					}
+				}
+				
+			}
+			else
+			{
+				memset(&pOutData[outlen],0xFF,9);
+				outlen += 9;
+			}
+		}
+		break;
+	case MTP_RR_PWR_PV:
+		for(i=0; i<12; i++)
+		{
+			if( !(flag & (1<<i)) )
+				continue;
+			if(pdsu->dpt_gf.validflag & (1<<i))
+			{
+				for(j=0; j<4; j++)
+				{
+					ndata = pdsu->dpt_gf.pwr_val[i][j];
+					if(ndata == 0xffffffff)
+					{
+						memset(&pOutData[outlen],0xFF,4);
+						outlen += 4;
+					}
+					else
+					{
+						ndata =  Long2CSGSignBcd(pdsu->dpt_gf.pwr_val[i][j],4,1);
+						pOutData[outlen++] = LLBYTE(ndata);
+						pOutData[outlen++] = LHBYTE(ndata);
+						pOutData[outlen++] = HLBYTE(ndata);
+						pOutData[outlen++] = HHBYTE(ndata);
+					}
+
+				}
+			}
+			else
+			{
+				memset(&pOutData[outlen],0xFF,16);
+				outlen += 16;
+			}
+		}
+		break;
+	case MTP_RR_PF_PV:
+		for(i=0; i<12; i++)
+		{
+			if( !(flag & (1<<i)) )
+				continue;
+			if(pdsu->dft_gf.validflag & (1<<i))
+			{
+				for(j=0; j<4; j++)
+				{
+					ndata = pdsu->dft_gf.factor_val[i][j];
+					if(ndata == 0xffff)
+					{
+						memset(&pOutData[outlen],0xFF,2);
+						outlen += 2;
+					}
+					else
+					{
+						ndata =  Long2CSGSignBcd(pdsu->dft_gf.factor_val[i][j],2,1);
+						pOutData[outlen++] = LLBYTE(ndata);
+						pOutData[outlen++] = LHBYTE(ndata);
+					}
+				}
+				
+			}
+			else
+			{
+				memset(&pOutData[outlen],0xFF,8);
+				outlen += 8;
+			}
+		}
+		break;
+#endif
+	}	
 	return outlen;
  }
 

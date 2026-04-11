@@ -253,6 +253,7 @@ static BOOL _sysmsgex_req_Information(TMSGJsnHead *pHead,cJSON *pRoot,uint32 dwM
 	sysmsgex_Rx->byRxValid	= 0;
 	sysmsgex_Rx->byFid = pHead->nfid;
 	sysmsgex_Rx->wDatalen = 0;
+	memset(sysmsgex_Rx->byData,0,sizeof(sysmsgex_Rx->byData));
     _sysmsgex_mqtt_PushMessage(pHead,pRoot);
 
 	while (dwMaxDelay>TIMER_LOOP)

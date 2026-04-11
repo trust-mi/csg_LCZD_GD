@@ -213,14 +213,20 @@ TListInfo *p=(TListInfo *)hObj;
 	case 0: p->pszMsg = "单相表";		break;
 	case 1: p->pszMsg = "多功能表";		break;
 	case 2: p->pszMsg = "三相电子表";	break;
-	case 3: p->pszMsg = "分支装置";		break;
-	case 4: p->pszMsg = "智能量测";		break;
+#if ((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
+    case 3:  p->pszMsg = "其他类型";	break;
+#else
+    case 3: p->pszMsg = "分支装置";		break;
 	case 5: p->pszMsg = "其他类型";		break;
+#endif
+	case 4: p->pszMsg = "智能量测";		break;
 	case 6:	p->pszMsg = "高精度表";		break;
 	case 7: p->pszMsg = "光伏逆变器";	break;
 	case 8: p->pszMsg = "充电桩";		break;
 	case 9: p->pszMsg = "空调";			break;
-	case 10: p->pszMsg = "基站";			break;		
+	case 10: p->pszMsg = "基站";		break;
+	case 11: p->pszMsg = "协议转换单元"; break;
+	default: p->pszMsg = "未知类型";	break;
 	}
 }
 

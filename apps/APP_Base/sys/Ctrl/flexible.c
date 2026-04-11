@@ -123,11 +123,12 @@ static uint8 _make_ctrlNx(uint8 type,uint8 key,uint32 vTime,uint32 setTime,uint3
 
 static void _flexible_alm(uint16 mpno,uint32 fn)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 
 	if((fn == 0xE0001100)||(fn == 0xE0001101)
 		||(fn == 0xE0001105)||(fn == 0xE0001106))
 	{
+		memset(&Alm,0,sizeof(TCsgAlm));
 		Alm.Head.byStatus	= 1;
 		Alm.Head.dwTime		= GetSec();
 		Alm.Head.wMPNo		= mpno;

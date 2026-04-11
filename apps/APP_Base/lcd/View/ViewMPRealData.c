@@ -36,6 +36,7 @@ static void DispQuad4();
 static void MonthDemand();
 static void MonthDemand1();
 static void MonthDemand2();
+static void MonthDemand3();
 static void DispURect();
 static void DispIRect();
 extern BOOL mpReadCJTime(uint16 wMPNo,uint32 dwNo,uint32 *pdwTime);
@@ -122,7 +123,7 @@ void OnConDataPaint(HPARA hPara,int nPage)
 	DF_sprintf( szLAddr, "%06x-%06x" ,dwCityCode,dwFKAddr);
 	if (dwMPType == 0)
 	{
-		SetPageMax(13);
+		SetPageMax(14);
 		switch(nPage)
 		{
 		case 0:	DispImpActive();	break;
@@ -138,12 +139,13 @@ void OnConDataPaint(HPARA hPara,int nPage)
 		case 10: MonthDemand();     break;
 		case 11: MonthDemand1();    break;
 		case 12: MonthDemand2();    break;
+		case 13: MonthDemand3();    break;
 		default:	return;			break;
 		}
 	}
 	else if (dwMPType == 1)
 	{
-		SetPageMax(19);
+		SetPageMax(20);
 		switch(nPage)
 		{
 		case 0:    DispImpActive();    break;
@@ -153,23 +155,24 @@ void OnConDataPaint(HPARA hPara,int nPage)
 		case 4:    MonthDemand();      break;
 		case 5:    MonthDemand1();     break;
 		case 6:    MonthDemand2();     break;
-		case 7:    DispQuad1();        break;
-		case 8:    DispQuad2();        break;
-		case 9:    DispQuad3();        break;
-		case 10:   DispQuad4();        break;
-		case 11:   DispU();            break;
-		case 12:   DispI();            break;
-		case 13:   DispActPower();     break;
-		case 14:   DispReactPower();   break;
-		case 15:   DispPowerFac();     break;
-		case 16:   DisFrequency();     break;
-		case 17:   DispURect();        break;
-		case 18:   DispIRect();        break;
+		case 7:    MonthDemand3();     break;
+		case 8:    DispQuad1();        break;
+		case 9:    DispQuad2();        break;
+		case 10:   DispQuad3();        break;
+		case 11:   DispQuad4();        break;
+		case 12:   DispU();            break;
+		case 13:   DispI();            break;
+		case 14:   DispActPower();     break;
+		case 15:   DispReactPower();   break;
+		case 16:   DispPowerFac();     break;
+		case 17:   DisFrequency();     break;
+		case 18:   DispURect();        break;
+		case 19:   DispIRect();        break;
 		}
 	}
 	else
 	{
-		SetPageMax(15);
+		SetPageMax(16);
 		switch(nPage)
 		{
 		case 0:	DispImpActive();	break;
@@ -187,6 +190,7 @@ void OnConDataPaint(HPARA hPara,int nPage)
 		case 12: MonthDemand();     break;
 		case 13: MonthDemand1();    break;
 		case 14: MonthDemand2();    break;
+		case 15: MonthDemand3();    break;
 		}
 	}
 }
@@ -267,12 +271,12 @@ int32 AI;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 //显示电流
 void DispI(void)
@@ -312,12 +316,12 @@ int32 AI;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 void DisFrequency(void)
 {
@@ -345,12 +349,12 @@ int32 AI;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 
 
@@ -380,12 +384,12 @@ BOOL bRc = FALSE;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 //反向有功
 void DispExpActive(void)
@@ -412,12 +416,12 @@ BOOL bRc = FALSE;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 
 //正向无功
@@ -453,12 +457,12 @@ BOOL bRc = FALSE;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 
 //反向无功
@@ -494,12 +498,12 @@ BOOL bRc = FALSE;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 //有功功率
 void DispActPower(void)
@@ -539,12 +543,12 @@ int32 AI;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 
 }
 
@@ -586,12 +590,12 @@ int32 AI;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 
 //功率因数
@@ -628,12 +632,12 @@ int32 AI;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 //一象限无功
 void DispQuad1(void)
@@ -660,12 +664,12 @@ BOOL bRc=FALSE;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 //二象限无功
 void DispQuad2(void)
@@ -692,12 +696,12 @@ BOOL bRc=FALSE;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 //三象限无功
 void DispQuad3(void)
@@ -724,12 +728,12 @@ BOOL bRc=FALSE;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 //四象限无功
 void DispQuad4(void)
@@ -756,38 +760,44 @@ BOOL bRc=FALSE;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 
 void MonthDemand(void)
 {
-TWin *pWin = GetActiveWin();
-TLcdRealData *pCfg = (TLcdRealData *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
-int nInd=0,w;
-uint16 wMPNo = g_LCDMPNo;
-TXL xl={0};
+	TWin *pWin = GetActiveWin();
+	TLcdRealData *pCfg = (TLcdRealData *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
+	int nInd=0,w;
+	uint32 dwTime=0;
+	TTime time;
+	uint16 wMPNo = g_LCDMPNo;
+	TXL xl={0};
+	char szTmp[10];
+	BOOL bRc=FALSE;
+
 	SetLineInfo(FONT16,1);
-	DF_sprintf( pCfg->Buf[nInd++], "  月最大需量 (kW)" );
-	for ( w=0; w<2; ++w )
+	DF_sprintf( pCfg->Buf[nInd++], "月正有最大需量 (kW)" );
+	for ( w=0; w<5; ++w )
 	{
-		if (mpReadXL(wMPNo,w,&xl))
-		{
-			DF_sprintf(pCfg->Buf[nInd++],"有功%s需量 %d.%04d", FVDec[w], xl.dwValue/10000,xl.dwValue%10000);
-			//DF_sprintf( pCfg->Buf[nInd++], " ");
-			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", xl.Time.wYear%100,xl.Time.Mon,xl.Time.Day,xl.Time.Hour,xl.Time.Min);
-		}
-		else
-		{
-			DF_sprintf(pCfg->Buf[nInd++],"有功%s需量 --.----", FVDec[w]);
-			//DF_sprintf(pCfg->Buf[nInd++],"  ");
-			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
-		}
+		snprintf(szTmp,sizeof(szTmp),"%s:",FVDec[w]);
+		bRc = mpReadXL(wMPNo,w,&xl);
+		show_xlInfo(pCfg->Buf[nInd++],31,szTmp,xl.dwValue,xl.Time,bRc);
 	}
+	if (mpReadCJTime(wMPNo,4,&dwTime))
+	{
+		Sec2Time(dwTime,&time);
+		if(dwTime == 0)
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
+		else
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+	}
+	else
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 
 void MonthDemand1(void)
@@ -795,25 +805,31 @@ void MonthDemand1(void)
 	TWin *pWin = GetActiveWin();
 	TLcdRealData *pCfg = (TLcdRealData *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
 	int nInd=0,w;
+	uint32 dwTime=0;
+	TTime time;
 	uint16 wMPNo = g_LCDMPNo;
 	TXL xl={0};
+	char szTmp[10];
+	BOOL bRc=FALSE;
+	
 	SetLineInfo(FONT16,1);
-	DF_sprintf( pCfg->Buf[nInd++], "  月最大需量 (kW)" );
-	for ( w=2; w<5; ++w )
+	DF_sprintf( pCfg->Buf[nInd++], "月反有最大需量 (kW)" );
+	for ( w=5; w<10; ++w )
 	{
-		if (mpReadXL(wMPNo,w,&xl))
-		{
-			DF_sprintf(pCfg->Buf[nInd++],"有功%s需量 %d.%04d", FVDec[w], xl.dwValue/10000,xl.dwValue%10000);
-			//DF_sprintf( pCfg->Buf[nInd++], " ");
-			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", xl.Time.wYear%100,xl.Time.Mon,xl.Time.Day,xl.Time.Hour,xl.Time.Min);
-		}
-		else
-		{
-			DF_sprintf(pCfg->Buf[nInd++],"有功%s需量 --.----", FVDec[w]);
-			//DF_sprintf(pCfg->Buf[nInd++],"  ");
-			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
-		}
+		snprintf(szTmp,sizeof(szTmp),"%s:",FVDec[w-5]);
+		bRc = mpReadXL(wMPNo,w,&xl);
+		show_xlInfo(pCfg->Buf[nInd++],31,szTmp,xl.dwValue,xl.Time,bRc);;
 	}
+	if (mpReadCJTime(wMPNo,5,&dwTime))
+	{
+		Sec2Time(dwTime,&time);
+		if(dwTime == 0)
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
+		else
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+	}
+	else
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 
 void MonthDemand2(void)
@@ -821,25 +837,63 @@ void MonthDemand2(void)
 	TWin *pWin = GetActiveWin();
 	TLcdRealData *pCfg = (TLcdRealData *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
 	int nInd=0,w;
+	uint32 dwTime=0;
+	TTime time;
 	uint16 wMPNo = g_LCDMPNo;
 	TXL xl={0};
+	char szTmp[10];
+	BOOL bRc=FALSE;
+
 	SetLineInfo(FONT16,1);
-	DF_sprintf( pCfg->Buf[nInd++], "  月最大需量 (kW)" );
+	DF_sprintf( pCfg->Buf[nInd++], "月无功1最大需量 (kW)" );
 	for ( w=10; w<11; ++w )
 	{
-		if (mpReadXL(wMPNo,w,&xl))
-		{
-			DF_sprintf(pCfg->Buf[nInd++],"无功%s需量 %d.%04d", "总", xl.dwValue/10000,xl.dwValue%10000);
-			DF_sprintf( pCfg->Buf[nInd++], " ");
-			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", xl.Time.wYear%100,xl.Time.Mon,xl.Time.Day,xl.Time.Hour,xl.Time.Min);
-		}
-		else
-		{
-			DF_sprintf(pCfg->Buf[nInd++],"无功%s需量 --.----", "总");
-			DF_sprintf(pCfg->Buf[nInd++],"  ");
-			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
-		}
+		snprintf(szTmp,sizeof(szTmp),"%s:","总");
+		bRc = mpReadXL(wMPNo,w,&xl);
+		show_xlInfo(pCfg->Buf[nInd++],31,szTmp,xl.dwValue,xl.Time,bRc);;
 	}
+	if (mpReadCJTime(wMPNo,6,&dwTime))
+	{
+		Sec2Time(dwTime,&time);
+		if(dwTime == 0)
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
+		else
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+	}
+	else
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
+}
+
+void MonthDemand3(void)
+{
+	TWin *pWin = GetActiveWin();
+	TLcdRealData *pCfg = (TLcdRealData *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
+	int nInd=0,w;
+	uint32 dwTime=0;
+	TTime time;
+	uint16 wMPNo = g_LCDMPNo;
+	TXL xl={0};
+	char szTmp[10];
+	BOOL bRc=FALSE;
+
+	SetLineInfo(FONT16,1);
+	DF_sprintf( pCfg->Buf[nInd++], "月无功2最大需量 (kW)" );
+	for ( w=15; w<16; ++w )
+	{
+		snprintf(szTmp,sizeof(szTmp),"%s:","总");
+		bRc = mpReadXL(wMPNo,w,&xl);
+		show_xlInfo(pCfg->Buf[nInd++],31,szTmp,xl.dwValue,xl.Time,bRc);
+	}
+	if (mpReadCJTime(wMPNo,7,&dwTime))
+	{
+		Sec2Time(dwTime,&time);
+		if(dwTime == 0)
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
+		else
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+	}
+	else
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 //电压相位角
 void DispURect(void)
@@ -879,12 +933,12 @@ TTime time;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }
 //电流相位角
 void DispIRect(void)
@@ -924,10 +978,10 @@ TTime time;
 	{
 		Sec2Time(dwTime,&time);
 		if(dwTime == 0)
-			DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+			DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 		else
-			DF_sprintf( pCfg->Buf[nInd++], " 时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else
-		DF_sprintf( pCfg->Buf[nInd++], " 时间xx/xx/xx xx:xx" );
+		DF_sprintf( pCfg->Buf[nInd++], "时间xx/xx/xx xx:xx" );
 }

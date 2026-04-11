@@ -706,6 +706,13 @@ typedef struct _E00012A0{					//终端即装即采功能
 	uint8 value;						    //开关
 }PACK TCSG_E00012A0;
 
+#ifdef FUNC_COMPRESS
+typedef struct _E000123C{					//数据压缩
+	uint8 bySta;						    //开关
+	uint8 algo;								//算法 0-lz4
+}PACK TCSG_E000123C;
+#endif
+
 typedef struct _DIE0001300{					
     uint8 LcdPassWord[6];
 }PACK TCSG_E0001300;

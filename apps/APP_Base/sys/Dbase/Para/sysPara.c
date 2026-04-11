@@ -475,7 +475,7 @@ void task_clear_all(void)
 void clear_taskcfg_factory(void)
 {
 	TCSG_E0000200 ChlCfg;
-	DBC_WRITEDATA_T dbWrArry[16];
+	DBC_WRITEDATA_T dbWrArry[20];
 	uint32 dataId=0;
 	uint8 i;
 	
@@ -487,21 +487,21 @@ void clear_taskcfg_factory(void)
 	ChlCfg.meterReadBaseTime.byMin  = 0x00;
 	ChlCfg.meterReadPeriod = 0;
 	ChlCfg.meterReadPeriodUnit = 0;
-    for(i=0; i<16; i++)
+    for(i=0; i<20; i++)
 	{
-		dataId = (uint32)((0xE000020E)+i);
+		dataId = (uint32)((0xE000020A)+i);
 		dbWrArry[i].metid     = 0;
 		dbWrArry[i].afn       = 0x04;
 		dbWrArry[i].dataid    = dataId;
 		dbWrArry[i].datalen   = sizeof(ChlCfg);
 		dbWrArry[i].pdatabuff = (uint8*)&ChlCfg;
 	}
-	dataCenter_mult_WriteNormalData(&dbWrArry[0],16,NULL,0);
+	dataCenter_mult_WriteNormalData(&dbWrArry[0],20,NULL,0);
 	
     //clear cache , read from sys.dbc again
-	for(i=0; i<16; i++)
+	for(i=0; i<20; i++)
 	{
-		dataId = (uint32)((0xE000020E)+i);
+		dataId = (uint32)((0xE000020A)+i);
 		cache_remove_dataid(PARA_SYS0,0,dataId);
 	}
 }
@@ -655,8 +655,18 @@ uint8 sys_CSGxxParaWrite(uint16 mNo,uint32 dataid,uint8 *pData,uint32 wMaxLen)
 	if(ds.data_size == INVALID_LEN)
 		dwSize = sys_add_dataHead(Buf,dwSize,sizeof(Buf));
 	{
-		int iRc = db_WriteNormalData(mNo,0x04,dwId,Buf,(uint16)dwSize);
+		int iRc = -1;
+		
+		if (dwId == 0xE00008FF)
+			return EDC_OK;
 
+		iRc = db_WriteNormalData(mNo,0x04,dwId,Buf,(uint16)dwSize);
+#ifdef	PV_CTRL
+		if(HIWORD(dwId) == 0x04E6)
+		{//云南光伏参数
+			iRc = 0;
+		}	
+#endif
 		if(iRc<0)
 			return EDC_ILLEGAL_SETTING;
 		else if((iRc>0)&&(ds.r_enable))//可读需要判断是否更新成功，不可读无需关心。---测量点控制参数数据中心不可写
@@ -924,8 +934,9 @@ BOOL syschk_MeterRepeat(uint16 mNo,uint32 dwDI,uint8 *pData)
 		if(mNo == i)
 			continue;
 		if(memcmp(p_mp->cfg.basic.addr.szaddr,pcfg->addr.szaddr,6) == 0)
-		{
-			return FALSE;
+		{//全部为0时，不做判断
+			if(!check_dataSame(p_mp->cfg.basic.addr.szaddr,6,0))
+				return FALSE;
 		}
 	}
     return TRUE;
@@ -2336,6 +2347,7 @@ static void _InitSysParas_GuiZhou(void)
 	
 	{//A.8 阈值参数
 		TCSG_E000018F t0;
+		TCSG_E000011E t1;
 		
 		arrynum = 0;
 		t0.threshold_upMin                  = 0x15;
@@ -2356,6 +2368,18 @@ static void _InitSysParas_GuiZhou(void)
 		t0.threshold_monflow.szMonFlow[1]   = 0x02;
 		t0.threshold_monflow.szMonFlow[2]   = 0x01;
 		
+		//安全参数
+		memset(&t1,0,sizeof(t1));
+#if(APP_SEL == APP_FK)
+		t1.esam[0] = 0x01;
+		t1.esam[1] = 0x01;
+#endif
+#if(APP_SEL == APP_JZQ)
+		t1.esam[0] = 0x00;
+		t1.esam[1] = 0x01;
+#endif
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE000011E,(uint8*)&t1,sizeof(TCSG_E000011E));
+
 		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE000018F,(uint8*)&t0,sizeof(TCSG_E000018F));
 		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
 	}
@@ -2363,7 +2387,7 @@ static void _InitSysParas_GuiZhou(void)
 		TCSG_E0000A01 t0,t1;
 
 		t0.byFF = 00;	//端口功能-485抄表
-		t0.byBB = 20;	//通信波特率--9600
+		t0.byBB = 0x20;	//通信波特率--9600
 		t0.byPP = 1;	//校验方式--偶校验
 		t0.byDD = 8;	//数据位-8
 		t0.bySS = 0;	//停止位-1
@@ -2373,7 +2397,7 @@ static void _InitSysParas_GuiZhou(void)
 		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000A01,(uint8*)&t0,sizeof(TCSG_E0000A01));
 
 		t1.byFF = 03;	//端口功能-485上传
-		t1.byBB = 20;	//通信波特率--9600
+		t1.byBB = 0x20;	//通信波特率--9600
 		t1.byPP = 1;	//校验方式--偶校验
 		t1.byDD = 8;	//数据位-8
 		t1.bySS = 0;	//停止位-1
@@ -2487,14 +2511,23 @@ static void _InitSysParas_GuiZhou(void)
 		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0001208,(uint8*)&t4,sizeof(TCSG_E0001208));
 		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
 	}
+
 	{//B.2 电能质量监测参数
 		TCSG_E080010F t0;
 		TCSG_E0800205 t1;
 		uint16 xPara[20]={0};
 		arrynum = 0;
 		
-		t0.threshold_IUnbalOn = MW(0x50,0x00);
-		t0.threshold_IUnbalOff = MW(0x30,0x00);
+		if(GetJCType() == 0x34)
+		{
+			t0.threshold_IUnbalOn = MW(0x50,0x00);
+			t0.threshold_IUnbalOff = MW(0x30,0x00);
+		}
+		else
+		{
+			t0.threshold_IUnbalOn = MW(0x30,0x00);
+			t0.threshold_IUnbalOff = MW(0x20,0x00);
+		}
 		t0.threshold_VMaxHg    = MW(0x01,0x07);
 		t0.threshold_VMinHg    = MW(0x00,0x93);
 		t0.threshold_IExLoad   = MW(0x01,0x30);
@@ -2545,6 +2578,41 @@ static void _InitSysParas_GuiZhou(void)
 			arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800207+i,(uint8*)&xPara[7+i],sizeof(uint16));
 		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
 	}
+
+#if(APP_SEL == APP_FK)
+	{
+		TCSG_E0800210 t0;
+		TCSG_E0800211 t1;
+		TCSG_E0800212 t2;
+		TCSG_E0800213 t3;
+		TCSG_E0800214 t4;	
+		TCSG_E0800215 t5;
+		TCSG_E0800216 t6;	
+		TCSG_E0800217 t7;	
+		TCSG_E0800218 t8;	
+		arrynum = 0;
+		
+		t0 = MW(0x09,0x00);
+		t1 = MW(0x14,0x00);
+		t2 = MW(0x01,0x00);
+		t3 = MW(0x00,0x20);
+		t4 = 0x10;
+		t5 = 0x05;
+		t6 = 0x05;
+		t7 = 0x05;
+		t8 = 0x05;
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800210,(uint8 *)&t0,sizeof(TCSG_E0800210));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800211,(uint8 *)&t1,sizeof(TCSG_E0800211));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800212,(uint8 *)&t2,sizeof(TCSG_E0800212));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800213,(uint8 *)&t3,sizeof(TCSG_E0800213));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800214,(uint8 *)&t4,sizeof(TCSG_E0800214));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800215,(uint8 *)&t5,sizeof(TCSG_E0800215));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800216,(uint8 *)&t6,sizeof(TCSG_E0800216));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800217,(uint8 *)&t7,sizeof(TCSG_E0800217));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800218,(uint8 *)&t8,sizeof(TCSG_E0800218));
+		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);		
+	}
+#endif
 }
 
 static void _safe_portCtrl(void)
@@ -2561,8 +2629,7 @@ static void _InitSysParas_GuangDong(void)
 	uint8 i,arrynum = 0;
 	uint8 Buffer[256] = {0};
 
-//	_safe_portCtrl();
-
+	_safe_portCtrl();
 	{//A.2通信参数
 		TCSG_E000010F* hPara = (TCSG_E000010F*)Buffer;
 		if (CSG_PARAM_SUCCESS == sys_CSGxxParaRead(0, 0xE000010F, Buffer, sizeof(Buffer)))
@@ -2592,15 +2659,9 @@ static void _InitSysParas_GuangDong(void)
 				hPara->compresstype = 0;
 				bRc = TRUE;
 			}
-			app_Trace("get main ip %08X",hPara->masteraddr.mAddr.IpPort.dwIP);
 		}
-		else
-			app_Trace("get main ip fail !!!");
 		if (bRc)
-		{
-			app_Trace("set main ip %08X",hPara->masteraddr.mAddr.IpPort.dwIP);
 			sys_CSGxxParaWrite(0, 0xE000010F, Buffer, sizeof(TCSG_E000010F));
-		}
 	}
 	{//A.5 告警屏蔽
 		TCSG_E0000150 t0;
@@ -2857,8 +2918,47 @@ static void _InitSysParas_GuangDong(void)
 		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE000120C,(uint8*)&tctl,sizeof(TCSG_E000120C));
 		dataCenter_mult_WriteNormalData(&dbWrArry[0], arrynum, NULL, 0);
 	}
+#if(APP_SEL == APP_FK)
+	{
+		TCSG_E0800210 t0;
+		TCSG_E0800211 t1;
+		TCSG_E0800212 t2;
+		TCSG_E0800213 t3;
+		TCSG_E0800214 t4;	
+		TCSG_E0800215 t5;
+		TCSG_E0800216 t6;	
+		TCSG_E0800217 t7;	
+		TCSG_E0800218 t8;
+		TCSG_E0000E32 t9;
+		arrynum = 0;
+		
+		t0 = MW(0x09,0x00);
+		t1 = MW(0x14,0x00);
+		t2 = MW(0x01,0x00);
+		t3 = MW(0x00,0x20);
+		t4 = 0x10;
+		t5 = 0x05;
+		t6 = 0x05;
+		t7 = 0x05;
+		t8 = 0x05;
+		//连续无通信保电判定时间
+		t9 = MW(00,0x30);
+
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800210,(uint8 *)&t0,sizeof(TCSG_E0800210));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800211,(uint8 *)&t1,sizeof(TCSG_E0800211));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800212,(uint8 *)&t2,sizeof(TCSG_E0800212));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800213,(uint8 *)&t3,sizeof(TCSG_E0800213));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800214,(uint8 *)&t4,sizeof(TCSG_E0800214));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800215,(uint8 *)&t5,sizeof(TCSG_E0800215));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800216,(uint8 *)&t6,sizeof(TCSG_E0800216));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800217,(uint8 *)&t7,sizeof(TCSG_E0800217));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800218,(uint8 *)&t8,sizeof(TCSG_E0800218));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000E32,(uint8 *)&t9,sizeof(TCSG_E0000E32));
+		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);		
+	}
+#endif
 	//广东要求关闭端口，主要有ssh的22与35520，telnet-22，MQTT-1883
-	_safe_portCtrl();
+//	_safe_portCtrl();
 	{//轮显设置
 		SetInitDispStatus();
 	}
@@ -2906,7 +3006,6 @@ static void _InitSysParas_YunNan(void)
 			sys_CSGxxParaWrite(0,0xE000010F,Buffer,sizeof(TCSG_E000010F));
 		}
 	}
-	if(APP_SEL == APP_FK)
 	{//A.5 告警屏蔽_专变
 		TCSG_E0000150 t0;
 		TCSG_E0000151 t1;
@@ -2922,11 +3021,13 @@ static void _InitSysParas_YunNan(void)
 			t0.byArrZDSBMask[6]  = 0x0E;
 			t0.byArrZDSBMask[7]  = 0x20;
 			t0.byArrZDSBMask[9]  = 0x30;
+			t0.byArrZDSBMask[16]  = 0x7F;//电能质量
 			t0.byArrZDSBMask[28] = 0x09;
 			t1.byArrJugeMask[5]  = 0x02;
 			t1.byArrJugeMask[6]  = 0x0E;
 			t1.byArrJugeMask[7]  = 0x20;
 			t1.byArrJugeMask[9]  = 0x30;
+			t1.byArrJugeMask[16]  = 0x7F;
 			t1.byArrJugeMask[28] = 0x09;
 		}
 		else
@@ -2936,12 +3037,14 @@ static void _InitSysParas_YunNan(void)
 			t0.byArrZDSBMask[6]  = 0x0E;
 			t0.byArrZDSBMask[7]  = 0x20;
 			t0.byArrZDSBMask[9]  = 0x38;
+			t0.byArrZDSBMask[16] = 0x7F;///电能质量
 			t0.byArrZDSBMask[28] = 0x1B;
 			t1.byArrJugeMask[3]  = 0x70;
 			t1.byArrJugeMask[5]  = 0x02;
 			t1.byArrJugeMask[6]  = 0x0E;
 			t1.byArrJugeMask[7]  = 0x20;
 			t1.byArrJugeMask[9]  = 0x38;
+			t1.byArrJugeMask[16] = 0x7F;
 			t1.byArrJugeMask[28] = 0x1B;
 		}
 		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000150,(uint8*)&t0,sizeof(TCSG_E0000150));
@@ -2984,8 +3087,16 @@ static void _InitSysParas_YunNan(void)
 		uint16 xPara[20] = { 0 };
 		arrynum = 0;
 		
-		t0.threshold_IUnbalOn = MW(0x50, 0x00);
-		t0.threshold_IUnbalOff = MW(0x40, 0x00);
+		if(GetJCType() == 0x34)
+		{//三相四线
+			t0.threshold_IUnbalOn = MW(0x50, 0x00);
+			t0.threshold_IUnbalOff = MW(0x40, 0x00);
+		}
+		else
+		{//三相三
+			t0.threshold_IUnbalOn = MW(0x30, 0x00);
+			t0.threshold_IUnbalOff = MW(0x25, 0x00);
+		}
 		t0.threshold_VMaxHg = MW(0x01, 0x07);
 		t0.threshold_VMinHg = MW(0x00, 0x93);
 		t0.threshold_IExLoad = MW(0x01, 0x30);
@@ -3151,6 +3262,78 @@ static void _InitSysParas_YunNan(void)
 	{//轮显设置
 		SetInitDispStatus();
 	}
+	{//A.14负控参数
+		
+		TCSG_E0000C40 t0;
+		TCSG_E0000C66 t1;
+		TCSG_E0000C67 t2;
+		TCSG_E0000C68 t3;
+		TCSG_E0000E30 t4;
+		TCSG_E0000E31 t5;
+		TCSG_E0000E32 t6;		
+		
+		arrynum = 0;
+		
+		//遥控拉闸时间
+		t0.whhmm  = 0;
+		//超过设定值跳闸的过负荷持续时间
+		t1.byHour = 0;
+		t1.byMin  = 0x10;
+		t1.bySec  = 0;	
+		//超过设定值跳闸的过负荷持续时间
+		t2.byHour = 0;
+		t2.byMin  = 0x10;
+		t2.bySec  = 0;
+		//拉闸命令告警延时
+		t3 = 0;
+		//断线检测允许时间
+		t4 = MW(00,0x30);
+		//遥控信号允许时间
+		t5 = MW(00,0x30);
+		//连续无通信保电判定时间
+		t6 = MW(00,0x30);
+		
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000C40,(uint8*)&t0,sizeof(TCSG_E0000C40));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000C66,(uint8*)&t1,sizeof(TCSG_E0000C66));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000C67,(uint8*)&t2,sizeof(TCSG_E0000C67));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000C68,(uint8*)&t3,sizeof(TCSG_E0000C68));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000E30,(uint8*)&t4,sizeof(TCSG_E0000E30));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000E31,(uint8*)&t5,sizeof(TCSG_E0000E31));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000E32,(uint8*)&t6,sizeof(TCSG_E0000E32));
+		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);
+	}
+	{
+		TCSG_E0800210 t0;
+		TCSG_E0800211 t1;
+		TCSG_E0800212 t2;
+		TCSG_E0800213 t3;
+		TCSG_E0800214 t4;	
+		TCSG_E0800215 t5;
+		TCSG_E0800216 t6;	
+		TCSG_E0800217 t7;	
+		TCSG_E0800218 t8;	
+		arrynum = 0;
+		
+		t0 = MW(0x09,0x00);
+		t1 = MW(0x14,0x00);
+		t2 = MW(0x01,0x00);
+		t3 = MW(0x00,0x20);
+		t4 = 0x10;
+		t5 = 0x05;
+		t6 = 0x05;
+		t7 = 0x05;
+		t8 = 0x05;
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800210,(uint8 *)&t0,sizeof(TCSG_E0800210));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800211,(uint8 *)&t1,sizeof(TCSG_E0800211));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800212,(uint8 *)&t2,sizeof(TCSG_E0800212));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800213,(uint8 *)&t3,sizeof(TCSG_E0800213));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800214,(uint8 *)&t4,sizeof(TCSG_E0800214));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800215,(uint8 *)&t5,sizeof(TCSG_E0800215));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800216,(uint8 *)&t6,sizeof(TCSG_E0800216));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800217,(uint8 *)&t7,sizeof(TCSG_E0800217));
+		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0800218,(uint8 *)&t8,sizeof(TCSG_E0800218));
+		dataCenter_mult_WriteNormalData(&dbWrArry[0],arrynum,NULL,0);		
+	}
 }
 
 static void _InitSysParas_HaiNan(void)
@@ -3180,12 +3363,8 @@ static void _InitSysParas_HaiNan(void)
 		t0.byArrZDSBMask[9] = 0x38;
 		t0.byArrZDSBMask[10] = 0xA0;
 		t0.byArrZDSBMask[11] = 0x00;
-
 		t0.byArrZDSBMask[12] = 0x0A;
 
-		t0.byArrZDSBMask[23] = 0xDF;
-		t0.byArrZDSBMask[33] = 0x62;
-		t0.byArrZDSBMask[34] = 0x03;
 		memset(t1.byArrJugeMask, 0, sizeof(TCSG_E0000151));
 		t1.byArrJugeMask[0] = 0x3D;
 		t1.byArrJugeMask[1] = 0xF0;
@@ -3199,12 +3378,8 @@ static void _InitSysParas_HaiNan(void)
 		t1.byArrJugeMask[9] = 0x3B;
 		t1.byArrJugeMask[10] = 0xE0;
 		t1.byArrJugeMask[11] = 0x80;
-
 		t1.byArrJugeMask[12] = 0x1F;
 
-		t1.byArrJugeMask[23] = 0xDF;
-		t1.byArrJugeMask[33] = 0x62;
-		t1.byArrJugeMask[34] = 0x03;
 		memset(t2.byArrRecordMask, 0, sizeof(TCSG_E0000152));
 		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000150,(uint8*)&t0,sizeof(TCSG_E0000150));
 		arrynum += _make_setParam_body(&dbWrArry[arrynum],0,0x04,0xE0000151,(uint8*)&t1,sizeof(TCSG_E0000151));

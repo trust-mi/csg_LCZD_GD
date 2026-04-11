@@ -27,6 +27,7 @@ extern BOOL JC_GetYC(uint8 byType,int32 *pYC);
 extern BOOL JC_GetXL(uint8 byType,TXLDBase *pXL);
 extern BOOL JC_GetAngUI(uint16 *pYC);
 extern BOOL JC_GetHarm(uint8 byType,uint8 byPh,uint16 byNo,uint16 *pHarm);
+extern BOOL JC_GetHarmP(uint8 byType,uint8 byPh,uint16 byNo,int32 *pHarm);
 extern BOOL JC_GetOtherValue(uint32 oad,HPARA hData,uint8 num);
 extern BOOL JC_GetOther(uint16 wNo,HPARA hData);
 extern BOOL JC_GetVol_Aux(uint16 *pVol);
@@ -45,12 +46,22 @@ uint16 mpSwitchVip(uint16 mpno)
 void mpClearData(uint16 mpno)
 {//清除测量点数据
 	TMPSData *p=gMPSData;
+	uint8 byI;
 
 	if(mpno > CSG_MAX_MP_NUM)
 		return ;
 	memset(&p->mpData1[mpno],0,sizeof(TMPData1));
 	memset(&p->mpData2[mpno],0,sizeof(TMPData2));
 	memset(&p->mpDataEx2[mpno],0,sizeof(TMPDataEx2));
+
+	for (byI=0;byI<ArraySize(p->mpOverloadData);byI++)
+	{
+		if (p->mpOverloadData[byI].mpNo == mpno)
+		{
+			memset(&p->mpOverloadData[byI],0,sizeof(TMPOverLoad));
+			break;
+		}
+	}
 }
 
 void _mpWriteCI2(uint16 wMPNo,uint32 dwNo,uint32 dwCI)
@@ -566,6 +577,8 @@ void mpResetData(void)
 	memset(pMPSData->stopDDFlag,0,sizeof(pMPSData->stopDDFlag));
 	memset(pMPSData->abyPhaseErr,0,sizeof(pMPSData->abyPhaseErr));
 	memset(pMPSData->abyStop,0,sizeof(pMPSData->abyStop));
+	memset(pMPSData->mpChangeFlag,0,sizeof(pMPSData->mpChangeFlag));
+
 
 	//后来加的用于判断抄表失败的标识
 	memset(pMPSData->CallMeterErr,0,3*100);
@@ -1100,6 +1113,13 @@ BOOL mpReadXB(uint16 wMPNo,uint32 dwDI,uint16 *pHarm)
 		return FALSE;
 }
 
+BOOL mpReadHarmP(uint16 wMPNo,uint32 dwDI,int32 *pHarm)
+{
+	if (wMPNo == 0)
+		return JC_GetHarmP((uint8)(HLBYTE(dwDI)-0x0C),(uint8)(LHBYTE(dwDI)-1),LLBYTE(dwDI),pHarm);
+	else
+		return FALSE;
+}
 
 BOOL mpReadDMXB(uint16 wMPNo,uint8 byType,uint32 dwNo,int32 *pnAI)
 {//byType : 0 当日数据  1：当月数据
@@ -1616,9 +1636,10 @@ BOOL mpDealInfo(uint16 wMPNo,uint32 dwNo,uint32 dwData)
 	{
 		if(((p->flagInfo[wMPNo] & (BIT0|BIT1)) == BIT0)&&(CSGAlmIsCheck(0x3E)))
 		{
-			TCsgAlm Alm={0};
+			TCsgAlm Alm;
 			TTime tTime;
 
+			memset(&Alm,0,sizeof(TCsgAlm));
 			Sec2Time(dwData,&tTime);
 			Alm.Head.dwTime		= GetSec();
 			Alm.Head.wMPNo		= wMPNo;
@@ -1967,7 +1988,7 @@ void mpFreshDataDaemon(void)
 			else
 			{//非考核用户只更新瞬时数据
 				if((p->mpStatusEx[wMPNo].dwYXFlag&BIT30)==0)
-					mpCommErr(wMPNo,NULL);
+					mpCommErr(wMPNo,NULL,TRUE);
 			}
 		}
 	}
@@ -2435,9 +2456,6 @@ void OverLoadAlarmProc(uint16 wMPNo,uint32 dwNo,int32 dwAI)
 	
 	if (wMPNo == 0)
 		return;
-	
-	if (!CSGAlmIsCheck(0x29))
-		return;
 
 	pMPSData = gMPSData;
 	pSysPara = pGetCsgCfg();
@@ -2486,8 +2504,8 @@ void OverLoadAlarmProc(uint16 wMPNo,uint32 dwNo,int32 dwAI)
 			return;
 	}
 
-	activelimit = (uint32)((float)(pOverLoadCfg->active_limit/100.0)*(WBcd2Bin(p_mp->cfg.extend.r_capacity)*10));
-	recoverlimit = (uint32)((float)(pOverLoadCfg->recover_limit/100.0)*(WBcd2Bin(p_mp->cfg.extend.r_capacity)*10));
+	activelimit = (uint32)((float)(pOverLoadCfg->active_limit/100.0)*(WBcd2Bin(p_mp->cfg.extend.r_capacity)*100));
+	recoverlimit = (uint32)((float)(pOverLoadCfg->recover_limit/100.0)*(WBcd2Bin(p_mp->cfg.extend.r_capacity)*100));
 
 //	Trace("AI %d active_limit %d recover_limit %d active_time %d recover_time %d sta %X",dwAI,activelimit,recoverlimit,pOverLoadCfg->active_time,pOverLoadCfg->recover_time,pMPSData->mpOverloadData[byI].bySta);
 
@@ -2504,7 +2522,8 @@ void OverLoadAlarmProc(uint16 wMPNo,uint32 dwNo,int32 dwAI)
 			if (bRc)
 			{
 				pMPSData->mpOverloadData[byI].bySta = 0x5A;
-				mpCSGWriteAlmARD2(wMPNo,0x29,dwtime,1);	
+				if (CSGAlmIsCheck(0x29))
+					mpCSGWriteAlmARD2(wMPNo,0x29,dwtime,1);	
 				Trace("OverLoadAlarm on");
 			}
 		}
@@ -2523,7 +2542,8 @@ void OverLoadAlarmProc(uint16 wMPNo,uint32 dwNo,int32 dwAI)
 			if (bRc)
 			{
 				pMPSData->mpOverloadData[byI].bySta = 0xA5;
-				mpCSGWriteAlmARD2(wMPNo,0x29,dwtime,0);
+				if (CSGAlmIsCheck(0x29))
+					mpCSGWriteAlmARD2(wMPNo,0x29,dwtime,0);
 				Trace("OverLoadAlarm off");
 			}
 		}

@@ -212,6 +212,15 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 	{0x020B0300,0x020B0300,0,'R',MTP_DXB,sizeof(uint16)},
 	{0x020B0302,0x020B0315,0,'R',MTP_DXB,sizeof(uint16)},
 	{0x020B03FF,0x020B03FF,0,'R',MTP_DXB,sizeof(uint16) * 21},                       //C相电流谐波含量数据块
+
+	{0x020C01FF,0x020C01FF,0,'R',MTP_RR_PWR,sizeof(T3Bytes) * 21},                   //A相谐波有功功率数据块
+	{0x020C0100,0x020C0115,0,'R',MTP_RR_PWR,sizeof(T3Bytes)},						 //A相谐波有功功率
+	{0x020C02FF,0x020C02FF,0,'R',MTP_RR_PWR,sizeof(T3Bytes) * 21},                   //B相谐波有功功率数据块
+	{0x020C0200,0x020C0215,0,'R',MTP_RR_PWR,sizeof(T3Bytes)},						 //B相谐波有功功率
+	{0x020C03FF,0x020C03FF,0,'R',MTP_RR_PWR,sizeof(T3Bytes) * 21},                   //C相谐波有功功率数据块
+	{0x020C0300,0x020C0315,0,'R',MTP_RR_PWR,sizeof(T3Bytes)},						 //C相谐波有功功率
+	{0x020C04FF,0x020C04FF,0,'R',MTP_RR_PWR,sizeof(T3Bytes)},						//合相谐波有功功率数据块
+
 	{0x04000101,0x04000101,0,'R',MTP_DATE,sizeof(TCSG_DateTimeYMDW)},                //日期及星期
 	{0x04000102,0x04000102,0,'R',MTP_TIME,sizeof(TCSG_CurTimeHmS)},                  //时间
 	{0x04000108,0x04000108,0,'R',MTP_NUL,sizeof(TCSG_DateTimeYMDHM_Positive)},       //两套费率电价切换时间
@@ -291,6 +300,7 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 	{0x1F020002,0x1F020002,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //B相功率因数超下限总累计时间
 	{0x1F030001,0x1F030001,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //C相功率因数超下限总次数
 	{0x1F030002,0x1F030002,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //C相功率因数超下限总累计时间
+	{0xE1000008,0xE1000008,0,'R',MTP_NUL,sizeof(uint32)},							 //剩余金额
 	{0xE1000010,0xE1000013,0,'R',MTP_NUL,sizeof(TCSG_E1000010)},                     //(本日)电压合格率统计数据：
 	{0xE1000014,0xE1000017,0,'R',MTP_NUL,sizeof(TCSG_E1000014)},                     //(本日)电流极值统计数据：
 	{0xE1000018,0xE1000018,0,'R',MTP_NUL,sizeof(TCSG_E1000018)},                     //(本日)有功功率极值统计数据：
@@ -381,6 +391,108 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 	{0xEFFFFF13,0xEFFFFF13,0,'R',MTP_NUL,sizeof(TCSG_EFFFFF13)},                     //返回485测量点有效性标识，方便调试
 	{0xEFFFFF14,0xEFFFFF14,0,'R',MTP_NUL,sizeof(TCSG_EFFFFF14)},                     //返回载波测量点有效性标识，方便调试
 	/*********************************WSD扩展分界线********************************/
+
+#ifdef	PV_CTRL
+	//	{0xE1008064,0xE1008064,0,'R',MTP_GY,	sizeof(uint16) * 2},					//谐波畸变率统计值
+	//	{0xE1008065,0xE1008065,0,'R',MTP_GY,	sizeof(uint16) * 2},					//A谐波畸变率统计值
+	//	{0xE1008066,0xE1008066,0,'R',MTP_GY,	sizeof(uint16) * 2},					//B谐波畸变率统计值
+	//	{0xE1008067,0xE1008067,0,'R',MTP_GY,	sizeof(uint16) * 2},					//C谐波畸变率统计值
+	//云南光伏
+	{0x02E60101,0x02E6010C,1,'R',MTP_RR_VOL_PV,sizeof(uint16) * 3},       
+	{0x02E601FF,0x02E601FF,0,'R',MTP_RR_VOL_PV,sizeof(uint16) * 3 * 12},             //逆变器电压数据块
+	{0x02E60201,0x02E6020C,1,'R',MTP_RR_CUR_PV,sizeof(T3Bytes) * 3},       
+	{0x02E602FF,0x02E602FF,0,'R',MTP_RR_CUR_PV,sizeof(T3Bytes) * 3 * 12},            //逆变器电流数据块
+	{0x02E60301,0x02E6030C,1,'R',MTP_RR_PWR_PV,sizeof(uint32) * 4},       
+	{0x02E603FF,0x02E603FF,0,'R',MTP_RR_PWR_PV,sizeof(uint32) * 4 * 12},             //逆变器有功功率数据块
+	{0x02E60401,0x02E6040C,1,'R',MTP_RR_PWR_PV,sizeof(uint32) * 4},       
+	{0x02E604FF,0x02E604FF,0,'R',MTP_RR_PWR_PV,sizeof(uint32) * 4 * 12},             //逆变器无功功率数据块
+	{0x02E60501,0x02E6050C,1,'R',MTP_RR_PF_PV, sizeof(uint16) * 4},       
+	{0x02E605FF,0x02E605FF,0,'R',MTP_RR_PF_PV, sizeof(uint16) * 4 * 12},             //逆变器功率因数数据块
+	
+	{0x02E60F01,0x02E60F01,0,'R',MTP_GY,	55},									 //逆变器1遥测变量数据块
+	{0x02E60F02,0x02E60F02,0,'R',MTP_GY,	55},                    
+	{0x02E60F03,0x02E60F03,0,'R',MTP_GY,	55},                   
+	{0x02E60F04,0x02E60F04,0,'R',MTP_GY,	55},                   
+	{0x02E60F05,0x02E60F05,0,'R',MTP_GY,	55},                    
+	{0x02E60F06,0x02E60F06,0,'R',MTP_GY,	55},                    
+	{0x02E60F07,0x02E60F07,0,'R',MTP_GY,	55},                    
+	{0x02E60F08,0x02E60F08,0,'R',MTP_GY,	55},              
+	{0x02E60F09,0x02E60F09,0,'R',MTP_GY,	55},                    
+	{0x02E60F0A,0x02E60F0A,0,'R',MTP_GY,	55},                    
+	{0x02E60F0B,0x02E60F0B,0,'R',MTP_GY,	55},                    
+	{0x02E60F0C,0x02E60F0C,0,'R',MTP_GY,	55},									 //逆变器12遥测变量数据块
+
+	{0x04E60001,0x04E60001,0,'R',MTP_NUL,	73},									 //逆变器数量及地址
+	{0x04E60101,0x04E6010C,1,'R',MTP_NUL,	sizeof(uint32)},						
+	{0x04E601FF,0x04E601FF,0,'R',MTP_NUL,	sizeof(uint32) * 12},					 //逆变器额定有功功率
+	{0x04E60201,0x04E6020C,1,'R',MTP_NUL,	sizeof(uint32)},						
+	{0x04E602FF,0x04E602FF,0,'R',MTP_NUL,	sizeof(uint32) * 12},					 //逆变器额定无功功率
+	{0x04E60301,0x04E6030C,1,'R',MTP_NUL,	sizeof(uint8)},							
+	{0x04E603FF,0x04E603FF,0,'R',MTP_NUL,	sizeof(uint8) * 12},					 //逆变器输出类型
+	{0x04E60401,0x04E6040C,1,'R',MTP_NUL,	sizeof(uint8)},							
+	{0x04E604FF,0x04E604FF,0,'R',MTP_NUL,	sizeof(uint8) * 12},					 //逆变器运行状态
+	{0x04E60501,0x04E6050C,1,'R',MTP_NUL,	sizeof(uint32)},							
+	{0x04E605FF,0x04E605FF,0,'R',MTP_NUL,	sizeof(uint32) * 12},					 //逆变器有功功率调节
+	{0x04E60601,0x04E6060C,1,'R',MTP_NUL,	sizeof(uint32)},							
+	{0x04E606FF,0x04E606FF,0,'R',MTP_NUL,	sizeof(uint32) * 12},					 //逆变器无功功率调节
+	{0x04E60701,0x04E6070C,1,'R',MTP_NUL,	sizeof(uint16)},							
+	{0x04E607FF,0x04E607FF,0,'R',MTP_NUL,	sizeof(uint16) * 12},					 //逆变器功率因数调节
+	{0x04E60801,0x04E6080C,1,'R',MTP_NUL,	sizeof(uint16)},							
+	{0x04E608FF,0x04E608FF,0,'R',MTP_NUL,	sizeof(uint16) * 12},					 //逆变器额定有功功率调节
+	{0x04E60901,0x04E6090C,1,'R',MTP_NUL,	sizeof(uint16)},							
+	{0x04E609FF,0x04E609FF,0,'R',MTP_NUL,	sizeof(uint16) * 12},					 //逆变器额定无功功率调节
+	{0x04E60A01,0x04E60A0C,1,'R',MTP_NUL,	sizeof(uint32)},							
+	{0x04E60AFF,0x04E60AFF,0,'R',MTP_NUL,	sizeof(uint32) * 12},					 //逆变器日发电量
+	{0x04E60B01,0x04E60B0C,1,'R',MTP_NUL,	16},							
+	{0x04E60BFF,0x04E60BFF,0,'R',MTP_NUL,	16 * 12},								 //逆变器有功功率时段调节数据块
+	{0x04E60C01,0x04E60C0C,1,'R',MTP_NUL,	12},							
+	{0x04E60CFF,0x04E60CFF,0,'R',MTP_NUL,	12 * 12},								 //逆变器额定有功功率百分比调节数据块
+
+	{0x04E62100,0x04E62100,0,'R',MTP_NUL,	sizeof(uint8)},							 //逆变器档案数
+	{0x04E62101,0x04E62101,0,'R',MTP_NUL,	36},								     //逆变器1档案
+	{0x04E62102,0x04E62102,0,'R',MTP_NUL,	36},								     //逆变器2档案
+	{0x04E62103,0x04E62103,0,'R',MTP_NUL,	36},								     //逆变器3档案
+	{0x04E62104,0x04E62104,0,'R',MTP_NUL,	36},								     //逆变器4档案
+	{0x04E62105,0x04E62105,0,'R',MTP_NUL,	36},								     //逆变器5档案
+	{0x04E62106,0x04E62106,0,'R',MTP_NUL,	36},								     //逆变器6档案
+	{0x04E62107,0x04E62107,0,'R',MTP_NUL,	36},								     //逆变器7档案
+	{0x04E62108,0x04E62108,0,'R',MTP_NUL,	36},								     //逆变器8档案
+	{0x04E62109,0x04E62109,0,'R',MTP_NUL,	36},								     //逆变器9档案
+	{0x04E6210A,0x04E6210A,0,'R',MTP_NUL,	36},								     //逆变器10档案
+	{0x04E6210B,0x04E6210B,0,'R',MTP_NUL,	36},								     //逆变器11档案
+	{0x04E6210C,0x04E6210C,0,'R',MTP_NUL,	36},								     //逆变器12档案
+
+	{0x04E63001,0x04E63001,0,'R',MTP_NUL,	9},								         //逆变器通信异常事件触发限值
+	{0x04E63002,0x04E63002,0,'R',MTP_NUL,	5},								         //逆变器电压越限事件触发限值
+
+	{0x03E60001,0x03E6000C,1,'R',MTP_NUL,	sizeof(T3Bytes)},						
+	{0x03E600FF,0x03E600FF,0,'R',MTP_NUL,	sizeof(T3Bytes) * 12},					 //逆变器开关机控制事件总次数
+	{0x03E60101,0x03E6010A,0,'R',MTP_NUL,	25},								     //下挂所有光伏逆变器(M<=12)的开关机控制事件数据块
+
+	{0x03E60201,0x03E6020C,1,'R',MTP_NUL,	sizeof(T3Bytes)},						
+	{0x03E602FF,0x03E602FF,0,'R',MTP_NUL,	sizeof(T3Bytes) * 12},					 //逆变器有功功率控制事件总次数
+	{0x03E60301,0x03E6030A,0,'R',MTP_NUL,	73},								     //下挂所有光伏逆变器(M<=12)的有功功率控制事件数据块
+
+	{0x03E60401,0x03E6040C,1,'R',MTP_NUL,	sizeof(T3Bytes)},						
+	{0x03E604FF,0x03E604FF,0,'R',MTP_NUL,	sizeof(T3Bytes) * 12},					 //逆变器有功功率控制事件总次数
+	{0x03E60501,0x03E6050A,0,'R',MTP_NUL,	73},								     //下挂所有光伏逆变器(M<=12)的无功功率控制事件数据块
+
+	{0x03E60601,0x03E6060C,1,'R',MTP_NUL,	sizeof(T3Bytes)},						
+	{0x03E606FF,0x03E606FF,0,'R',MTP_NUL,	sizeof(T3Bytes) * 12},					 //逆变器功率因数控制事件总次数
+	{0x03E60701,0x03E6070A,0,'R',MTP_NUL,	48},								     //下挂所有光伏逆变器(M<=12)的功率因数控制事件数据块
+
+	{0x03E60801,0x03E6080C,1,'R',MTP_NUL,	sizeof(T3Bytes)},						
+	{0x03E608FF,0x03E608FF,0,'R',MTP_NUL,	sizeof(T3Bytes) * 12},					 //逆变器有功功率时段控制事件总次数
+	{0x03E60901,0x03E60932,0,'R',MTP_NUL,	73},								     //下挂所有光伏逆变器(M<=12)的有功功率时段控制事件数据块
+
+	{0x03E61100,0x03E61100,0,'R',MTP_NUL,	sizeof(T3Bytes)},						 //电压越限事件总次数
+	{0x03E61101,0x03E61132,0,'R',MTP_NUL,	24},								     //电压越限事件记录
+
+	{0x03E61201,0x03E6120C,1,'R',MTP_NUL,	sizeof(T3Bytes)},
+	{0x03E612FF,0x03E612FF,0,'R',MTP_NUL,	sizeof(T3Bytes) * 12},					 //逆变器通信异常事件总次数
+	{0x03E61301,0x03E61332,0,'R',MTP_NUL,	13},								     //逆变器通信异常事件记录
+
+#endif
 };
 
 ///////////////////////////////////////////////////////////////
@@ -1626,9 +1738,11 @@ static BOOL GetDirectData(uint32 *pDIList,uint8 Num)
 		}
 		else if (byType == 0xE0)										//终端参数
 			break;
-		else if ((byType == 0xE1) \
-			&& ((LLBYTE(pDIList[byI]) < 0x60) || (LLBYTE(pDIList[byI]) > 0x63)))	//终端特有数据,排除本日电压合格率
-			break;
+		else if (byType == 0xE1)										//终端特有数据
+		{
+			if ((LLBYTE(pDIList[byI])<0x60) || (LLBYTE(pDIList[byI])>0x63))
+				break;
+		}
 		else if (byType == 0xEE)										//自定义数据
 			break;
 		else if (byType == 0xEF)										//自定义数据
@@ -2122,7 +2236,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							bRc		= mpReadPrepaid(p->pnArray[wPn],4,&dwTmp);
 							if(bRc)
 							{
-								dwTmp	= DWBin2Bcd(dwTmp/1000);
+								dwTmp	= DWBin2Bcd(dwTmp);
 								pBuf[0] = LLBYTE(dwTmp);
 								pBuf[1] = LHBYTE(dwTmp);
 								pBuf[2] = HLBYTE(dwTmp);
@@ -2773,6 +2887,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							uint16 wHarm[21];
 							uint16 *pBuf;
 
+							memset(wHarm,0xFF,sizeof(wHarm));
 							if (LLBYTE(dwCurDI) == 0xFF)
 							{
 								pBuf = (uint16 *)Data(&shBaseUp);
@@ -2786,6 +2901,51 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							{
 								if (mpReadXB(p->pnArray[wPn],dwCurDI,wHarm))
 									DataofDB2CSGBCD(sizeof(uint16),Data(&shBaseUp),wHarm);
+							}
+						}
+						else if ((dwCurDI==0x020C01FF) || ((dwCurDI>=0x020C0100) && (dwCurDI<=0x020C0115))
+							||	 (dwCurDI==0x020C02FF) || ((dwCurDI>=0x020C0200) && (dwCurDI<=0x020C0215))
+							||	 (dwCurDI==0x020C03FF) || ((dwCurDI>=0x020C0300) && (dwCurDI<=0x020C0315))
+							||	 (dwCurDI==0x020C04FF) || ((dwCurDI>=0x020C0400) && (dwCurDI<=0x020C0415)))
+						{
+							int32 nHarm[21];
+							T3Bytes *pBuf;
+							
+							memset(nHarm,0xFF,sizeof(nHarm));
+							pBuf = (T3Bytes *)Data(&shBaseUp);
+							if (LLBYTE(dwCurDI) == 0xFF)
+							{
+								if (mpReadHarmP(p->pnArray[wPn],dwCurDI,nHarm))
+								{
+									if (LHBYTE(dwCurDI) == 0x04)
+									{
+										dwTmp = Long2CSGSignBcd(nHarm[0],sizeof(T3Bytes),1);
+										pBuf->by3Bytes[0] = LLBYTE(dwTmp);
+										pBuf->by3Bytes[1] = LHBYTE(dwTmp);
+										pBuf->by3Bytes[2] = HLBYTE(dwTmp);
+									}
+									else
+									{
+										for (byI=0;byI<ArraySize(nHarm);byI++)
+										{
+											dwTmp = Long2CSGSignBcd(nHarm[byI],sizeof(T3Bytes),1);
+											pBuf->by3Bytes[0] = LLBYTE(dwTmp);
+											pBuf->by3Bytes[1] = LHBYTE(dwTmp);
+											pBuf->by3Bytes[2] = HLBYTE(dwTmp);
+											pBuf ++;
+										}
+									}
+								}
+							}
+							else
+							{
+								if (mpReadHarmP(p->pnArray[wPn],dwCurDI,nHarm))
+								{
+									dwTmp = Long2CSGSignBcd(nHarm[0],sizeof(T3Bytes),1);
+									pBuf->by3Bytes[0] = LLBYTE(dwTmp);
+									pBuf->by3Bytes[1] = LHBYTE(dwTmp);
+									pBuf->by3Bytes[2] = HLBYTE(dwTmp);
+								}
 							}
 						}
 						else if (((dwCurDI >= 0x00600000)&&(dwCurDI <= 0x0068FF00))
@@ -2978,7 +3138,7 @@ uint32 dwTmpDI;
 //	返 回 值 : void
 //	参数说明 : void
 ///////////////////////////////////////////////////////////////
-uint8 Make645CtrlFrame(uint16 wMPNo,uint8 byCtrl,uint8 *pBuf,uint32 dwDI,TTime *tTime)
+uint8 Make645CtrlFrame(uint16 wMPNo,uint8 byCtrl,uint8 *pBuf,uint32 dwDI,TTime *tTime,uint8 *InBuf,uint8 InBufLen)
 {
 TMDlt645Fm *pTxFm = NULL;
 uint8 *pData = NULL;
@@ -2990,6 +3150,7 @@ uint32 dwTime;
 uint8 byValidMin;
 uint8 byCS;
 TTime Time;
+uint8 i;
 
 	CHECKPTR(pBuf,0);
 	pTxFm = (TMDlt645Fm *)pBuf;
@@ -3070,6 +3231,31 @@ TTime Time;
 				pData[byIndex++] = Bin2Bcd(tTime->Mon)+0x33;
 				pData[byIndex++] = Bin2Bcd((uint8)(tTime->wYear%100))+0x33;
 			}
+			else if(byCtrl == 0x14)
+			{//写数据
+				csg_mp_CSGGetCtrlPara(wMPNo,&dwPass,&dwOpcode,&byValidMin);
+				pTxFm->byCtrl = byCtrl;
+				pTxFm->byDataLen = 12+InBufLen;
+				pData[byIndex++] = LLBYTE(dwDI)+0x33;
+				pData[byIndex++] = LHBYTE(dwDI)+0x33;
+				pData[byIndex++] = HLBYTE(dwDI)+0x33;
+				pData[byIndex++] = HHBYTE(dwDI)+0x33;
+				pData[byIndex++] = LLBYTE(dwPass)+0x33;
+				pData[byIndex++] = LHBYTE(dwPass)+0x33;
+				pData[byIndex++] = HLBYTE(dwPass)+0x33;
+				pData[byIndex++] = HHBYTE(dwPass)+0x33;
+				pData[byIndex++] = LLBYTE(dwOpcode)+0x33;
+				pData[byIndex++] = LHBYTE(dwOpcode)+0x33;
+				pData[byIndex++] = HLBYTE(dwOpcode)+0x33;
+				pData[byIndex++] = HHBYTE(dwOpcode)+0x33;
+				if(InBuf != NULL)
+				{
+					for(i=0; i<InBufLen; i++)
+					{
+						pData[byIndex++] = InBuf[i] + 0x33;
+					}
+				}
+			}
 			else
 			{
 				pTxFm->byCtrl = byCtrl;
@@ -3144,7 +3330,7 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 				dwDI2 = 0x03700000 + (pDIList[0] - 0xe1000060) * 0x100;
 			else
 				dwDI2 = pDIList[0];
-			proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,dwDI2,&tTime);
+			proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,dwDI2,&tTime,NULL,0);
 		}
 
 		proxy.hData = Data;
@@ -3320,7 +3506,7 @@ BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,
 		proxy_mpParam(wMPNo,&proxy,0,200);
 		proxy.taskWord = 0x80;
 
-		proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,pDIList[0],&tTime);
+		proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,pDIList[0],&tTime,NULL,0);
 
 		proxy.hData = Data;
 		if(proxy_send(&proxy,&hash) == PROXY_ERR_SUCCESS)
@@ -3354,8 +3540,8 @@ BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,
 					}
 					else
 					{
-						dataLen -= sizeof(uint32);
-						pData += sizeof(uint32);
+						dataLen -= (sizeof(uint32) + 5);
+						pData += (sizeof(uint32) + 5);
 						if (dataLen >= sizeof(uint32))
 						{
 							if(pOutBuf)
@@ -3364,6 +3550,56 @@ BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,
 						}
 					}
 				}
+			}
+			else
+				bRc = FALSE;
+		}
+		//销毁
+		proxy_distory(hash);
+	}
+	return bRc;
+}
+
+BOOL bDirectWriteData(uint16 wMPNo,uint32 pDIList,uint8 *pInBuf,uint8 InBufLen)
+{
+	TProxyInfo proxy;
+	HPARA hData=NULL;
+	TMDlt645Fm *pHead = NULL;
+	uint32 hash=0xFFFFFFFF;
+	uint16 len;
+	uint8 dataLen,res;
+	uint8 *pRec,*pData = NULL;
+	uint8 Data[256];
+	BOOL bRc=FALSE;
+	uint32 dwRc;
+	uint32 dwOffset=0;
+	TTime tTime = {0};
+
+	if (csg_mp_IsValid(wMPNo))
+	{
+		memset(Data,0,sizeof(Data));
+		memset(&proxy,0,sizeof(proxy));
+		//组织参数
+		proxy_mpParam(wMPNo,&proxy,0,200);
+		proxy.taskWord = 0x80;
+		proxy.len = Make645CtrlFrame(wMPNo,0x14,Data,pDIList,&tTime,pInBuf,InBufLen);
+		proxy.hData = Data;
+		if(proxy_send(&proxy,&hash) == PROXY_ERR_SUCCESS)
+		{
+			res = proxy_revc(hash,&hData,&len,proxy.timeOut+1);
+			if (res == PROXY_ERR_SUCCESS)
+				pRec = (uint8 *)hData;
+		}
+		if(hData)
+		{
+			dwRc	= Search645_07Frame(FALSE,TRUE,pRec,(uint32)len,&dwOffset);
+			if((dwRc & FM_SHIELD) == FM_OK)
+			{
+				pHead = (TMDlt645Fm *)&pRec[dwOffset];
+				if((pHead->byCtrl&BIT7) && ((pHead->byCtrl&BIT6)==0))
+					bRc = TRUE;//写参数正常应答
+				else
+					bRc = FALSE;
 			}
 			else
 				bRc = FALSE;

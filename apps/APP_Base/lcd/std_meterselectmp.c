@@ -26,32 +26,59 @@ extern void ViewPhaseInfo(void);
 extern void ViewAssetResult(void);
 extern void ViewMeterTime(void);
 extern void ViewMPStatus(uint8 hUser);
+static uint8 funcType=0;
 static uint16 MPNo=0;
 extern uint16 g_LCDMPNo;
 
 typedef struct _TMPSelectCfg{
-	char szStrBuf[30];
 	char szMpNo[11];
-	uint8 bySelType;
+	char szAddr[13];
 }TLcdMPSelectCfg;
 
-const WIN_STRUCT g_wsSMMp[] =
+const WIN_STRUCT g_wsId[] =
 {
-	{CT_STATIC,			1|PS_ROW_CENT,PS_WIN_CENT,0,	NULL,NULL,	NULL,	NULL, 0},
-	{CT_STATIC,			2|PS_ROW_CENT,1,0,	"请选择测量点",NULL,	NULL,	NULL, 0},
-	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),4,PS_WIN_CENT,5,NULL,	 NULL,	NULL,	NULL, 4},
-	{CT_BTN,			7,PS_WIN_LEFT|4,6, "确定",	NULL,	OnBtnOk,	NULL,	0},
-	{CT_BTN_CANCEL,		7,PS_WIN_RIGT|4,6, "取消",	NULL,	NULL,		NULL,	0},
+	{CT_STATIC,			0|PS_ROW_CENT,	PS_WIN_CENT,	0,	"请选择测量点",	NULL,	NULL,	NULL, 0}, //0
+	{CT_STATIC,			4|PS_ROW_CENT,	1,				0,	"测量点编号",	NULL,	NULL,	NULL, 0},
+	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	4,	11,				18, NULL,			NULL,	NULL,	NULL, 4},
+
+	{CT_BTN,			10,				PS_WIN_LEFT|6,	6, "确定",			NULL,	OnBtnOk,  NULL, 0},
+	{CT_BTN_CANCEL,		10,				PS_WIN_RIGT|6,	6, "取消",			NULL,	NULL,  NULL, 0},
 };
+
+const WIN_STRUCT g_wsIdOraddr[] =
+{
+	{CT_STATIC,			0|PS_ROW_CENT,	PS_WIN_CENT,	0,	"请输入测量点编号或地址",NULL,	NULL,	NULL, 0}, //0
+	{CT_STATIC,			3|PS_ROW_CENT,	1,				0,	"编号",	NULL,	NULL,	NULL, 0},
+	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	3,	6,				20, NULL,			NULL,	NULL,	NULL, 4},
+	{CT_STATIC,			5|PS_ROW_CENT,	1,				0,	"地址",	NULL,	NULL,	NULL, 0},
+	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	5,	6,				20, NULL,			NULL,	NULL,	NULL, 12},
+	{CT_STATIC,			7|PS_ROW_CENT,	PS_WIN_CENT,	0,	"!!地址全0时,地址无效!!",NULL,	NULL,	NULL, 0},
+	{CT_BTN,			10,				PS_WIN_LEFT|6,	6, "确定",			NULL,	OnBtnOk,  NULL, 0},
+	{CT_BTN_CANCEL,		10,				PS_WIN_RIGT|6,	6, "取消",			NULL,	NULL,  NULL, 0},
+};
+
+static BOOL _meter_checkSetFunc(void)
+{
+	if(funcType == MS_MP_MODIFY)
+		return TRUE;
+	return FALSE;
+}
+
+static BOOL _meter_getWinSize(void)
+{
+	if(funcType == MS_MP_MODIFY)
+		return ArraySize(g_wsId);
+	return ArraySize(g_wsIdOraddr);
+}
 
 static void MenuFunSelect(HPARA hPara)
 {
 TWin *pWin=GetActiveWin();
-TLcdMPSelectCfg *pCfg=(TLcdMPSelectCfg *)(((size_t)pWin->hWinVar)+ArraySize(g_wsSMMp)*sizeof(PARA_WIN_STRUCT));
+TLcdMPSelectCfg *pCfg=(TLcdMPSelectCfg *)(((size_t)pWin->hWinVar)+_meter_getWinSize()*sizeof(PARA_WIN_STRUCT));
 
 	CHECKPTR0(pCfg);
 	g_LCDMPNo = MPNo;
-	if (pCfg->bySelType==MS_MP_MODIFY)
+	if (funcType==MS_MP_MODIFY)
 	{//维护电表信息
 		ModifyMeterPara(hPara);
 	}
@@ -59,67 +86,67 @@ TLcdMPSelectCfg *pCfg=(TLcdMPSelectCfg *)(((size_t)pWin->hWinVar)+ArraySize(g_ws
 	{
 		if((g_LCDMPNo && (!csg_mp_IsValid(g_LCDMPNo)))
 #if(APP_SEL != APP_FK)
-			&&((g_LCDMPNo != 2000)||(pCfg->bySelType!=MS_MP_REAL))
+			&&((g_LCDMPNo != 2000)||(funcType!=MS_MP_REAL))
 #endif
 			)
 			return;
-		if ( pCfg->bySelType==MS_MP_REAL )
+		if ( funcType == MS_MP_REAL )
 		{//实时数据
 			MeterRealData();
 		}
-		else if (pCfg->bySelType==MS_MP_DAY)
+		else if (funcType == MS_MP_DAY)
 		{//日数据
 			//MeterDayData();
 			MeterHisData();
 		}
-		else if (pCfg->bySelType==MS_MP_MONTH)
+		else if (funcType == MS_MP_MONTH)
 		{//月数据
 			MeterMonData();
 		}
-		else if (pCfg->bySelType==MS_MP_HIS)
+		else if (funcType == MS_MP_HIS)
 		{//历史数据
 			//	MeterHisData();
 		}
-		else if (pCfg->bySelType==MS_MP_DIRECT)
+		else if (funcType == MS_MP_DIRECT)
 		{//直抄表
 			MeterDirectData();
 		}
-		else if(pCfg->bySelType == MS_MP_CURV)
+		else if(funcType == MS_MP_CURV)
 		{//曲线
 			ViewCurveData((HPARA)(size_t)MPNo);
 		}
-		else if(pCfg->bySelType == MS_MP_DAYDATA)
+		else if(funcType == MS_MP_DAYDATA)
 		{
 			CallMeterData((HPARA)(size_t)g_LCDMPNo);
 		}
-		else if(pCfg->bySelType == MS_MP_DYDX)
+		else if(funcType == MS_MP_DYDX)
 		{//断相
 			ViewMPStatus(0);
 		}
-		else if(pCfg->bySelType == MS_MP_DLJX)
+		else if(funcType == MS_MP_DLJX)
 		{//电流极性
 			ViewMPStatus(1);
 		}
-		else if(pCfg->bySelType == MS_MP_DYXX)
+		else if(funcType == MS_MP_DYXX)
 		{//电压相序
 			ViewMPStatus(2);
 		}
-		else if (pCfg->bySelType == MS_HPLC_ASSET)
+		else if (funcType == MS_HPLC_ASSET)
 		{
 			ViewAssetResult();
 		}
-		else if (pCfg->bySelType == MS_HPLC_CURVE)
+		else if (funcType == MS_HPLC_CURVE)
 		{
 
 		}
-		else if (pCfg->bySelType == MS_HPLC_DYXX)
+		else if (funcType == MS_HPLC_DYXX)
 		{
 			if (MPNo != 0)
 				ViewPhaseInfo();
 			else
 				MsgBoxAutoClose("提示","测量点不应为0!",2);
 		}
-		else if (pCfg->bySelType == MS_HPLC_TIME)
+		else if (funcType == MS_HPLC_TIME)
 		{
 			if (MPNo != 0)
 				ViewMeterTime();
@@ -133,25 +160,48 @@ void OnBtnOk(HPARA hObj)
 {
 	TWin *pWin = GetActiveWin();
 	TLcdMPSelectCfg *pCfg;
+	uint16 mpNo;
 
-	pCfg	= (TLcdMPSelectCfg *)(((size_t)pWin->hWinVar) + ArraySize(g_wsSMMp)*sizeof(PARA_WIN_STRUCT));
-
-	MPNo = (uint16)ASCII2INT(pCfg->szMpNo, 4);
-
-	if (MPNo > CSG_MAX_MP_NUM)
+	pCfg	= (TLcdMPSelectCfg *)(((size_t)pWin->hWinVar) + _meter_getWinSize()*sizeof(PARA_WIN_STRUCT));
+	
+	if((strlen(pCfg->szAddr) != 12)||(check_dataSame(pCfg->szAddr,12,'0'))||(_meter_checkSetFunc()))
 	{
-		MsgBox(NULL, "测量点号不超2048");
+		mpNo = (uint16)ASCII2INT(pCfg->szMpNo, 4);
+		if (mpNo > CSG_MAX_MP_NUM)
+			MsgBox(NULL, "测量点号不超2048");
+		else
+		{
+			if ((!csg_mp_IsValid(mpNo) && (funcType != MS_MP_MODIFY))
+#if(APP_SEL != APP_FK)
+				&&((mpNo != 2000)||(funcType != MS_MP_REAL))
+#endif
+				)
+			{
+				MsgBox(NULL, "测量点无效");
+			}
+			else
+			{
+				MPNo = mpNo;
+				MenuFunSelect(hObj);
+			}
+		}
 	}
 	else
 	{
-		if ((!csg_mp_IsValid(MPNo) && (pCfg->bySelType != MS_MP_MODIFY))
-#if(APP_SEL != APP_FK)
-			&&((MPNo != 2000)||(pCfg->bySelType!=MS_MP_REAL))
-#endif
-			)
-			MsgBox(NULL, "测量点无效");
+		uint8 addr[6];
+
+		memset(addr,0,6);
+		Str2Oct(pCfg->szAddr,addr,6);
+		InvertBuf(6,addr);
+		if(!csg_MPAddr2No(addr,&mpNo))
+		{
+			MsgBox(NULL, "测量点地址不存在");
+		}
 		else
+		{
+			MPNo = mpNo;
 			MenuFunSelect(hObj);
+		}
 	}
 }
 
@@ -160,9 +210,10 @@ static void OnCreate(HPARA hPara)
 	TWin *pWin = GetActiveWin();
 	TLcdMPSelectCfg *pCfg;
 
-	pCfg	= (TLcdMPSelectCfg *)(((size_t)pWin->hWinVar) + ArraySize(g_wsSMMp)*sizeof(PARA_WIN_STRUCT));
+	pCfg	= (TLcdMPSelectCfg *)(((size_t)pWin->hWinVar) + _meter_getWinSize()*sizeof(PARA_WIN_STRUCT));
 
-	DF_sprintf( pCfg->szMpNo, "%04d", 0);
+	DF_sprintf( pCfg->szMpNo, "%d", 0);
+	DF_sprintf( pCfg->szAddr, "000000000000");
 }
 
 void MeterSelectMp(HPARA hPara)
@@ -171,23 +222,28 @@ TWin *pWin=WinOpenOnDesk();
 TDCCfg *p;
 TLcdMPSelectCfg *pCfg;
 PARA_WIN_STRUCT *pWinPara;
-uint32 dwTmp=(uint32)(size_t)hPara;
 
+	funcType = (uint8)(size_t)hPara;
 	CHECKPTR0(pWin);
-	pWin->hWinVar = MemAlloc(sizeof(TLcdMPSelectCfg)+ArraySize(g_wsSMMp)*sizeof(PARA_WIN_STRUCT));
+	pWin->hWinVar = MemAlloc(sizeof(TLcdMPSelectCfg)+_meter_getWinSize()*sizeof(PARA_WIN_STRUCT));
 	CHECKPTR0(pWin->hWinVar);
-	pCfg	= (TLcdMPSelectCfg *)(((size_t)pWin->hWinVar) + ArraySize(g_wsSMMp)*sizeof(PARA_WIN_STRUCT));
-	pCfg->bySelType = (uint8)dwTmp;
+	pCfg	= (TLcdMPSelectCfg *)(((size_t)pWin->hWinVar) + _meter_getWinSize()*sizeof(PARA_WIN_STRUCT));
 	pWinPara= (PARA_WIN_STRUCT *)pWin->hWinVar;
 
-	pWinPara[0].adwPara[2] = (size_t)(&pCfg->szStrBuf[0]);
-	pWinPara[2].adwPara[2] = (size_t)(&pCfg->szMpNo[0]);
-
+	if(_meter_checkSetFunc())
+		pWinPara[2].adwPara[2] = (size_t)(&pCfg->szMpNo[0]);
+	else
+	{
+		pWinPara[2].adwPara[2] = (size_t)(&pCfg->szMpNo[0]);
+		pWinPara[4].adwPara[2] = (size_t)(&pCfg->szAddr[0]);
+	}
 	p=&pWin->iCfg;
 	p->fOnCreate= OnCreate;
-	//p->fOnPaint	= OnPaint;
 	g_LCDMPNo = 0;
 	SetLineInfoEx(FONT16,4, p);
-	SetWinStruct(p, g_wsSMMp, ArraySize(g_wsSMMp), 1);
+	if(_meter_checkSetFunc())
+		SetWinStruct(p, g_wsId, ArraySize(g_wsId), 1);
+	else
+		SetWinStruct(p, g_wsIdOraddr, ArraySize(g_wsIdOraddr), 1);
 	WinOnActive(pWin);
 }

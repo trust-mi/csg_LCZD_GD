@@ -42,7 +42,7 @@ static void OnPaint(HPARA hPara,int nPage)
 	if(failNum)
 	{
 		SetPageMax((failNum+5)/6);
-		listNum = getFailList(nPage*6,mpList,6);
+		listNum = (uint8)getFailList((uint16)(nPage*6),mpList,6);
 
 		DF_sprintf(g_hplc_wsTxt[index++].szBuf,"失败节点数量(%d)",failNum);
 		for (i=0;i<listNum;i++)

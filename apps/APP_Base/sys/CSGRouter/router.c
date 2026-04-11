@@ -599,6 +599,7 @@ void UpdateAssetInfo(uint16 mp_no,uint32 flag, DNC_GETASSET_RESP_T *presp)
 				pNodeInfo->vaildflag[mp_no] |= BIT14;
 				break;
 			case 0x10:
+				InvertBuf(32,(uint8*)presp->asset_no);
 				if(pNodeInfo->vaildflag[mp_no] & BIT1)
 				{
 					if( memcmp(pNodeInfo->tNodeArry[mp_no].szAssetCode,presp->asset_no,32) != 0 )
@@ -607,7 +608,6 @@ void UpdateAssetInfo(uint16 mp_no,uint32 flag, DNC_GETASSET_RESP_T *presp)
 					}
 				}
 				memcpy(pNodeInfo->tNodeArry[mp_no].szAssetCode,presp->asset_no,32);
-				InvertBuf(32,(uint8*)pNodeInfo->tNodeArry[mp_no].szAssetCode);
 				pNodeInfo->vaildflag[mp_no] |= BIT1;
 				break;
 			default:

@@ -77,7 +77,7 @@ TWin *pWin=GetActiveWin();
 TLcdMonData *pCfg=(TLcdMonData *)(((size_t)pWin->hWinVar)+ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
 int nInd = 0;
 uint32 dwValue=0;
-TTime time;
+TTime time,time1;
 uint16 wMPNo = g_LCDMPNo,w;
 const char *FVDec[] = {"总","尖","峰","平","谷"};
 DATA_SET_UNION uDataSet;
@@ -85,7 +85,7 @@ int32 lData;
 char szTmp[10];
 BOOL bRc=FALSE;
 
-	SetPageMax(11);
+	SetPageMax(12);
 	if(csg_mp_IsValid(wMPNo))
 		dwValue = 1;
 	else if(g_LCDMPNo == 0)
@@ -131,7 +131,7 @@ BOOL bRc=FALSE;
 	{
 		SetLineInfo(FONT16,1);
 		SetTxtStyle( 0, PS_WIN_LEFT );
-        DF_sprintf( pCfg->Buf[nInd++], "组合无功1电能示值KVarh" );
+        DF_sprintf( pCfg->Buf[nInd++], "组合无功1电能示值Kvarh" );
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		//mpReadMData(wMPNo,MTP_MCI,&time,0x0003FF01,(HPARA)&uDataSet);
 		readHisMMata(0x0003FF01,MTP_MCI,&uDataSet);
@@ -184,7 +184,7 @@ BOOL bRc=FALSE;
 	{
 		SetLineInfo(FONT16,1);
 		SetTxtStyle( 0, PS_WIN_LEFT );
-        DF_sprintf( pCfg->Buf[nInd++], "组合无功2电能示值KVarh" );
+        DF_sprintf( pCfg->Buf[nInd++], "组合无功2电能示值Kvarh" );
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		//mpReadMData(wMPNo,MTP_MCI,&time,0x0004FF01,(HPARA)&uDataSet);
 		readHisMMata(0x0004FF01,MTP_MCI,&uDataSet);
@@ -213,7 +213,7 @@ BOOL bRc=FALSE;
 	{
 		SetLineInfo(FONT16,1);
 		SetTxtStyle( 0, PS_WIN_LEFT );
-        DF_sprintf( pCfg->Buf[nInd++], "  一象限无功 KVarh" );
+        DF_sprintf( pCfg->Buf[nInd++], "  一象限无功 Kvarh" );
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		//mpReadMData(wMPNo,MTP_MCI,&time,0x0005FF01,(HPARA)&uDataSet);
 		readHisMMata(0x0005FF01,MTP_MCI,&uDataSet);
@@ -235,7 +235,7 @@ BOOL bRc=FALSE;
 	{
 		SetLineInfo(FONT16,1);
 		SetTxtStyle( 0, PS_WIN_LEFT );
-        DF_sprintf( pCfg->Buf[nInd++], "  二象限无功 KVarh" );
+        DF_sprintf( pCfg->Buf[nInd++], "  二象限无功 Kvarh" );
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		//mpReadMData(wMPNo,MTP_MCI,&time,0x0006FF01,(HPARA)&uDataSet);
 		readHisMMata(0x0006FF01,MTP_MCI,&uDataSet);
@@ -257,7 +257,7 @@ BOOL bRc=FALSE;
 	{
 		SetLineInfo(FONT16,1);
 		SetTxtStyle( 0, PS_WIN_LEFT );
-        DF_sprintf( pCfg->Buf[nInd++], "  三象限无功 KVarh" );
+        DF_sprintf( pCfg->Buf[nInd++], "  三象限无功 Kvarh" );
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		//mpReadMData(wMPNo,MTP_MCI,&time,0x0007FF01,(HPARA)&uDataSet);
 		readHisMMata(0x0007FF01,MTP_MCI,&uDataSet);
@@ -279,7 +279,7 @@ BOOL bRc=FALSE;
 	{
 		SetLineInfo(FONT16,1);
 		SetTxtStyle( 0, PS_WIN_LEFT );
-        DF_sprintf( pCfg->Buf[nInd++], "  四象限无功 KVarh" );
+        DF_sprintf( pCfg->Buf[nInd++], "  四象限无功 Kvarh" );
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		//mpReadMData(wMPNo,MTP_MCI,&time,0x0008FF01,(HPARA)&uDataSet);
 		readHisMMata(0x0008FF01,MTP_MCI,&uDataSet);
@@ -306,74 +306,75 @@ BOOL bRc=FALSE;
         //mpReadDData(wMPNo,MTP_MXL,&time,0x0101FF01,(HPARA)&uDataSet);
 		readHisMMata(0x0101FF01,MTP_MXL,&uDataSet);
 		{
-			for(w=0; (w<OOP_FULL_RATES) && (w <= 2); w++)
+			for(w=0; w<OOP_FULL_RATES; w++)
 			{
+				snprintf(szTmp,sizeof(szTmp),"%s:",FVDec[w]);
 				if(uDataSet.dxt.validflag & (1<<w))
-				{
-					dwValue = uDataSet.dxt.xl_val[w].dwValue;
-					DF_sprintf( pCfg->Buf[nInd++], "    %s: %d.%04d", FVDec[w],dwValue/10000, dwValue%10000 );
-					Sec2Time(uDataSet.dxt.xl_val[w].dwTime,&time);
-					DF_sprintf( pCfg->Buf[nInd++], "%s时间:%02d-%02d %02d:%02d", FVDec[w], time.Mon, time.Day, time.Hour, time.Min );
-				}
-				else
-				{
-					DF_sprintf( pCfg->Buf[nInd++], "    %s: ------.--" ,FVDec[w]);
-					Sec2Time(0,&time);
-					DF_sprintf( pCfg->Buf[nInd++], "%s时间:%02d-%02d %02d:%02d", FVDec[w], time.Mon, time.Day, time.Hour, time.Min );
-				}
+					bRc = TRUE;
+				Sec2Time(uDataSet.dxt.xl_val[w].dwTime,&time1);
+				show_xlInfo(pCfg->Buf[nInd++],31,szTmp,uDataSet.dxt.xl_val[w].dwValue,time1,bRc);
 			}
 		}		
+		DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 	}
 	else if (9 == nPage)
 	{
 		SetLineInfo(FONT16,1);
 		SetTxtStyle( 0, PS_WIN_LEFT );
-        DF_sprintf( pCfg->Buf[nInd++], "正向有功最大需量" );
+        DF_sprintf( pCfg->Buf[nInd++], "反向有功最大需量" );
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
         //mpReadDData(wMPNo,MTP_MXL,&time,0x0101FF01,(HPARA)&uDataSet);
-		readHisMMata(0x0101FF01,MTP_MXL,&uDataSet);
+		readHisMMata(0x0102FF01,MTP_MXL,&uDataSet);
 		{
-			for(w=3; w<OOP_FULL_RATES; w++)
+			for(w=0; w<OOP_FULL_RATES; w++)
 			{
+				snprintf(szTmp,sizeof(szTmp),"%s:",FVDec[w]);
 				if(uDataSet.dxt.validflag & (1<<w))
-				{
-					dwValue = uDataSet.dxt.xl_val[w].dwValue;
-					DF_sprintf( pCfg->Buf[nInd++], "    %s: %d.%02d",FVDec[w], dwValue/10000, dwValue%10000 );
-					Sec2Time(uDataSet.dxt.xl_val[w].dwTime,&time);
-					DF_sprintf( pCfg->Buf[nInd++], "%s时间:%02d-%02d %02d:%02d", FVDec[w], time.Mon, time.Day, time.Hour, time.Min );
-				}
-				else
-				{
-					DF_sprintf( pCfg->Buf[nInd++], "    %s: ------.--" ,FVDec[w]);
-					Sec2Time(0,&time);
-					DF_sprintf( pCfg->Buf[nInd++], "%s时间:%02d-%02d %02d:%02d", FVDec[w], time.Mon, time.Day, time.Hour, time.Min );
-				}
+					bRc = TRUE;
+				Sec2Time(uDataSet.dxt.xl_val[w].dwTime,&time1);
+				show_xlInfo(pCfg->Buf[nInd++],31,szTmp,uDataSet.dxt.xl_val[w].dwValue,time1,bRc);
 			}
 		}		
+		DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );				
 	}
 	else if (10 == nPage)
 	{
 		SetLineInfo(FONT16,1);
 		SetTxtStyle( 0, PS_WIN_LEFT );
-        DF_sprintf( pCfg->Buf[nInd++], "无功最大需量" );
+        DF_sprintf( pCfg->Buf[nInd++], "无功1最大需量" );
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
         //mpReadDData(wMPNo,MTP_DCI,&time,0x0103FF01,(HPARA)&uDataSet);
 		readHisMMata(0x0103FF01,MTP_MXL,&uDataSet);
 		{
 			for(w=0; w<1; w++)
 			{
+				snprintf(szTmp,sizeof(szTmp),"%s:",FVDec[w]);
 				if(uDataSet.dxt.validflag & (1<<w))
-				{
-					dwValue = uDataSet.dxt.xl_val[w].dwValue;
-					DF_sprintf( pCfg->Buf[nInd++], "    %s: %d.%02d", FVDec[w],dwValue/10000, dwValue%10000 );
-				}
-				else
-				{
-					DF_sprintf( pCfg->Buf[nInd++], "    %s: ------.--" ,FVDec[w]);
-				}
-				Sec2Time(uDataSet.dxt.xl_val[w].dwTime,&time);
-				DF_sprintf( pCfg->Buf[nInd++], "%s时间:%02d-%02d %02d:%02d", FVDec[w], time.Mon, time.Day, time.Hour, time.Min );
+					bRc = TRUE;
+				Sec2Time(uDataSet.dxt.xl_val[w].dwTime,&time1);
+				show_xlInfo(pCfg->Buf[nInd++],31,szTmp,uDataSet.dxt.xl_val[w].dwValue,time1,bRc);
 			}
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
+		}
+	}
+	else if (11 == nPage)
+	{
+		SetLineInfo(FONT16,1);
+		SetTxtStyle( 0, PS_WIN_LEFT );
+        DF_sprintf( pCfg->Buf[nInd++], "无功2最大需量" );
+		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
+        //mpReadDData(wMPNo,MTP_DCI,&time,0x0103FF01,(HPARA)&uDataSet);
+		readHisMMata(0x0104FF01,MTP_MXL,&uDataSet);
+		{
+			for(w=0; w<1; w++)
+			{
+				snprintf(szTmp,sizeof(szTmp),"%s:",FVDec[w]);
+				if(uDataSet.dxt.validflag & (1<<w))
+					bRc = TRUE;
+				Sec2Time(uDataSet.dxt.xl_val[w].dwTime,&time1);
+				show_xlInfo(pCfg->Buf[nInd++],31,szTmp,uDataSet.dxt.xl_val[w].dwValue,time1,bRc);
+			}
+			DF_sprintf( pCfg->Buf[nInd++], "时间%02d/%02d/%02d %02d:%02d", time.wYear%100,time.Mon, time.Day, time.Hour, time.Min );
 		}
 	}
 }

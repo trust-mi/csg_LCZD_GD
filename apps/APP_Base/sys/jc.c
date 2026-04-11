@@ -907,7 +907,7 @@ BOOL JC_GetHarm(uint8 byType,uint8 byPh,uint16 byNo,uint16 *pHarm)
 			for (byI=0;byI<byCnt;byI++)
 			{
 				wLen ++;
-				wLen += gdw698Buf_long(&Buf[wLen],&Harm[byI],TD12);			//先计算1-21次各次谐波
+				wLen += gdw698Buf_long(&Buf[wLen],&Harm[byI],TD12);			//先计算2-21次各次谐波
 			}
 
 			nTmp = 0;
@@ -929,6 +929,96 @@ BOOL JC_GetHarm(uint8 byType,uint8 byPh,uint16 byNo,uint16 *pHarm)
 				bRc = FALSE;
 		}
 	}
+	else
+		Trace("JC_GetHarm:%08X Fail",oads[byType][byPh]);
+	return bRc;
+}
+
+BOOL JC_GetHarmP(uint8 byType,uint8 byPh,uint16 byNo,int32 *pHarm)
+{
+	uint8 Buf[128];
+	uint16 wLen;
+	uint32 dwOAD;
+	uint32 oads[1][4] = 
+	{
+		{0x20480200,0x20480300,0x20480400,0x20480700},
+	};
+	uint8 byI;
+	int32 Harm[21];
+	uint16 wTmp;
+	uint8 byCnt;
+	uint8 byNum;
+	int32 nTmp;
+	BOOL bRc;	
+	
+	bRc = FALSE;
+	wLen = 0;
+	dwOAD = oads[byType][byPh];
+	wTmp = Get_JCData(dwOAD,Buf);
+	if (wTmp)
+	{
+		memset(Harm,0,sizeof(Harm));
+		bRc = TRUE;		
+		if (dwOAD == 0x20480700)
+		{
+			if (Buf[wLen ++] == dt_double_long)
+			{				
+				wLen += gdw698Buf_double_long(&Buf[wLen],Harm,TD12);				
+				if (byNo == 0xFF)
+					memcpy(pHarm,Harm,sizeof(int32));							//合相谐波有功功率
+				else
+					bRc = FALSE;
+			}
+			else
+				bRc = FALSE;
+		}
+		else
+		{
+			if (Buf[wLen ++] == dt_array)
+			{
+				if (sys_CSGxxParaRead(0,0xE0800206,&byNum,sizeof(uint8)))
+				{
+					byNum = Bcd2Bin(byNum);
+					if (byNum == 0)
+						byNum = 19;
+					else if (byNum > ArraySize(Harm))
+						byNum = ArraySize(Harm);
+				}
+				else
+					byNum = 19;
+				
+				byCnt = Buf[wLen ++];
+				if (byCnt > byNum)
+					byCnt = byNum;
+				
+				for (byI=0;byI<byCnt;byI++)
+				{
+					wLen ++;
+					wLen += gdw698Buf_double_long(&Buf[wLen],&Harm[byI],TD12);//先计算2-21次各次谐波有功功率
+				}
+				
+				nTmp = 0;
+				for (byI=1;byI<byCnt;byI++)
+				{
+					nTmp += Harm[byI];											//再计算2-21次总谐波有功功率
+				}
+				Harm[0] = nTmp;
+				
+				if (byNo == 0)
+					memcpy(pHarm,&Harm[0],sizeof(int32));						//总谐波
+				else if (byNo == 0xFF)
+					memcpy(pHarm,Harm,sizeof(Harm));							//谐波数据块
+				else if ((byNo>=2) && (byNo<=21))
+					memcpy(pHarm,&Harm[byNo-1],sizeof(int32));					//2-21次各次谐波
+				else
+					bRc = FALSE;				
+			}
+			else
+				bRc = FALSE;
+		}
+	}
+	else
+		Trace("JC_GetHarmP:%08X Fail",oads[byType][byPh]);
 	return bRc;
 }
 ///////////////////////////////////////////////////////////////

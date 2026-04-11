@@ -67,7 +67,6 @@ uint16 DA2Pn(uint8 byDa1,uint8 byDa2);
 uint16 Pn2DA(uint16 pn);
 BOOL HaveRate(uint32 dwDI);
 BOOL GetMPandDI(TCSG_DATA_SHELL_BASE *pShBase,uint16 pnArray[1024]);//MAX_MP_NUM
-BOOL DealMetDiffTime(TCSG_E1009D00 *pE1009D00,uint32 *dwValue);
 BOOL IsHavePW(uint8 afn, uint16 usrsize, BOOL bTpV);
 
 BOOL CSG_Check_BCD(uint8 *pBuf,uint32 len);

@@ -34,7 +34,7 @@ extern BOOL db_WriteRealData(uint16 mpno,char** dataName, uint8 datatype,double*
 #define DCSTAPORT	"plc"
 
 static uint8 modelflag = 0;
-uint8 regflag = 0;	//0-meter 1-sta 2-cco
+uint8 regflag = 0;	//0-meter 1-sta 2-cco 3-000
 uint8 guidflag = 0; //0-meter 1-sta 2-cco
 uint8 checkflag = 0;//0-devsta 1-real
 
@@ -279,7 +279,7 @@ void write_frozen_data(uint16 mpno, uint32 frozentime, uint32 id, uint8 *pBuf, u
 		db_WriteFrozenData(mpno, frozentime, config->item_count, (char**)config->names, val, 0);
 }
 
-void write_real_nmdata(void)                                                
+void write_real_nmdata(void)
 {
 	TNodeAsset *pNodeInfo = pGetNodeInfoCtrl();
 	static uint16 mpno = 0;
@@ -384,6 +384,8 @@ void check_meter_register(void)
 		isNetworkRegistered = (p_mp->cfg.pdinfo.flag & BIT2) == 0;
 		if (p_mp->cfg.basic.nvalid) 
 		{
+			if(check_dataSame(p_mp->cfg.basic.addr.szaddr,6,0))
+				continue;
 			memcpy(p_addr, p_mp->cfg.basic.addr.szaddr, 6);
 			InvertBuf(6, p_addr);
 			if (isRegistered) 
@@ -567,12 +569,12 @@ static void check_stadev_status(void)
 {
 	CSG_METER_T *p_mp;
 	uint8 num = 0;
-	uint16 byI;
+	static uint16 byI = 0;
 	DBC_Devstatus pDev[MAX_NUM];
 	TTime tTime;
 
 	GetTime(&tTime);
-	for (byI=0;byI<CSG_MAX_MP_NUM;byI++)
+	for (;byI<CSG_MAX_MP_NUM;byI++)
 	{
 		p_mp = pGetMeter(byI);
 		if (p_mp->cfg.basic.nvalid)
@@ -602,9 +604,13 @@ static void check_stadev_status(void)
 	if (byI == CSG_MAX_MP_NUM)
 	{
 		checkflag |= BIT0;
+		byI = 0;
 		//return;
 	}
-	dataCenter_brdDevstatus((HPARA)pDev,num);
+	if (num > 0)
+	{
+		dataCenter_brdDevstatus((HPARA)pDev,num);
+	}
 	return;
 }
 
@@ -612,12 +618,12 @@ static void check_meterdev_status(void)
 {
 	CSG_METER_T *p_mp;
 	uint8 num = 0;
-	uint16 byI;
+	static uint16 byI = 1;
 	DBC_Devstatus pDev[MAX_NUM];
 	TTime tTime;
 	
 	GetTime(&tTime);
-	for (byI=1;byI<CSG_MAX_MP_NUM;byI++)
+	for (;byI<CSG_MAX_MP_NUM;byI++)
 	{
 		p_mp = pGetMeter(byI);
 		if (p_mp->cfg.basic.nvalid)
@@ -637,9 +643,13 @@ static void check_meterdev_status(void)
 	if (byI == CSG_MAX_MP_NUM)
 	{
 		checkflag |= BIT2;
+		byI = 1;
 		//return;
 	}
-	dataCenter_brdDevstatus((HPARA)pDev,num);
+	if (num > 0)
+	{
+		dataCenter_brdDevstatus((HPARA)pDev,num);
+	}
 	return;
 }
 
@@ -774,6 +784,12 @@ void checkDBPdDev(void)
 	{	
 		check_meterdev_status();
 		return;
+	}
+	if ((regflag & BIT3) == 0)
+	{//防护之前有0地址注册
+		uint8 addr[6] = {0};
+		add_del_dev(addr,FALSE);
+		regflag |= BIT3;
 	}
 	//取消注册
 	{

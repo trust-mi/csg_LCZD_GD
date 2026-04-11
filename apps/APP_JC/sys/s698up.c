@@ -1589,6 +1589,75 @@ int32 sVal;
 	return (uint16)(p - pTx);
 }
 
+/*	获取谐波有功功率数据 */
+static uint16 _Get_oad_data_var_HarmP(uint32 dwOAD, uint8 *pTx)
+{
+uint8 *p = pTx + 1;
+uint8 attr = LHBYTE(dwOAD);
+uint8 index = LLBYTE(dwOAD);
+uint8 i;
+uint8 j;
+uint32 num;
+int32 harmVal[HAMONIC_ANYSIS_NUM];
+int32 HarmPT;
+int32 sVal;
+
+	switch (attr)
+	{
+	case 0x02:
+	case 0x03:
+	case 0x04:
+		memset(harmVal,0,sizeof(harmVal));
+		Get_Data_From_JC_Dbase((uint8)(JC_DBASE_HARM_PA_Harm_INTx41 + attr - 0x02), (void *)harmVal, NULL);
+		if(index == 0)
+		{
+			*p++ = dt_array;
+			num = HAMONIC_ANYSIS_NUM;
+			p += gdw698Buf_Num(p, &num, TD21);
+			for(i=0;i<num;i++)
+			{
+				*p++ = dt_double_long;
+				sVal = harmVal[i];
+				p += gdw698Buf_double_long(p, &sVal, TD21);
+			}
+		}
+		else if (index <= HAMONIC_ANYSIS_NUM)
+		{
+			*p++ = dt_double_long;
+			sVal = (int)(harmVal[index - 1]);
+			p += gdw698Buf_double_long(p, &sVal, TD21);
+		}
+		else
+			return _Get_oad_data_undefined(dwOAD, pTx);
+		break;
+	case 0x05:
+		*p++ = dt_unsigned;
+		*p++ = HAMONIC_ANYSIS_NUM;
+		break;
+	case 0x07:
+		HarmPT = 0;
+		for(i=0;i<PH_NUM;i++)
+		{
+			memset(harmVal,0,sizeof(harmVal));
+			Get_Data_From_JC_Dbase((uint8)(JC_DBASE_HARM_PA_Harm_INTx41 + i), (void *)harmVal, NULL);
+			for(j=1;j<HAMONIC_ANYSIS_NUM;j++)
+				HarmPT += harmVal[j];			
+		}
+		if(index == 0)
+		{
+			*p++ = dt_double_long;
+			p += gdw698Buf_double_long(p, &HarmPT, TD21);			
+		}
+		else
+			return _Get_oad_data_undefined(dwOAD, pTx);
+		break;
+	default:
+		return _Get_oad_data_undefined(dwOAD, pTx);
+	}
+	*pTx = 1;
+	return (uint16)(p - pTx);
+}
+
 /*	获取电压合格率统计数据 */
 static uint16 _Get_oad_data_vol_Static(uint32 dwMain,uint32 dwOAD, uint8 *pTx)
 {
@@ -2616,6 +2685,7 @@ uint16 oi = HIWORD(dwOAD);
 	case OI_G_HARM_Vol : return _Get_oad_data_var_HarmV(dwOAD, pTx);
 	/*谐波电流含量*/
 	case OI_G_HARM_Cur : return _Get_oad_data_var_HarmC(dwOAD, pTx);
+	case OI_G_HARM_P: return _Get_oad_data_var_HarmP(dwOAD, pTx);
 	case OI_G_VOL_STAT_U:
 	case OI_G_VOL_STAT_UA:
 	case OI_G_VOL_STAT_UB:

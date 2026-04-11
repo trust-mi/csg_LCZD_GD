@@ -624,9 +624,7 @@ static void _dataFresh(void)
 	ctrlSaveData();
 	mpFreshDataDaemon();
 	_broadcastDaemon();
-#if(MUSER != MAR_GUI_ZHOU)
 	AuxVolDaemon();
-#endif
 }
 
 static BOOL _is_otherDay(uint8 type)

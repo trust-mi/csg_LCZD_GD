@@ -350,7 +350,24 @@ uint8 *pBuf;
 					default:
 						{
 							uint32 dataId;
-
+#ifdef	PV_CTRL
+							uint8 byRxBuf[256];	
+							memset(&byRxBuf,0xFF,sizeof(byRxBuf));
+							if(HIWORD(DUId.dwDI) == 0x04E6)
+							{//云南光伏参数
+								memset(&byRxBuf,0xFF,sizeof(byRxBuf));
+								if (bDirectGetData(p->pnArray[wPn],&(DUId.dwDI),1,byRxBuf))
+								{
+									memcpy(Data(&shBaseUp),byRxBuf,GetAfn0ADISize(NULL,DUId.dwDI));
+									bRc = TRUE;
+								}
+								else
+								{
+									bRc = FALSE;
+								}
+								break;							
+							}
+#endif
 							if(DUId.dwDI == 0xE0003002)
 								dataId = 0xE0000040;
 							else

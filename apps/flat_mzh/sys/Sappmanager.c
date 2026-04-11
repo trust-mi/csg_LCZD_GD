@@ -392,6 +392,7 @@ static BOOL _appm_req_information(TAPPJsnHead *pHead,cJSON *pRoot,uint32 dwMaxDe
 	appMsg_Rx->byRxValid	= 0;
 	appMsg_Rx->byFid = pHead->nfid;
 	appMsg_Rx->wDatalen = 0;
+	memset(appMsg_Rx->byData,0,MAX_LEN_PAYLOAD);
     _appm_mqtt_PushMessage(pHead,pRoot);
 
 	while (dwMaxDelay>TIMER_LOOP)

@@ -876,6 +876,10 @@ TTime time;
 	{//主动上报
 		if( sys_IsPortEsamEnable((uint8)GetPortNo()) )
 		{//开启加密状态下携带TP
+#if(MUSER == MAR_GUI_ZHOU) //贵州台体中继上报带PW无法解析
+			if(pShBaseUp->_pFullFrame->pFrame->dataHead.byAFN == AT_AFN_12)
+				return;
+#endif
 			if ( GetTime( &time ) )
 			{
 				pShBaseUp->_pFullFrame->pFrame->dataHead.bySeq |= TpV;
@@ -951,6 +955,10 @@ uint8 byAFN;
 		if(NULL == pAfnBaseDwn)
 		{//主动上报
 			bAdd = sys_IsPortEsamEnable((uint8)GetPortNo());
+#if(MUSER == MAR_GUI_ZHOU) //贵州台体中继上报带PW无法解析
+			if(pShBaseUp->_pFullFrame->pFrame->dataHead.byAFN == AT_AFN_12)
+				bAdd = FALSE;
+#endif
 		}
 		else
 		{//下行

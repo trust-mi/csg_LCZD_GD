@@ -28,7 +28,7 @@ typedef struct _TDBCMsgResult{
 	uint8	byRxValid;				//参考DBC_ERR错误代码
 	uint8   byFid;
 	uint16  wDatalen;
-	char	token[16];
+	char	token[MQTT_TOKEN_LEN];
 	uint8	byData[MAX_LEN_PAYLOAD];
 } TDBCMsgResult;
 
@@ -128,19 +128,33 @@ static void _dbc_make_token(char *pData);
 static HPARA _dbc_create_PayLoadHead(TDBCJsnHead *pHead);
 static uint8 _dbc_brd_Information(TDBCJsnHead *pHead,cJSON *pRoot,uint32 dwMaxDelay,uint8 *pReponseData,uint16 *pwLen);
 
+static BOOL _cmp_token(char *pTxToken,char *pRxToken)
+{
+	BOOL bRc = FALSE;
+
+	if((NULL == pTxToken)||(NULL == pRxToken))
+		return FALSE;
+	if(strlen(pTxToken) == strlen(pRxToken))
+	{
+		if(memcmp(pTxToken,pRxToken,strlen(pTxToken)) == 0)
+			bRc = TRUE;
+	}
+	return bRc;
+}
+
 static void _dbc_rx_Online(HPARA hPayLoad)
 {
 
 }
 
-static void _dbc_rx_GetVersion(uint8 fid,HPARA hPayLoad)
+static void _dbc_rx_GetVersion(char *pToken,uint8 fid,HPARA hPayLoad)
 {
 	cJSON *pData=NULL;
 	cJSON *pItem=NULL;
 
 	CHECKPTR0(dbcMsg_Rx);
 
-	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		pData = cJSON_GetObjectItem((cJSON *)hPayLoad,"data");
 		if(!cJSON_IsObject(pData))
@@ -154,7 +168,7 @@ static void _dbc_rx_GetVersion(uint8 fid,HPARA hPayLoad)
 	}
 }
 
-static void _dbc_rx_GetSaveCount(uint8 fid,HPARA hPayLoad)
+static void _dbc_rx_GetSaveCount(char *pToken,uint8 fid,HPARA hPayLoad)
 {
 	cJSON *pData=NULL;
 	cJSON *pItem=NULL;
@@ -162,7 +176,7 @@ static void _dbc_rx_GetSaveCount(uint8 fid,HPARA hPayLoad)
 
 	CHECKPTR0(dbcMsg_Rx);
 	
-	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		pData = cJSON_GetObjectItem((cJSON *)hPayLoad,"data");
 		if(!cJSON_IsObject(pData))
@@ -177,13 +191,13 @@ static void _dbc_rx_GetSaveCount(uint8 fid,HPARA hPayLoad)
 	}
 }
 
-static void _dbc_rx_SetSubscribe(uint8 fid,HPARA hPayLoad)
+static void _dbc_rx_SetSubscribe(char *pToken,uint8 fid,HPARA hPayLoad)
 {
 	cJSON *pAck=NULL;
 
 	CHECKPTR0(dbcMsg_Rx);
 
-	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		pAck = cJSON_GetObjectItem((cJSON *)hPayLoad,"ack");
 		if(!cJSON_IsString(pAck))
@@ -249,7 +263,7 @@ static void _dbc_rx_NotifyInit(uint8 fid,HPARA hPayLoad)
 //	返 回 值 : void
 //	参数说明 : szfid 接口功能字段 hPayLoad 数据区
 ///////////////////////////////////////////////////////////////
-static void _dbc_rx_ReadData(uint8 fid,HPARA hPayLoad)
+static void _dbc_rx_ReadData(char *pToken,uint8 fid,HPARA hPayLoad)
 {
 	cJSON *pData=NULL;
 	cJSON *pArry=NULL;
@@ -259,7 +273,7 @@ static void _dbc_rx_ReadData(uint8 fid,HPARA hPayLoad)
 
 	CHECKPTR0(dbcMsg_Rx);
 
-    if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+    if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		DBC_READDATA_RESP_T *presp = (DBC_READDATA_RESP_T *)dbcMsg_Rx->byData;
 		DBC_NORMDATA_RESP_T *pNormal = (DBC_NORMDATA_RESP_T *)&presp->dataitem;
@@ -314,7 +328,7 @@ static void _dbc_rx_ReadData(uint8 fid,HPARA hPayLoad)
 	}
 }
 
-static void _dbc_rx_WriteData(uint8 fid,HPARA hPayLoad)
+static void _dbc_rx_WriteData(char *pToken,uint8 fid,HPARA hPayLoad)
 {
 	cJSON *pData=NULL;
 	cJSON *pArry=NULL;
@@ -324,7 +338,7 @@ static void _dbc_rx_WriteData(uint8 fid,HPARA hPayLoad)
 
 	CHECKPTR0(dbcMsg_Rx);
 
-	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		DBC_WRITEDATA_RESP_T *presp = (DBC_WRITEDATA_RESP_T *)dbcMsg_Rx->byData;
 
@@ -362,13 +376,13 @@ static void _dbc_rx_WriteData(uint8 fid,HPARA hPayLoad)
 	}
 }
 
-static void _dbc_rx_DelNormalData(uint8 fid,HPARA hPayLoad)
+static void _dbc_rx_DelNormalData(char *pToken,uint8 fid,HPARA hPayLoad)
 {
 	cJSON *pAck=NULL;
 
 	CHECKPTR0(dbcMsg_Rx);
 
-	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		pAck = cJSON_GetObjectItem((cJSON *)hPayLoad,"ack");
 		if(!cJSON_IsString(pAck))
@@ -380,7 +394,7 @@ static void _dbc_rx_DelNormalData(uint8 fid,HPARA hPayLoad)
 		else
 		{
 			dbcMsg_Rx->byRxValid = DBC_ERR_NULL;
-			_dbc_rx_WriteData(fid,hPayLoad);
+			_dbc_rx_WriteData(pToken,fid,hPayLoad);
 		}
 	}
 }
@@ -395,7 +409,7 @@ static void _dbc_rx_DelNormalData(uint8 fid,HPARA hPayLoad)
 //	返 回 值 : void
 //	参数说明 : szfid 接口功能字段 hPayLoad 数据区
 ///////////////////////////////////////////////////////////////
-static void _dbc_rx_ReadRecordBegin(uint8 fid,HPARA hPayLoad)
+static void _dbc_rx_ReadRecordBegin(char *pToken,uint8 fid,HPARA hPayLoad)
 {
 	cJSON *pData=NULL;
 	cJSON *pArry=NULL;
@@ -406,7 +420,7 @@ static void _dbc_rx_ReadRecordBegin(uint8 fid,HPARA hPayLoad)
 
 	CHECKPTR0(dbcMsg_Rx);
 
-	if((dbcMsg_Rx->byRxValid == DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+	if((dbcMsg_Rx->byRxValid == DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		DBC_READRECORDBEGIN_RESP_T *presp = (DBC_READRECORDBEGIN_RESP_T *)dbcMsg_Rx->byData;
 		DBC_RECORD_RESP_T *precord = (DBC_RECORD_RESP_T *)&presp->dataitem;
@@ -484,7 +498,7 @@ static void _dbc_rx_ReadRecordBegin(uint8 fid,HPARA hPayLoad)
 	}
 }
 
-static void _dbc_rx_ReadRecordStep(uint8 fid,HPARA hPayLoad)
+static void _dbc_rx_ReadRecordStep(char *pToken,uint8 fid,HPARA hPayLoad)
 {
 	cJSON *pData=NULL;
 	cJSON *pArry=NULL;
@@ -553,20 +567,22 @@ static void _dbc_rx_ReadRecordStep(uint8 fid,HPARA hPayLoad)
 			}
 			precord = (DBC_RECORD_RESP_T *)&dbcMsg_Rx->byData[dbcMsg_Rx->wDatalen];
 		}
-		if(i== num)
+		if(num == 0)
+			dbcMsg_Rx->byRxValid = DBC_ERR_FAIL;
+		else if(i== num)
 			dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
 		else
 			dbcMsg_Rx->byRxValid = DBC_ERR_BREAK;
 	}
 }
 
-static void _dbc_rx_ack(uint8 fid,HPARA hPayload)
+static void _dbc_rx_ack(char *pToken,uint8 fid,HPARA hPayload)
 {
 	cJSON *pAck=NULL;
 
 	CHECKPTR0(dbcMsg_Rx);
 
-	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		pAck = cJSON_GetObjectItem((cJSON *)hPayload,"ack");
 		if(!cJSON_IsString(pAck))
@@ -605,14 +621,14 @@ static BOOL _dbc_GetfidName(uint8 fid,char *pName)
 	return FALSE;
 }
 
-static void _dbc_rx_getModelSch(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getModelSch(char *pToken,uint8 fid,HPARA hPayload)
 {
 	cJSON *pData,*pItem;
 	DBC_MODELSC *pRes;
 	uint32 i;
 
 	CHECKPTR0(dbcMsg_Rx);
-	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		pRes = (DBC_MODELSC *)dbcMsg_Rx->byData;
 		memset(pRes,0,sizeof(DBC_MODELSC));
@@ -633,15 +649,15 @@ static void _dbc_rx_getModelSch(uint8 fid,HPARA hPayload)
 	}
 }
 
-static void _dbc_rx_delModel(uint8 fid,HPARA hPayload)
+static void _dbc_rx_delModel(char *pToken,uint8 fid,HPARA hPayload)
 {
 
 }
-static void _dbc_rx_getModel(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getModel(char *pToken,uint8 fid,HPARA hPayload)
 {
 
 }
-static void _dbc_rx_getGuid(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getGuid(char *pToken,uint8 fid,HPARA hPayload)
 {
 	cJSON *pData,*pGuid,*pItem,*pAddr;
 	DBC_Rxguid *pRes;
@@ -649,7 +665,7 @@ static void _dbc_rx_getGuid(uint8 fid,HPARA hPayload)
 	TGuid *pGuidArray;
 
 	CHECKPTR0(dbcMsg_Rx);
-	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid))
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
 	{
 		pRes = (DBC_Rxguid*)dbcMsg_Rx->byData;
 		pData = cJSON_GetObjectItem((cJSON *)hPayload,"body");
@@ -676,147 +692,183 @@ static void _dbc_rx_getGuid(uint8 fid,HPARA hPayload)
 	}
 }
 
-static void _dbc_rx_getRegister(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getRegister(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_delRegister(uint8 fid,HPARA hPayload)
+static void _dbc_rx_delRegister(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
 #if 0
-static void _dbc_rx_setReal(uint8 fid,HPARA hPayload)
+static void _dbc_rx_setReal(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
 #endif // 0
 #if 0
-static void _dbc_rx_setFrozen(uint8 fid,HPARA hPayload)
+static void _dbc_rx_setFrozen(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
 #endif // 0
 #if 0
-static void _dbc_rx_getReal(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getReal(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
 #endif // 0
 
-static void _dbc_rx_getFrozen(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getFrozen(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
 
 #if 0
-static void _dbc_rx_setSoe(uint8 fid,HPARA hPayload)
+static void _dbc_rx_setSoe(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;	
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;	
+	}
 }
 #endif // 0
-static void _dbc_rx_getSoe(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getSoe(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_setSubEvt(uint8 fid,HPARA hPayload)
+static void _dbc_rx_setSubEvt(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_setSoeSta(uint8 fid,HPARA hPayload)
+static void _dbc_rx_setSoeSta(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_getSoeSta(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getSoeSta(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_setParam(uint8 fid,HPARA hPayload)
+static void _dbc_rx_setParam(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_getParam(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getParam(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_delParam(uint8 fid,HPARA hPayload)
+static void _dbc_rx_delParam(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_setChildModel(uint8 fid,HPARA hPayload)
+static void _dbc_rx_setChildModel(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_delChildModel(uint8 fid,HPARA hPayload)
+static void _dbc_rx_delChildModel(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
-static void _dbc_rx_getAppDev(uint8 fid,HPARA hPayload)
+static void _dbc_rx_getAppDev(char *pToken,uint8 fid,HPARA hPayload)
 {
 	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		dbcMsg_Rx->wDatalen=0;
+		dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+	}
 }
 static void _dbc_rx_repUpRegister(uint8 fid,HPARA hPayload)
 {
-	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
 }
 static void _dbc_rx_repDelRegister(uint8 fid,HPARA hPayload)
 {
-	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
 }
 static void _dbc_rx_repUpEvtRpt(uint8 fid,HPARA hPayload)
 {
-	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
 }
 static void _dbc_rx_repUpParam(uint8 fid,HPARA hPayload)
 {
-	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
 }
 static void _dbc_rx_repDelParam(uint8 fid,HPARA hPayload)
 {
-	CHECKPTR0(dbcMsg_Rx);
-	dbcMsg_Rx->wDatalen=0;
-	dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
 }
 static void _dbc_rx_getDevStatus(uint8 fid,HPARA hPayload)
 {
@@ -904,54 +956,54 @@ static void _dbc_rx_getDevStatus(uint8 fid,HPARA hPayload)
 //	返 回 值 : void
 //	参数说明 : szfid 接口功能字段 hPayLoad 数据区
 ///////////////////////////////////////////////////////////////
-static void _dbc_rx_monitor(char *szfid,HPARA hPayLoad)
+static void _dbc_rx_monitor(char *pToken,char *szfid,HPARA hPayLoad)
 {
     uint8 fid = _dbc_GetfidValue(szfid);
 
 	switch(fid)
 	{
-	case DBC_FID_ONLINE:			_dbc_rx_Online(hPayLoad);				break;
-	case DBC_FID_GET_VER:			_dbc_rx_GetVersion(fid,hPayLoad);		break;
-	case DBC_FID_SET_SUB:			_dbc_rx_SetSubscribe(fid,hPayLoad);		break;
-	case DBC_FID_NOTIFY_UPD:		_dbc_rx_NotifyUpdate(fid,hPayLoad);		break;
-    case DBC_FID_RD_DATA:			_dbc_rx_ReadData(fid,hPayLoad);			break;
-	case DBC_FID_WR_DATA:			_dbc_rx_WriteData(fid,hPayLoad);		break;
-	case DBC_FID_DEL_NORMAL_DATA:	_dbc_rx_DelNormalData(fid,hPayLoad);	break;
-	case DBC_FID_RD_REC_BEGIN:		_dbc_rx_ReadRecordBegin(fid,hPayLoad);	break;
-	case DBC_FID_RD_REC_STEP:		_dbc_rx_ReadRecordStep(fid,hPayLoad);	break;
-	case DBC_FID_RD_REC_END:		_dbc_rx_ack(fid,hPayLoad);          	break;
-	case DBC_FID_INS_REC:			_dbc_rx_ack(fid,hPayLoad);				break;
-	case DBC_FID_GET_SAVECOUNT:     _dbc_rx_GetSaveCount(fid,hPayLoad);		break;
+	case DBC_FID_ONLINE:			_dbc_rx_Online(hPayLoad);					break;
+	case DBC_FID_GET_VER:			_dbc_rx_GetVersion(pToken,fid,hPayLoad);	break;
+	case DBC_FID_SET_SUB:			_dbc_rx_SetSubscribe(pToken,fid,hPayLoad);	break;
+	case DBC_FID_NOTIFY_UPD:		_dbc_rx_NotifyUpdate(fid,hPayLoad);			break;
+    case DBC_FID_RD_DATA:			_dbc_rx_ReadData(pToken,fid,hPayLoad);		break;
+	case DBC_FID_WR_DATA:			_dbc_rx_WriteData(pToken,fid,hPayLoad);		break;
+	case DBC_FID_DEL_NORMAL_DATA:	_dbc_rx_DelNormalData(pToken,fid,hPayLoad);	break;
+	case DBC_FID_RD_REC_BEGIN:		_dbc_rx_ReadRecordBegin(pToken,fid,hPayLoad);break;
+	case DBC_FID_RD_REC_STEP:		_dbc_rx_ReadRecordStep(pToken,fid,hPayLoad);break;
+	case DBC_FID_RD_REC_END:		_dbc_rx_ack(pToken,fid,hPayLoad);          	break;
+	case DBC_FID_INS_REC:			_dbc_rx_ack(pToken,fid,hPayLoad);			break;
+	case DBC_FID_GET_SAVECOUNT:     _dbc_rx_GetSaveCount(pToken,fid,hPayLoad);	break;
 	//-------------配电业务接口-------------
-	case DBC_FID_GET_MODELSCH:		_dbc_rx_getModelSch(fid,hPayLoad);		break;
-	case DBC_FID_SET_MODEL:			_dbc_rx_ack(fid,hPayLoad);				break;
-	case DBC_FID_DEL_MODEL:			_dbc_rx_delModel(fid,hPayLoad);			break;
-	case DBC_FID_GET_MODEL:			_dbc_rx_getModel(fid,hPayLoad);			break;
-	case DBC_FID_GET_GUID:			_dbc_rx_getGuid(fid,hPayLoad);			break;
-	case DBC_FID_SET_REGISTER:		_dbc_rx_ack(fid,hPayLoad);				break;
-	case DBC_FID_GET_REGISTER:		_dbc_rx_getRegister(fid,hPayLoad);		break;
-	case DBC_FID_DEL_REGISTER:		_dbc_rx_delRegister(fid,hPayLoad);		break;
-	case DBC_FID_SET_REAL:			_dbc_rx_ack(fid,hPayLoad);				break;
-	case DBC_FID_SET_FROZEN:		_dbc_rx_ack(fid,hPayLoad);				break;
-	case DBC_FID_GET_REAL:			_dbc_rx_ack(fid,hPayLoad);				break;
-	case DBC_FID_GET_FROZEN:		_dbc_rx_getFrozen(fid,hPayLoad);		break;
-	case DBC_FID_SET_SOE:			_dbc_rx_ack(fid,hPayLoad);				break;
-	case DBC_FID_GET_SOE:			_dbc_rx_getSoe(fid,hPayLoad);			break;
-	case DBC_FID_SET_SUBEVT:		_dbc_rx_setSubEvt(fid,hPayLoad);		break;
-	case DBC_FID_SET_SOESTA:		_dbc_rx_setSoeSta(fid,hPayLoad);		break;
-	case DBC_FID_GET_SOESTA:		_dbc_rx_getSoeSta(fid,hPayLoad);		break;
-	case DBC_FID_SET_PARAM:			_dbc_rx_setParam(fid,hPayLoad);			break;
-	case DBC_FID_GET_PARAM:			_dbc_rx_getParam(fid,hPayLoad);			break;
-	case DBC_FID_DEL_PARAM:			_dbc_rx_delParam(fid,hPayLoad);			break;
-	case DBC_FID_SET_CHILDMODEL:	_dbc_rx_setChildModel(fid,hPayLoad);	break;
-	case DBC_FID_DEL_CHILDMODEL:	_dbc_rx_delChildModel(fid,hPayLoad);	break;
-	case DBC_FID_GET_APPDEV:		_dbc_rx_getAppDev(fid,hPayLoad);		break;
-	case DBC_FID_REP_UPREGISTER:	_dbc_rx_repUpRegister(fid,hPayLoad);	break;
-	case DBC_FID_REP_DELREGISTER:	_dbc_rx_repDelRegister(fid,hPayLoad);	break;
-	case DBC_FID_REP_UPEVTRPT:		_dbc_rx_repUpEvtRpt(fid,hPayLoad);		break;
-	case DBC_FID_REP_UPPARAM:		_dbc_rx_repUpParam(fid,hPayLoad);		break;
-	case DBC_FID_REP_DELPARAM:		_dbc_rx_repDelParam(fid,hPayLoad);		break;
-	case DBC_FID_GET_DEVSTATUS:     _dbc_rx_getDevStatus(fid,hPayLoad);		break; 
+	case DBC_FID_GET_MODELSCH:		_dbc_rx_getModelSch(pToken,fid,hPayLoad);	break;
+	case DBC_FID_SET_MODEL:			_dbc_rx_ack(pToken,fid,hPayLoad);			break;
+	case DBC_FID_DEL_MODEL:			_dbc_rx_delModel(pToken,fid,hPayLoad);		break;
+	case DBC_FID_GET_MODEL:			_dbc_rx_getModel(pToken,fid,hPayLoad);		break;
+	case DBC_FID_GET_GUID:			_dbc_rx_getGuid(pToken,fid,hPayLoad);		break;
+	case DBC_FID_SET_REGISTER:		_dbc_rx_ack(pToken,fid,hPayLoad);			break;
+	case DBC_FID_GET_REGISTER:		_dbc_rx_getRegister(pToken,fid,hPayLoad);	break;
+	case DBC_FID_DEL_REGISTER:		_dbc_rx_delRegister(pToken,fid,hPayLoad);	break;
+	case DBC_FID_SET_REAL:			_dbc_rx_ack(pToken,fid,hPayLoad);			break;
+	case DBC_FID_SET_FROZEN:		_dbc_rx_ack(pToken,fid,hPayLoad);			break;
+	case DBC_FID_GET_REAL:			_dbc_rx_ack(pToken,fid,hPayLoad);			break;
+	case DBC_FID_GET_FROZEN:		_dbc_rx_getFrozen(pToken,fid,hPayLoad);		break;
+	case DBC_FID_SET_SOE:			_dbc_rx_ack(pToken,fid,hPayLoad);			break;
+	case DBC_FID_GET_SOE:			_dbc_rx_getSoe(pToken,fid,hPayLoad);		break;
+	case DBC_FID_SET_SUBEVT:		_dbc_rx_setSubEvt(pToken,fid,hPayLoad);		break;
+	case DBC_FID_SET_SOESTA:		_dbc_rx_setSoeSta(pToken,fid,hPayLoad);		break;
+	case DBC_FID_GET_SOESTA:		_dbc_rx_getSoeSta(pToken,fid,hPayLoad);		break;
+	case DBC_FID_SET_PARAM:			_dbc_rx_setParam(pToken,fid,hPayLoad);		break;
+	case DBC_FID_GET_PARAM:			_dbc_rx_getParam(pToken,fid,hPayLoad);		break;
+	case DBC_FID_DEL_PARAM:			_dbc_rx_delParam(pToken,fid,hPayLoad);		break;
+	case DBC_FID_SET_CHILDMODEL:	_dbc_rx_setChildModel(pToken,fid,hPayLoad);	break;
+	case DBC_FID_DEL_CHILDMODEL:	_dbc_rx_delChildModel(pToken,fid,hPayLoad);	break;
+	case DBC_FID_GET_APPDEV:		_dbc_rx_getAppDev(pToken,fid,hPayLoad);		break;
+	case DBC_FID_REP_UPREGISTER:	_dbc_rx_repUpRegister(fid,hPayLoad);		break;
+	case DBC_FID_REP_DELREGISTER:	_dbc_rx_repDelRegister(fid,hPayLoad);		break;
+	case DBC_FID_REP_UPEVTRPT:		_dbc_rx_repUpEvtRpt(fid,hPayLoad);			break;
+	case DBC_FID_REP_UPPARAM:		_dbc_rx_repUpParam(fid,hPayLoad);			break;
+	case DBC_FID_REP_DELPARAM:		_dbc_rx_repDelParam(fid,hPayLoad);			break;
+	case DBC_FID_GET_DEVSTATUS:     _dbc_rx_getDevStatus(fid,hPayLoad);			break; 
 	}
 }
 
@@ -984,7 +1036,7 @@ static void dbcMsg_CallBack(char *topic, void *payload, uint32 payloadlen)
 	pItem = cJSON_GetObjectItem(pRoot,"token");
 	if(!cJSON_IsString(pItem))
 		goto _exit;
-	_dbc_rx_monitor(parse[4],pRoot);
+	_dbc_rx_monitor(pItem->valuestring,parse[4],pRoot);
 _exit:
 	if(parse)
 	{
@@ -1061,6 +1113,7 @@ static uint8 _dbc_req_Information(TDBCJsnHead *pHead,cJSON *pRoot,uint32 dwMaxDe
 	dbcMsg_Rx->byRxValid	= DBC_ERR_NULL;
 	dbcMsg_Rx->byFid = pHead->nfid;
 	dbcMsg_Rx->wDatalen = 0;
+	memcpy(dbcMsg_Rx->token,pHead->jsn_token.szToken,MQTT_TOKEN_LEN);
 	memset(dbcMsg_Rx->byData,0,sizeof(dbcMsg_Rx->byData));
 
     _dbc_mqtt_PushMessage(pHead,pRoot);

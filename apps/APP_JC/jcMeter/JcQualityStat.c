@@ -183,7 +183,6 @@ tQUALITYSTATINFO *pDayStat;
 tQUALITYSTATINFO *pMonStat;
 TQualityEve *pQualityEve;
 TQuality *pQuality;
-tCsgArd_43 tArd;
 	
 	if (MyQualityStat.dwLastSaveTime == 0)
 		MyQualityStat.dwLastSaveTime = (uint32)(sec_now/86400*86400);
@@ -255,41 +254,72 @@ tCsgArd_43 tArd;
 		else
 		{
 			pQualityEve = &pQuality->QualityEve[pQuality->byRptr%ArraySize(pQuality->QualityEve)];
-
-			if (pQualityEve->wDuration >= 0xEE60)
-			{
-				pDayStat = NULL;
-				pMonStat = NULL;
-//				app_Trace("暂态故障持续时间大于60秒不做统计:%u",pQualityEve->byPh);
-			}
-			else
-			{
-				pDayStat = &MyQualityStat.tVolDownDayStat[pQualityEve->byPh];
-				pMonStat = &MyQualityStat.tVolDownMonStat[pQualityEve->byPh];				
-			}
-
-			tArd.Durationpe = pQualityEve->wDuration;
-			tArd.Vol = pQualityEve->wValue;
-			tArd.Back = pQualityEve->wBack;
-			memcpy(&tArd.OccData,&pQualityEve->OccData,sizeof(tArd.OccData));
-			memcpy(&tArd.RecData,&pQualityEve->RecData,sizeof(tArd.RecData));
-			memcpy(tArd.OccWave,pQualityEve->OccWave,sizeof(tArd.OccWave));
-			memcpy(tArd.RecWave,pQualityEve->RecWave,sizeof(tArd.RecWave));
-
 			if (HIWORD(pQualityEve->dwOAD) == OI_G_EVT_U_DOWN)
 			{
+				tCsgArd_43 tArd;
+
+				tArd.Durationpe = pQualityEve->wDuration;
+				tArd.Vol = pQualityEve->wValue;
+				tArd.Back = pQualityEve->wBack;
 				tArd.Type = 0x01;
-				WriteQualityAlarm(pQualityEve->nTimeMs,(uint32)(0xE2000085+pQualityEve->byPh),0x5A,&tArd);							
+				memcpy(&tArd.OccData,&pQualityEve->OccData,sizeof(tArd.OccData));
+				memcpy(&tArd.RecData,&pQualityEve->RecData,sizeof(tArd.RecData));
+				memcpy(tArd.OccWave,pQualityEve->OccWave,sizeof(tArd.OccWave));
+				memcpy(tArd.RecWave,pQualityEve->RecWave,sizeof(tArd.RecWave));
+				
+				WriteQualityAlarm(pQualityEve->nTimeMs,(uint32)(0xE2000085+pQualityEve->byPh),0x5A,&tArd);
+				
+				if (pQualityEve->wDuration >= 0xEE60)
+				{
+					pDayStat = NULL;
+					pMonStat = NULL;					
+				}
+				else
+				{
+					pDayStat = &MyQualityStat.tVolDownDayStat[pQualityEve->byPh];
+					pMonStat = &MyQualityStat.tVolDownMonStat[pQualityEve->byPh];					
+				}
 			}
 			else if (HIWORD(pQualityEve->dwOAD) == OI_G_EVT_U_UP)
 			{
+				tCsgArd_20 tArd;
+
+				tArd.Durationpe = pQualityEve->wDuration;
 				tArd.Type = 0x02;
-				WriteQualityAlarm(pQualityEve->nTimeMs,(uint32)(0xE2000085+pQualityEve->byPh),0x5A,&tArd);	
+				tArd.Vol = pQualityEve->wValue;
+
+				WriteQualityAlarm(pQualityEve->nTimeMs,(uint32)(0xE2000081+pQualityEve->byPh),0x5A,&tArd);
+
+				if (pQualityEve->wDuration >= 0xEE60)
+				{
+					pDayStat = NULL;
+					pMonStat = NULL;					
+				}
+				else
+				{
+					pDayStat = &MyQualityStat.tVolUpDayStat[pQualityEve->byPh];
+					pMonStat = &MyQualityStat.tVolUpMonStat[pQualityEve->byPh];
+				}
 			}
 			else if (HIWORD(pQualityEve->dwOAD) == OI_G_EVT_U_BREAK)
 			{
+				tCsgArd_20 tArd;
+
+				tArd.Durationpe = pQualityEve->wDuration;
 				tArd.Type = 0x03;
-				WriteQualityAlarm(pQualityEve->nTimeMs,(uint32)(0xE2000085+pQualityEve->byPh),0x5A,&tArd);
+				tArd.Vol = pQualityEve->wValue;
+				WriteQualityAlarm(pQualityEve->nTimeMs,(uint32)(0xE2000081+pQualityEve->byPh),0x5A,&tArd);
+
+				if (pQualityEve->wDuration >= 0xEE60)
+				{
+					pDayStat = NULL;
+					pMonStat = NULL;					
+				}
+				else
+				{
+					pDayStat = &MyQualityStat.tVolBreakDayStat[pQualityEve->byPh];
+					pMonStat = &MyQualityStat.tVolBreakMonStat[pQualityEve->byPh];
+				}
 			}
 			else
 			{

@@ -18,6 +18,7 @@
 #if(MOS_LINUX)
 #include <unistd.h>
 #endif
+#include <math.h>
 
 TVars gVars;
 TUsrCfg_6203 gUsrCfg;
@@ -394,6 +395,27 @@ int32 Cur[PH_NUM];
 	Set_Data_To_JC_Dbase(JC_DBASE_MMXU_CUR_INTx3, (void *)Cur, sizeof(Cur));
 }
 
+static void _recv_rn2026_cur_seq_data(uint8 *data)
+{
+uint8 *p = data;
+uint8 i;
+int32 lVal;
+int32 Cur[SEQUENCE_MAX];
+
+	if(*p++ != dt_array)
+		return ;
+	if(*p++ != SEQUENCE_MAX)
+		return ;
+	for(i=0;i<SEQUENCE_MAX;i++)
+	{
+		if(*p++ != dt_double_long)
+			return ;
+		p += gdw698Buf_double_long(p, (int32 *)&lVal, TD12);
+		Cur[i] = lVal;
+	}
+	Set_Data_To_JC_Dbase(JC_DBASE_MMXU_CUR_SEQ_INTx3, (void *)Cur, sizeof(Cur));
+}
+
 static void _recv_rn2026_cur_IN_data(uint8 *data)
 {
 uint8 *p = data;
@@ -537,12 +559,48 @@ uint16 Ang_UI[PH_NUM];
 	Set_Data_To_JC_Dbase(JC_DBASE_MMXU_ANG_UI_WORDx3, (void *)Ang_UI, sizeof(Ang_UI));
 }
 
+/*
+	通过有功、视在功率倒推出功率因数
+*/
+float Calc_PF_Val_By_PS(float P, float Q, float S)
+{
+	float P_abs;
+    float PF;
+    int PF_diff_D3;
+
+	P_abs = (P < 0) ? (P * -1) : P;
+
+	if(S < P_abs)
+	{
+		S = (float)sqrt(P * P + Q * Q);
+	}
+	/* 视在功率过小 */
+	if(S < 0.1f)    //起动功率
+	{
+		return 1.0f;
+	}
+	else
+	{
+        PF = P / S;
+        PF_diff_D3 = (int)(PF * 1000);
+        if((PF_diff_D3 < 2) && (PF_diff_D3 > -2))
+        {
+            PF = 0;
+        }
+        return PF;
+	}
+}
+
+
 static void _recv_rn2026_Cos_data(uint8 *data)
 {
 uint8 *p = data;
 uint8 i;
 int16 sVal;
 int16 Cos[PH_NUM+1];
+int32 P[PH_NUM+1];
+int32 Q[PH_NUM+1];
+int32 S[PH_NUM+1];
 
 	if(*p++ != dt_array)
 		return ;
@@ -554,6 +612,16 @@ int16 Cos[PH_NUM+1];
 			return ;
 		p += gdw698Buf_long(p, &sVal, TD12);
 		Cos[ph_remap[i]] = sVal;
+        /*增加功率因数归零防护*/
+		if(Cos[ph_remap[i]] == 0)
+        {
+            Get_Data_From_JC_Dbase(JC_DBASE_MMXU_P_INTx4, (void *)P, NULL);
+            Get_Data_From_JC_Dbase(JC_DBASE_MMXU_Q_INTx4, (void *)Q, NULL);
+            Get_Data_From_JC_Dbase(JC_DBASE_MMXU_S_INTx4, (void *)S, NULL);
+            Cos[ph_remap[i]] = (SHORT)(Calc_PF_Val_By_PS((float)P[ph_remap[i]] / PQS_Point,
+					(float)Q[ph_remap[i]] / PQS_Point,
+					(float)S[ph_remap[i]] / PQS_Point) * PF_Point);
+        }
 	}
 	Set_Data_To_JC_Dbase(JC_DBASE_MMXU_PF_SHORTx4, (void *)Cos, sizeof(Cos));
 }
@@ -1168,6 +1236,28 @@ int32 Harm_I_percent[HAMONIC_ANYSIS_NUM]={0};
 		Harm_I_percent[i] = sVal;
 	}
 	Set_Data_To_JC_Dbase(JC_DBASE_HARM_IA_Harm_INTx41, (void *)Harm_I_percent, sizeof(Harm_I_percent));
+}
+
+static void recv_rn2026_harmP_data(uint8 attr,uint8 *data)
+{
+uint8 *p = data;
+uint8 i,num;
+int32 sVal;
+int32 Harm_P[HAMONIC_ANYSIS_NUM]={0};
+
+	if(*p++ != dt_array)
+		return ;
+	num	= *p++;
+	for(i=0;i<num;i++)
+	{
+		if(*p++ != dt_double_long)
+			return ;
+		p += gdw698Buf_double_long(p, &sVal, TD12);						//0.0001W
+		if(i>=HAMONIC_ANYSIS_NUM)
+			continue;
+		Harm_P[i] = (int32)(sVal/1000);									//0.1W
+	}
+	Set_Data_To_JC_Dbase((uint8)(JC_DBASE_HARM_PA_Harm_INTx41+attr-2), (void *)Harm_P, sizeof(Harm_P));
 }
 
 static void recv_rn2026_harmcurB_Ratio_data(uint8 *data)
@@ -1931,7 +2021,7 @@ TTime tTime;
 */
 static uint16 _make_698_down_apdu_get_mmxu(HPARA pDat)
 {
-const uint32 OAD_list[]={OAD_G_VOL,OAD_USR_U_SEQ,OAD_USR_LINE_VOL,OAD_G_CUR,OAD_G_CUR_IN,OAD_G_CUR_ZERO,OAD_G_AngU,OAD_G_AngI,
+const uint32 OAD_list[]={OAD_G_VOL,OAD_USR_U_SEQ,OAD_USR_LINE_VOL,OAD_G_CUR,OAD_USR_I_SEQ,OAD_G_CUR_IN,OAD_G_CUR_ZERO,OAD_G_AngU,OAD_G_AngI,
 	                     OAD_G_AngUI,OAD_G_HZ,OAD_G_TEMP,OAD_G_METERWORD,OAD_G_U_UNBALANCE,OAD_G_I_UNBALANCE,OAD_G_LOADRATIO,
 	                     OAD_G_AHOUR,OAD_G_COS,OAD_G_P,OAD_G_Q,OAD_G_S,OAD_G_BATV,OAD_G_LOOP_Status,OAD_USR_UNBALANCE_ZERO,
 						OAD_USR_U_DIFF,OAD_USR_Hz_DIFF,OAD_G_P_PERMIN,OAD_USR_U_AUX};
@@ -1986,6 +2076,7 @@ uint32 i, num;
 				case OAD_USR_U_SEQ: _recv_rn2026_vol_seq_data(p);	break;
 				case OAD_USR_LINE_VOL:_recv_rn2026_vol_line_data(p);	break;
 				case OAD_G_CUR:		_recv_rn2026_cur_data(p);	break;
+				case OAD_USR_I_SEQ:	_recv_rn2026_cur_seq_data(p);	break;
 				case OAD_G_CUR_IN:	_recv_rn2026_cur_IN_data(p);break;
 				case OAD_G_CUR_ZERO: _recv_rn2026_cur_ZERO_data(p);break;
 				case OAD_G_AngU:	_recv_rn2026_AngU_data(p);	break;
@@ -2226,6 +2317,72 @@ uint32 i, num;
 				case OAD_G_HARM_curC:	recv_rn2026_harmcurC_Ratio_data(p);		break;
 				case OAD_USR_THD_I:     recv_rn2026_THD_I_Ratio_data(p);        break;
 				default:	break;
+				}
+				p += objGetDataLen(p[0], &p[1], MAX_NUM_NEST) + 1;
+			}
+			else//跳过错误码
+				p++;
+		}
+		return (uint16)(p - (uint8 *)pDat);
+	}
+}
+
+/*	获取谐波有功功率类数据 */
+static uint16 _make_698_down_apdu_get_harmP(HPARA pDat)
+{
+const uint32 OAD_list[]={OAD_G_HARM_PA,OAD_G_HARM_PB,OAD_G_HARM_PC};
+uint8 *p = (uint8 *)pDat;
+uint8 i;
+uint8 num;
+
+	*p++ = GET_Request;
+	*p++ = 2;				//设置多个对象
+	*p++ = 0; //PIID
+	num = ArraySize(OAD_list);
+	*p++ = num;
+	for(i=0;i<num;i++)
+	{
+		p += gdw698buf_OAD(p, (uint32 *)&OAD_list[i] , TD21);
+	}
+	return (uint16)(p - (uint8 *)pDat);
+}
+
+static uint16 _recv_698_up_apdu_get_harmP(HPARA pDat, uint16 len)
+{
+uint8 *p = (uint8 *)pDat;
+uint8 choice;
+uint32 OAD;
+uint32 i, num;
+
+	if(*p++ != GET_Response)
+	{
+		return len;
+	}
+	choice = *p++;
+	if(choice == 1)
+	{
+		Trace("ASSERT : choice error!");
+		return len;
+	}
+	else
+	{
+		p += 1;		//PIID
+		p += gdw698Buf_Num(p, &num, TD12);
+		for(i=0;i<num;i++)
+		{
+			p += gdw698buf_OAD(p, &OAD, TD12);
+			choice = *p++;
+			if(choice == 1)
+			{	/* 有数据 */
+				switch (OAD)
+				{
+				case OAD_G_HARM_PA:
+				case OAD_G_HARM_PB:
+				case OAD_G_HARM_PC:
+					recv_rn2026_harmP_data(LHBYTE(OAD),p);		
+					break;
+				default:	
+					break;
 				}
 				p += objGetDataLen(p[0], &p[1], MAX_NUM_NEST) + 1;
 			}
@@ -3809,6 +3966,12 @@ uint8 meg645=TRUE;
 				pApp->jc_tr.pMakeApduDown = _make_698_down_apdu_get_harmI2;
 				pApp->jc_tr.pProApduUp = _recv_698_up_apdu_get_harmI2;
 			}
+			else if(GetDot(pApp->Flag,JC_FLAG_GET_HARMP,JC_FLAG_MAX))
+			{
+				pApp->DotNo	= JC_FLAG_GET_HARMP;
+				pApp->jc_tr.pMakeApduDown = _make_698_down_apdu_get_harmP;
+				pApp->jc_tr.pProApduUp = _recv_698_up_apdu_get_harmP;
+			}
 			else if (GetDot(pApp->Flag,JC_FLAG_GET_FLICKER,JC_FLAG_MAX))
 			{
 				pApp->DotNo	= JC_FLAG_GET_FLICKER;
@@ -3828,6 +3991,7 @@ uint8 meg645=TRUE;
 					SetDot(pApp->Flag, JC_FLAG_GET_HARMU, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_HARMI1, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_HARMI2, JC_FLAG_MAX);
+					SetDot(pApp->Flag, JC_FLAG_GET_HARMP, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_ENG_NORMAL1, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_ENG_NORMAL2, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_ENG_NORMAL3, JC_FLAG_MAX);
@@ -3965,7 +4129,7 @@ uint8 meg645=TRUE;
 										pApp->byMaxRetryNum = 2;
 										pApp->byStep = 0xFF;
 										pApp->dwWaveCnt = pApp->dwRunCount;
-//										app_Trace("Satrt Get Wave");
+//										app_Trace("Start Get Wave");
 									}
 								}
 							}

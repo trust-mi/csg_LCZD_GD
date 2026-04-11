@@ -186,7 +186,15 @@ uint8 next=0;
 								MoveNext(&shBaseUp,ATE_UNIT_ID,0);
 								
 								pCsgAlm = (TCsgAlm *)pBuf;
-								Sec2Time(pCsgAlm->Head.dwTime+1,&tStart);
+								if((LLBYTE(DUId.dwDI) == 0x81) || (LLBYTE(DUId.dwDI) == 0x82) ||(LLBYTE(DUId.dwDI) == 0x83)\
+									|| (LLBYTE(DUId.dwDI) == 0x85) || (LLBYTE(DUId.dwDI) == 0x86) ||(LLBYTE(DUId.dwDI) == 0x87))
+								{
+									MSec2Time(pCsgAlm->Head.nTimeMs+1000,&tStart);
+								}
+								else
+								{
+									Sec2Time(pCsgAlm->Head.dwTime+1,&tStart);
+								} 
 								Alm2Buf(pCsgAlm,(uint8*)Data(&shBaseUp));
 								if(DUId.dwDI == 0xE200004C)
 									SetAttachSize(pCsgAlm->Ard.Ard22.byNum*sizeof(TSMeter));

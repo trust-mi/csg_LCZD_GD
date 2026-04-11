@@ -46,7 +46,7 @@ void GetRatedCurVol(uint16 wMPNo,int32 *pNV,uint32 * pNA)
 			*pNV = gVars.ACSCfg.byStdVolt*10;
 		if(pNA)
 		{
-#if(MUSER == MAR_GUI_ZHOU)
+#if((MUSER == MAR_GUI_ZHOU) && (APP_SEL == APP_FK))
 		*pNA = 5000;
 #else
 		*pNA = 1000;
@@ -64,7 +64,7 @@ void GetRatedCurVol(uint16 wMPNo,int32 *pNV,uint32 * pNA)
 		if (pNA)
 		{
 			*pNA = csg_mp_GetRatedCurrent(wMPNo);
-#if(MUSER == MAR_GUI_ZHOU)
+#if((MUSER == MAR_GUI_ZHOU) && (APP_SEL == APP_FK))
 			DEFAULT_VALUE(*pNA,5000);
 #else
 			DEFAULT_VALUE(*pNA,1000);
@@ -653,7 +653,7 @@ void MeterFail(uint16 wMPNo)
 //	返 回 值 : void
 //	参数说明 : uint16 wMPNo
 ///////////////////////////////////////////////////////////////
-void mpCommErr(uint16 wMPNo,uint32 *pdwTime)
+void mpCommErr(uint16 wMPNo,uint32 *pdwTime,BOOL flag)
 {
 	TMPSData *p=gMPSData;
 	TMPStatusEx *pMPStatus=&p->mpStatusEx[wMPNo];
@@ -695,7 +695,7 @@ void mpCommErr(uint16 wMPNo,uint32 *pdwTime)
 	if(dwTime < dwMaxTime)
 		return;
 	
-//	if( !csg_mp_IsZBPort(wMPNo) )
+	if (flag)
 	{
 		MeterFail(wMPNo);
 		pMPStatus->dwYXFlag |= (BIT30|BIT31);
@@ -726,7 +726,7 @@ void mpCommErrDaemon(uint16 wMPNo)
 	if(GetSec() < p->mpDataEx2[wMPNo].dwLastOKTime)
 		p->mpDataEx2[wMPNo].dwLastOKTime = GetSec();
 	dwTime = GetSec()-p->mpDataEx2[wMPNo].dwLastOKTime;
-	mpCommErr(wMPNo,&dwMaxTime);
+	mpCommErr(wMPNo,&dwMaxTime,FALSE);
 	if(dwTime < dwMaxTime)
 	{
 		if ((p->mpDataEx2[wMPNo].OldTxNum == p->mpDataEx2[wMPNo].TxNum)&&(p->mpDataEx2[wMPNo].TxNum!=0))

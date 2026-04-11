@@ -474,6 +474,7 @@ void mpWriteAI(uint16 wMPNo,uint32 dwNo,int32 nAI);
 BOOL mpReadAI(uint16 wMPNo,uint32 dwNo,int32 *pAI);
 
 BOOL mpReadXB(uint16 wMPNo,uint32 dwDI,uint16 *pHarm);
+BOOL mpReadHarmP(uint16 wMPNo,uint32 dwDI,int32 *pHarm);
 BOOL mpReadDMXB(uint16 wMPNo,uint8 byType,uint32 dwNo,int32 *pnAI);
 BOOL mpProxyData(uint16 wMPNo,uint32 oad,HPARA hData,uint8 num);
 
@@ -503,7 +504,7 @@ void mpEventDaemon(uint16 wMPNo);
 void mpPowerOnInit(void);
 uint16 mpGetIUnbal(uint16 wMPNo);
 uint16 mpGetVUnbal(uint16 wMPNo);
-void mpCommErr(uint16 wMPNo,uint32 *dwTime);
+void mpCommErr(uint16 wMPNo,uint32 *pdwTime,BOOL flag);
 void mpDataNvRam2File(void);
 void mpInitHData(void);
 void mpSaveData(uint32 dwTimeNew);
@@ -702,6 +703,12 @@ extern HPARA _PV_Hisbuf;
 #define MTP_QUALITY_STAT	   126          //电能质量统计
 #define	MTP_HOUR_DD			   127			//整点冻结
 
+//云南光伏
+#define MTP_RR_VOL_PV		   130			//逆变器电压块
+#define MTP_RR_CUR_PV          131          //逆变器电流块
+#define MTP_RR_PWR_PV		   132			//逆变器功率块
+#define MTP_RR_PF_PV		   133	        //逆变器功率因数块
+#define MTP_RR_YC_PV		   134	        //逆变器遥测数据块
 
 #define	MT_MP					1			//模块类型
 #define	MT_GRP					2

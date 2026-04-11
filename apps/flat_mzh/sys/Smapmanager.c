@@ -517,6 +517,7 @@ static BOOL _mapm_req_information(TMAPJsnHead *pHead,cJSON *pRoot,uint32 dwMaxDe
 	mapMsg_Rx->byRxValid	= 0;
 	mapMsg_Rx->byFid = pHead->nfid;
 	mapMsg_Rx->wDatalen = 0;
+	memset(mapMsg_Rx->byData,0,sizeof(mapMsg_Rx->byData));
     _mapm_mqtt_PushMessage(pHead,pRoot);
 
 	while (dwMaxDelay>TIMER_LOOP)

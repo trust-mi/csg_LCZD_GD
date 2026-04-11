@@ -50,9 +50,9 @@
 //	宏 名 称 : APP_SEL
 //	功    能 : 选择用户类型
 ///////////////////////////////////////////////////////////////
-#define MUSER                   MAR_GUANG_DONG
+#define MUSER                   MAR_YUN_NAN
 
-#define	APP_SEL					APP_FK //.APP_FK//.     /* !!! must choose !!! */
+#define	APP_SEL					APP_STTU //.APP_FK//.     /* !!! must choose !!! */
 
 //现阶段同一款产品不涉及两个平台，此处暂时使用产品型号，强制规整以下类型
 #if(APP_SEL == APP_STTU)		//台区终端
@@ -63,7 +63,7 @@
 	#define SYSOS_TYPE			SYSOS_SILU				/* !!! must choose !!! */
 #endif
 
-#define ORDINARY_TASK           YES						//普通任务是否启用
+#define ORDINARY_TASK           NO						//普通任务是否启用
 //-----------------------------------------------------------
 //-规约版本选择
 //-----------------------------------------------------------
@@ -81,12 +81,12 @@
 #endif
 /********* 广东 *********/
 #if(MUSER == MAR_GUANG_DONG)
-#define FUNC_CURVE_REPORT       //曲线补上送
+	#define FUNC_CURVE_REPORT       //曲线补上送
 #endif
 /********* 广州 *********/
 #if(MUSER == MAR_GUANG_ZHOU)
-#define FUNC_CURVE_REPORT       //曲线补上送
-#define FUNC_MINUTE_CJ          //分钟采集
+	#define FUNC_CURVE_REPORT       //曲线补上送
+	#define FUNC_MINUTE_CJ          //分钟采集
 #endif
 
 #if(APP_SEL == APP_STTU)
@@ -94,7 +94,9 @@
 //#define PEE_DEEP_APP			//电鸿深化应用
 #endif
 
-
+#if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_STTU))
+#define PV_CTRL					//云南光伏
+#endif
 //-----------------------------------------------------------
 //-厂商编码
 //-----------------------------------------------------------
@@ -122,7 +124,7 @@
 #define APP_NAME				"sys."APP_BASE
 
 //app内部SV01.000
-#define APP_VERSION				"010030"
+#define APP_VERSION				"010040"
 #define HADVER					"010000"
 #define APP_VERSION_CSG			"V1.0.0"
 //配置文件

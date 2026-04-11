@@ -183,6 +183,8 @@ typedef union _pDI{
 	DIpDeclare(E3010003);			//FD3
 	DIpDeclare(E3010004);			//FD4
 	DIpDeclare(E3010005);			//FD5
+	DIpDeclare(E3010007_DW);		//FD7
+	DIpDeclare(E3010008_DW);		//FD8
 //10
 	DIpDeclare(E3020001dwn);
 	DIpDeclare(E3020001up);

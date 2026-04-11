@@ -848,6 +848,10 @@ SOURCE=.\lcd\HPLC\HPLCExportData.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\lcd\HPLC\HPLCMinCurvCfg.c
+# End Source File
+# Begin Source File
+
 SOURCE=.\lcd\HPLC\HPLCModAssetManage.c
 # End Source File
 # Begin Source File

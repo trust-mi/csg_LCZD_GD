@@ -34,7 +34,7 @@ void updata_safeMonitor(uint8 type,uint16 port,uint8 data,uint32 dealTime,BOOL b
 
 uint8 check_ip_format(char *ip_str);
 void show_ddPoint(char *showInfo,uint8 infoSize,char *pHead,uint64 value,uint8 valuePoint,uint8 showPonit,BOOL bValid);
-
+void show_xlInfo(char *showInfo,uint8 infoSize,char *pHead,uint32 dwValue,TTime time,BOOL bValid);
 HPARA pGet_json_file(char *patch);
 BOOL check_file_back(BOOL IsSet,char *name);
 char *get_terCfg_patch(BOOL bMain);

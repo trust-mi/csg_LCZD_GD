@@ -257,8 +257,8 @@ TTime tTime;
 #if(MOS_LINUX)
 	init_698UDPUP();
 #endif
-	//6、启动CMTD打包进程
-	init_CMTD();
+	//6、故障录波文件处理
+	init_WaveRec();
 	//7、退出时需要保留的数据
 	AddExitHookList(&s_exit_reserve_Data);
 	Trace("JC application start OK!!!");

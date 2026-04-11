@@ -297,7 +297,7 @@ static BOOL csg_dbasebuf_mm_current(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *p
 		if (pBuf[tmp ++] != dt_double_long)
 			errcnt++;
 		tmp += gdw698Buf_double_long(&pBuf[tmp],&nTmp,TD12);
-		pdsu->dcmmt.maxcurrent = (uint32)(nTmp ? nTmp : (0 - nTmp));
+		pdsu->dcmmt.maxcurrent = (uint32)((nTmp > 0)? nTmp : (0 - nTmp));
 
 		if (pBuf[tmp ++] != dt_double_long_unsigned)
 			errcnt++;
@@ -306,7 +306,7 @@ static BOOL csg_dbasebuf_mm_current(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *p
 		if (pBuf[tmp ++] != dt_double_long)
 			errcnt++;
 		tmp += gdw698Buf_double_long(&pBuf[tmp],&nTmp,TD12);
-		pdsu->dcmmt.mincurrent = (uint32)(nTmp ? nTmp : (0 - nTmp));
+		pdsu->dcmmt.mincurrent = (uint32)((nTmp > 0)? nTmp : (0 - nTmp));
 
 		if (pBuf[tmp ++] != dt_double_long_unsigned)
 			errcnt++;
@@ -334,7 +334,7 @@ static BOOL csg_dbasebuf_mm_factor(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pd
 		if (pBuf[tmp ++] != dt_long)
 			errcnt++;
 		tmp += gdw698Buf_long(&pBuf[tmp],&sTmp,TD12);
-		pdsu->dcmmt.maxcurrent = (uint16)(sTmp ? sTmp : (0 - sTmp));
+		pdsu->dcmmt.maxcurrent = (uint16)((sTmp>0) ? sTmp : (0 - sTmp));
 
 		if (pBuf[tmp ++] != dt_double_long_unsigned)
 			errcnt++;
@@ -343,7 +343,7 @@ static BOOL csg_dbasebuf_mm_factor(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pd
 		if (pBuf[tmp ++] != dt_long)
 			errcnt++;
 		tmp += gdw698Buf_long(&pBuf[tmp],&sTmp,TD12);
-		pdsu->dcmmt.mincurrent = (uint16)(sTmp ? sTmp : (0 - sTmp));
+		pdsu->dcmmt.mincurrent = (uint16)((sTmp>0) ? sTmp : (0 - sTmp));
 
 		if (pBuf[tmp ++] != dt_double_long_unsigned)
 			errcnt++;
@@ -588,6 +588,93 @@ static void csg_dbasebuf_xl(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
 		}
 	}
 }
+
+#ifdef	PV_CTRL
+static void csg_dbasebuf_voltage_pv(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
+{
+	int i,j;
+	uint16 len;
+	uint8 datBuf[512];
+	
+	for(i=0; i<(pBuf[1]/3); i++)
+	{//逆变器数量
+		for(j=0; j<3; j++)
+		{//ABC三相
+			memset(datBuf,0,sizeof(datBuf));
+			if(!get_X_data_of_buf(pBuf,(uint8)(3*i+j+1),datBuf,&len))
+				continue;
+			if(datBuf[0] != dt_long_unsigned)
+				continue;
+			gdw698Buf_long_unsigned(&datBuf[1],(uint16*)&pdsu->dvt_gf.vol_val[i][j],TD12);
+		}
+		pdsu->dvt_gf.validflag |= (1<<i);
+	}
+}
+
+static void csg_dbasebuf_current_pv(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
+{
+	int i,j;
+	uint16 len;
+	uint8 datBuf[512];
+	
+	for(i=0; i<(pBuf[1]/3); i++)
+	{
+		for(j=0; j<3; j++)
+		{
+			memset(datBuf,0,sizeof(datBuf));
+			if(!get_X_data_of_buf(pBuf,(uint8)(3*i+j+1),datBuf,&len))
+				continue;
+			if(datBuf[0] != dt_double_long)
+				continue;
+			gdw698Buf_double_long(&datBuf[1],&pdsu->dct_gf.curr_val[i][j],TD12);
+		}
+		pdsu->dct_gf.validflag |= (1<<i);
+	}
+}
+
+static void csg_dbasebuf_power_pv(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
+{
+	int i,j;
+	uint16 len;
+	uint8 datBuf[512];
+	
+	for(i=0; i<(pBuf[1]/4); i++)
+	{
+		for(j=0; j<4; j++)
+		{
+			memset(datBuf,0,sizeof(datBuf));
+			if(!get_X_data_of_buf(pBuf,(uint8)(4*i+j+1),datBuf,&len))
+				continue;
+			if(datBuf[0] != dt_double_long)
+				continue;
+			gdw698Buf_double_long(&datBuf[1],&pdsu->dpt_gf.pwr_val[i][j],TD12);
+		}
+		pdsu->dpt_gf.validflag |= (1<<i);
+	}
+}
+
+static void csg_dbasebuf_factor_pv(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
+{
+	int i,j;
+	uint16 len;
+	short stmp;
+	uint8 datBuf[512];
+	
+	for(i=0; i<(pBuf[1]/4); i++)
+	{
+		for(j=0; j<4; j++)
+		{
+			memset(datBuf,0,sizeof(datBuf));
+			if(!get_X_data_of_buf(pBuf,(uint8)(4*i+j+1),datBuf,&len))
+				continue;
+			if(datBuf[0] != dt_long)
+				continue;
+			gdw698Buf_long(&datBuf[1],&pdsu->dft_gf.factor_val[i][j],TD12);
+		}
+		pdsu->dft_gf.validflag |= (1<<i);
+	}
+}
+#endif
 
 static void csg_dbasebuf_voltage(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
 {
@@ -1206,6 +1293,20 @@ void csg_dbasebuf_2_structdata(uint8 byType,uint8 *pBuf,uint32 datalen,HPARA hDa
 		case MTP_METSTAT:
             csg_dbasebuf_metstatus(pBuf,datalen,pdsu);
 			break;
+#ifdef	PV_CTRL
+		case MTP_RR_VOL_PV://云南光伏
+			csg_dbasebuf_voltage_pv(pBuf,datalen,pdsu);
+			break;
+		case MTP_RR_CUR_PV:
+			csg_dbasebuf_current_pv(pBuf,datalen,pdsu);
+			break;
+		case MTP_RR_PWR_PV:
+			csg_dbasebuf_power_pv(pBuf,datalen,pdsu);
+			break;
+		case MTP_RR_PF_PV:
+			csg_dbasebuf_factor_pv(pBuf,datalen,pdsu);
+			break;
+#endif
 		default:
 			break;
 		}
@@ -1371,6 +1472,21 @@ BOOL mpReadCurvData(uint16 wMPNo,uint8 byType,TTime *pTime,uint32 dwID,HPARA hDa
 	if(pBuf)
 	{
 		csg_dbasebuf_2_structdata(byType,pBuf,len,hData);
+#if (MUSER != MAR_HAI_NAN)
+		//交采相位曲线正向序，特殊处理
+		if ((dwID == 0x0207FF00) && (wMPNo==0))
+		{
+			DATA_SET_UNION *pdsu=(DATA_SET_UNION*)hData;
+			if (pdsu->dpht.validflag  & (1<<1))
+			{
+				pdsu->dpht.ph_vale[1] =  (uint16)(3600-pdsu->dpht.ph_vale[1]);	//转为逆向序
+			}
+			if (pdsu->dpht.validflag  & (1<<2))
+			{
+				pdsu->dpht.ph_vale[2] =  (uint16)(3600-pdsu->dpht.ph_vale[2]);	//转为逆向序
+			}
+		}
+#endif
 		return TRUE;
 	}
 	return FALSE;

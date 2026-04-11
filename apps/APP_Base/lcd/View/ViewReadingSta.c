@@ -44,7 +44,7 @@ static void OnPaint(HPARA hPara,int nPage)
 	switch(nPage)
 	{
 	case 0:	
-	case 1:		_showStat(nPage);	break;
+	case 1:		_showStat((uint8)(nPage));	break;
 	default:	return;
 	}
 }

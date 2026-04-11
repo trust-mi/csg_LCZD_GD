@@ -75,16 +75,24 @@ static void _module_freshInfo(uint8 index,HPARA hInfo)
 		}
 		if((bChange)&&CSGAlmIsCheck(0x62))
 		{//生成事件
-			MODULE_SLOT_T2 mInfos[5]={0};
+			MODULE_SLOT_T2 mInfos[5];
 			uint8 i;
 
+            memset(mInfos,0,sizeof(MODULE_SLOT_T2)*5);
 			for (i=0;i<5;i++)
 			{
-				memcpy(mInfos[i].szFac,pInfo->factory,min(sizeof(mInfos[i].szFac),sizeof(pInfo->factory)));
-				memcpy(mInfos[i].szSoftVer,pInfo->ver,min(sizeof(mInfos[i].szSoftVer),sizeof(pInfo->ver)));
-				memcpy(mInfos[i].szSoftVerTime,pInfo->verDate,min(sizeof(mInfos[i].szSoftVerTime),sizeof(pInfo->verDate)));
-				memcpy(mInfos[i].szModuleType,pInfo->type,min(sizeof(mInfos[i].szModuleType),sizeof(pInfo->type)));
-				memcpy(mInfos[i].szAssetNum,pInfo->id,min(sizeof(mInfos[i].szAssetNum),sizeof(pInfo->id)));
+				pFun = (TCsgModule *)hGetModuleIdInfo(i);
+
+				if(pFun)
+				{
+					pInfo = &pFun->info;
+
+					memcpy(mInfos[i].szFac,pInfo->factory,min(sizeof(mInfos[i].szFac),sizeof(pInfo->factory)));
+					memcpy(mInfos[i].szSoftVer,pInfo->ver,min(sizeof(mInfos[i].szSoftVer),sizeof(pInfo->ver)));
+					memcpy(mInfos[i].szSoftVerTime,pInfo->verDate,min(sizeof(mInfos[i].szSoftVerTime),sizeof(pInfo->verDate)));
+					memcpy(mInfos[i].szModuleType,pInfo->type,min(sizeof(mInfos[i].szModuleType),sizeof(pInfo->type)));
+					memcpy(mInfos[i].szAssetNum,pInfo->id,min(sizeof(mInfos[i].szAssetNum),sizeof(pInfo->id)));
+				}
 			}
 			mpCSGWriteAlmARD30(0,0x62,1,(uint8*)mInfos);
 		}
@@ -474,8 +482,7 @@ BOOL module_baseUseType(uint8 type)
 	if((MODULE_TYPE_YX == type)
 		||(MODULE_TYPE_CTRL == type)
 		||(MODULE_TYPE_BAT == type)
-		||(MODULE_TYPE_MNL == type)
-		||(MODULE_TYPE_FZ == type))
+		||(MODULE_TYPE_MNL == type))
 		return TRUE;
 	return FALSE;
 }
@@ -1180,7 +1187,7 @@ static void _cycle_link_data(uint32 nowTime)
 						&&(strlen(pLink->info.iccid) == strlen(cDetail.wireless_iccid))
 						&&(strcmp(pLink->info.iccid,cDetail.wireless_iccid)))
 					{//sim卡更换
-						mpCSGWriteAlmARD27(0,0x57,cDetail.wireless_imei,cDetail.wireless_iccid,1);
+						mpCSGWriteAlmARD27(0,0x57,cDetail.wireless_imei,sizeof(cDetail.wireless_imei),cDetail.wireless_iccid,sizeof(cDetail.wireless_iccid),1);
 					}
 					if(strlen(cDetail.wireless_iccid) == 20)//数据有效时进行覆盖
 						memcpy(pLink->info.iccid,cDetail.wireless_iccid,sizeof(pLink->info.iccid));

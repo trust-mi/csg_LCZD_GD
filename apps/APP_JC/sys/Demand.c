@@ -93,6 +93,7 @@ uint8 CombByte;
 BOOL sign_flag = FALSE;
 tOneXLDB TmpXL;
 uint8 i;
+BOOL bRc;
 	
 	if(comb_xl_type >= DEMAND_CLASS_COMB_MAX)
 	{		
@@ -106,7 +107,13 @@ uint8 i;
 	memset(&TmpXL, 0x00, sizeof(TmpXL));
 	for(i = 0; i < QUADRANT_MAX; i ++)
 	{
-		if(CombByte & (1 << (2 * i)))
+		if (CombByte & (1<<((2*i)+0)))									//1:加 0:不加
+			bRc = TRUE;
+		else if (CombByte & (1<<((2*i)+1)))								//1:减 0:不减
+			bRc = TRUE;
+		else
+			bRc = FALSE;
+		if(bRc)
 		{
 			if(abs(pDbaseXL[DEMAND_CLASS_REACTIVE_I + i].XL_max) > abs(TmpXL.XL_max))
 			{	

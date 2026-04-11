@@ -162,7 +162,7 @@ enum DIMSF_FLAG{
 		MSF_R3XL_LAST01,
 		MSF_R4XL_LAST01,
 		MSF_SZPXL_LAST01,
-		MSF_SZRXL_LAST01,
+		MSF_SZRXL_LAST01,	
 		MSF_DAY_TM,			//上次日冻结时间
 		MSF_DAY_FLAG_START,	//日冻结启动
 		MSF_DAY_ARP,
@@ -178,6 +178,8 @@ enum DIMSF_FLAG{
 		MSF_DAY_ARXL,
 		MSF_DAY_RPXL,
 		MSF_DAY_RRXL,
+		MSF_DAY_APXLEX,		//正向有功日最大需量及发生时间数据块
+		MSF_DAY_ARXLEX,		//反向有功日最大需量及发生时间数据块
 		MSF_DAY_VOLSTA,     //电压合格率统计
 		MSF_DAY_VOLSTA_A,
 		MSF_DAY_VOLSTA_B,
@@ -264,6 +266,7 @@ enum DIMSF_FLAG{
 		MSF_LOAD_HARP_4,	//高精度
 		MSF_LOAD_HARP_8,
 		MSF_LOAD_HARP_12,
+		MSF_LOAD_HARP_R,
 		MSF_LOAD_HDD,
 		MSF_LOAD_HDD_R,
 		MSF_LOAD_HXB,
@@ -411,6 +414,27 @@ enum DIMSF_FLAG{
 		MSF_FIEXIBLE_HEAT,	//空调制热温度
 		MSF_FIEXIBLE_WATER, //冷冻水供水温度
 		MSF_FIEXIBLE_CGQ,	//传感器温度
+
+#ifdef	PV_CTRL
+		//云南光伏
+		MSF_VT_PV,			//逆变器电压数据块
+		MSF_CT_PV,			//逆变器电流数据块
+		MSF_PA_PV,			//逆变器有功功率数据块
+		MSF_PR_PV,			//逆变器无功功率数据块
+		MSF_PE_PV,			//逆变器功率因数数据块
+		MSF_YC_PV_1,		//逆变器1变量数据块
+		MSF_YC_PV_2,		//逆变器2变量数据块
+		MSF_YC_PV_3,		//逆变器3变量数据块
+		MSF_YC_PV_4,		//逆变器4变量数据块
+		MSF_YC_PV_5,		//逆变器5变量数据块
+		MSF_YC_PV_6,		//逆变器6变量数据块
+		MSF_YC_PV_7,		//逆变器7变量数据块
+		MSF_YC_PV_8,		//逆变器8变量数据块
+		MSF_YC_PV_9,		//逆变器9变量数据块
+		MSF_YC_PV_A,		//逆变器10变量数据块
+		MSF_YC_PV_B,		//逆变器11变量数据块
+		MSF_YC_PV_C,		//逆变器12变量数据块
+#endif
 		//
 		MSF_NO_MAX,
 };
@@ -486,6 +510,10 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_DAY_ARXL,     MSF_DAY_ARXL,     0x05060A01},
 	{MSF_DAY_RPXL,     MSF_DAY_RPXL,     0x05060B01},
 	{MSF_DAY_RRXL,     MSF_DAY_RRXL,     0x05060C01},
+
+	{MSF_DAY_APXLEX,	MSF_DAY_APXLEX,  0x0181FF01},
+	{MSF_DAY_ARXLEX,	MSF_DAY_ARXLEX,  0x0182FF01},
+
 	{MSF_DAY_VOLSTA,   MSF_DAY_VOLSTA,   0x03700001},
 	{MSF_DAY_VOLSTA_A, MSF_DAY_VOLSTA_A, 0x03700101},
 	{MSF_DAY_VOLSTA_B, MSF_DAY_VOLSTA_B, 0x03700201},
@@ -646,6 +674,7 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_LOAD_HARP_4,  MSF_LOAD_HARP_4,  0x06100CFF},
 	{MSF_LOAD_HARP_8,  MSF_LOAD_HARP_8,  0x06100DFF},
 	{MSF_LOAD_HARP_12, MSF_LOAD_HARP_12, 0x06100EFF},
+	{MSF_LOAD_HARP_R,  MSF_LOAD_HARP_R,  0x061030FF},//高精度组合无功电能记录
 	{MSF_LOAD_VT_EX,   MSF_LOAD_VT_EX,   0x061101FF},
 	{MSF_LOAD_CT_EX,   MSF_LOAD_CT_EX,   0x061102FF},
 	{MSF_LOAD_PA_EX,   MSF_LOAD_PA_EX,   0x061103FF},
@@ -784,6 +813,27 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_U_FK_INFOB,	MSF_U_FK_INFOB,		0x03BB0201},
 	{MSF_U_FK_NUMC,		MSF_U_FK_NUMC,		0x03BB0300},
 	{MSF_U_FK_INFOC,	MSF_U_FK_INFOC,		0x03BB0301},
+
+#ifdef	PV_CTRL
+	//云南光伏
+	{MSF_VT_PV,         MSF_VT_PV,           0x02E601FF},
+	{MSF_CT_PV,         MSF_CT_PV,           0x02E602FF},
+	{MSF_PA_PV,         MSF_PA_PV,           0x02E603FF},
+	{MSF_PR_PV,         MSF_PR_PV,           0x02E604FF},
+	{MSF_PE_PV,         MSF_PE_PV,           0x02E605FF},
+	{MSF_YC_PV_1,       MSF_YC_PV_1,         0x02E60F01},
+	{MSF_YC_PV_2,       MSF_YC_PV_2,         0x02E60F02},
+	{MSF_YC_PV_3,       MSF_YC_PV_3,         0x02E60F03},
+	{MSF_YC_PV_4,       MSF_YC_PV_4,         0x02E60F04},
+	{MSF_YC_PV_5,       MSF_YC_PV_5,         0x02E60F05},
+	{MSF_YC_PV_6,       MSF_YC_PV_6,         0x02E60F06},
+	{MSF_YC_PV_7,       MSF_YC_PV_7,         0x02E60F07},
+	{MSF_YC_PV_8,       MSF_YC_PV_8,         0x02E60F08},
+	{MSF_YC_PV_9,       MSF_YC_PV_9,         0x02E60F09},
+	{MSF_YC_PV_A,       MSF_YC_PV_A,         0x02E60F0A},
+	{MSF_YC_PV_B,       MSF_YC_PV_B,         0x02E60F0B},
+	{MSF_YC_PV_C,       MSF_YC_PV_C,         0x02E60F0C},
+#endif
 };
 
 BOOL protocol_645_id2flag(uint32 *pId,uint16 *pflag,uint16 *pblockflag,TRANS_DIR td)
@@ -859,6 +909,10 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 			dltid = 0x05060B01;
 		else if((dwID>=0x05060C00 && dwID<=0x05060C3F) || (dwID==0x05060CFF))
 			dltid = 0x05060C01;
+		else if((dwID>=0x01810001 && dwID<=0x01813F01) || (dwID==0x0181FF01))
+			dltid = 0x0181FF01;
+		else if((dwID>=0x01820001 && dwID<=0x01823F01) || (dwID==0x0182FF01))
+			dltid = 0x0182FF01;
 		else if((dwID>=0x05060000 && dwID<=0x0506003F) || (dwID==0x050600FF))
 			dltid = 0x05061301;
 		else if(dwID>=0xE1008010 && dwID<=0xE1008013)
@@ -974,6 +1028,8 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 			dltid = 0x06100DFF;
 		else if((dwID>=0x06100E01) && (dwID<=0x06100E04))
 			dltid = 0x06100EFF;
+		else if((dwID>=0x06103001) && (dwID<=0x06103002))
+			dltid = 0x061030FF;
 		else if((dwID>0x06110101) && (dwID<=0x06110103))
 			dltid = 0x061101FF;
 		else if((dwID>0x06110201) && (dwID<=0x06110203))
@@ -1061,6 +1117,19 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 				dwID = 0x0504FF01;
 			}
 		}
+#ifdef	PV_CTRL
+		//云南光伏
+        if((dwID&0xFFFFFF00) == 0x02E60100)
+			dltid = 0x02E601FF;
+		else if((dwID&0xFFFFFF00) == 0x02E60200)
+			dltid = 0x02E602FF;
+		else if((dwID&0xFFFFFF00) == 0x02E60300)
+			dltid = 0x02E603FF;
+		else if((dwID&0xFFFFFF00) == 0x02E60400)
+			dltid = 0x02E604FF;
+		else if((dwID&0xFFFFFF00) == 0x02E60500)
+			dltid = 0x02E605FF;
+#endif
 	}
 	else
 	{//645->CSG
@@ -1085,6 +1154,11 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 			dltid = 0x050609FF;
 		else if((dwID>=0x05060A01) && (dwID<=0x05060AFE))
 			dltid = 0x05060AFF;
+
+		else if((dwID>=0x0181FF01) && (dwID<=0x0181FF3F))
+			dltid = 0x0181FF01;
+		else if((dwID>=0x0182FF01) && (dwID<=0x0182FF3F))
+			dltid = 0x0182FF01;
 
 		//云南
         if((dwID>=0x05610101) && (dwID<=0x0561013E))
@@ -1324,7 +1398,8 @@ static BOOL CSG645CtrlDaemon(TSA *pSa,uint8 *pBuf,uint16 *pwFrameLen)
 			*pwFrameLen = (uint16)Tx_645CtrlFrame(wMPNo,gVars.csg_ctrl_type,pBuf);
 			if(gVars.csg_ctrl_type==0 || gVars.csg_ctrl_type==9)
 			{
-				TCsgAlm Alm={0};
+				TCsgAlm Alm;
+				memset(&Alm,0,sizeof(Alm));
 				Alm.Head.byStatus	= 1;
 				Alm.Head.dwTime		= GetSec();
 				Alm.Head.wMPNo		= wMPNo;
@@ -1346,8 +1421,8 @@ static BOOL CSG645CtrlDaemon(TSA *pSa,uint8 *pBuf,uint16 *pwFrameLen)
 			if(((gVars.csg_ctrl_type & 0x0F)&&(dwStatus & BIT4))
 				||(((gVars.csg_ctrl_type & 0x0F) == 0)&&((dwStatus & BIT4) == 0)))
 			{
-				TCsgAlm Alm={0};
-
+				TCsgAlm Alm;
+				memset(&Alm,0,sizeof(Alm));
 				Alm.Head.byStatus	= 1;
 				Alm.Head.dwTime		= GetSec();
 				Alm.Head.wMPNo		= wMPNo;
@@ -1441,7 +1516,7 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 		}
 	}
 	pApp->last_cj_dataid = 0x88888888; //赋无效值
-	for(iflag=0; iflag<MAX_FLAGNO; iflag++)
+	for(iflag=0; iflag<MSF_NO_MAX; iflag++)
 	{
 		if((iflag > MSF_CCO_START) && (iflag < MSF_CCO_END))
 			continue;
@@ -1465,7 +1540,7 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 						continue;
 				}
                 //1.2、日冻结
-				if((HIWORD(dataid)==0x0506) || (HIWORD(dataid)==0x0561))
+				if((HIWORD(dataid)==0x0506) || (HIWORD(dataid)==0x0561) || (dataid == 0x0181FF01) || (dataid == 0x0182FF01))
 				{
 					GetTime(&ttime);
 					dwTime = Time2Min(&ttime);
@@ -1476,7 +1551,8 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 					}
 				}
 				//1.3、月冻结
-				if(((iflag>=MSF_MON_ARP)&&(iflag<=MSF_MON_R4)) || ((iflag>=MSF_HP_MON_ARP)&&(iflag<=MSF_HP_MON_R4)))
+				if(((iflag>=MSF_MON_ARP)&&(iflag<=MSF_MON_R4_C)) || ((iflag>=MSF_HP_MON_ARP)&&(iflag<=MSF_HP_MON_R4)) 
+					|| (((iflag>=MSF_APXL_LAST01)&&(iflag<=MSF_SZRXL_LAST01))))
 				{
 					GetTime(&ttime);
 					dwTime = Time2Min(&ttime);
@@ -1553,9 +1629,21 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 	return FALSE;
 }
 
+static void Write_MeterEventERD3_yunnan(uint16 mpno,uint8 id)
+{
+	uint32 attr[7];
+	uint32 nowtime;
+	
+	nowtime = GetSec();
+	memset(attr,0,sizeof(attr));
+	attr[0] = nowtime;
+	attr[1] = 0;
+	mpCSGWriteERD3(id,mpno,attr);
+}
+
 static void _Rx_Date(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLen)
 {
-TMDLT645 *p=(TMDLT645*)pPara->App;
+	TMDLT645 *p=(TMDLT645*)pPara->App;
 
 	if(byLen==4)
 	{
@@ -1594,6 +1682,17 @@ static void _Rx_Time(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLe
 				db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,data,(uint16)len);
 			dealInfo(wMPNo,1,Time2Sec(&p->meterTime));
 		}
+		else
+		{
+			len = 0;
+			data[len++] = dt_datetime_s;
+			dtime.hour  = p->meterTime.Hour;
+			dtime.minute = p->meterTime.Min;
+			dtime.second = p->meterTime.Sec;
+			len	+= gdw698buf_DATETIME_S(&data[len],&dtime,TD21);
+			if(pPara->byReal_Frz)
+				db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,data,(uint16)len);
+		}
 	}
 	else
 		Trace("frame length[%d]error!!!",byLen);
@@ -1621,6 +1720,7 @@ static void _Rx_DateTime(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 
 			dtime.year  = ttime.wYear;
 			dtime.month = ttime.Mon;
 			dtime.day   = ttime.Day;
+			dtime.week = Bcd2Bin(pBuf[3]);
 			dtime.hour  = ttime.Hour;
 			dtime.minute = ttime.Min;
 			dtime.second = ttime.Sec;
@@ -1835,6 +1935,168 @@ static void _Rx_VCV(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *pBuf,
 	else
 		db_WriteNormalData(wMPNo,0x0C,pPara->dwMainOad|Mask,data,(uint16)len);
 }
+
+#ifdef	PV_CTRL
+//云南光伏
+static void _Rx_VCV_PV(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLen)
+{
+	uint16 wVCV;
+	uint8 byNo,len = 0;
+	uint8 data[200] = {0};
+	
+	data[len++] = dt_array;
+	data[len++] = min((byLen/2),36);//12路逆变器
+	for(byNo=0;(byNo<(byLen/2))&&(byNo<36);byNo++)
+	{//将BCD转化为二进制
+		wVCV = MW(pBuf[1],pBuf[0]);
+		if(IsBCD(wVCV))
+		{
+			wVCV = WBcd2Bin(wVCV);
+			
+			data[len++] = dt_long_unsigned;
+			len	+= gdw698Buf_long_unsigned(&data[len],&wVCV,TD21);
+		}
+		else
+		{//需要补齐空位，不然招某一个出不来
+			data[len++] = dt_long_unsigned;
+			memset(&data[len],0xFF,2);
+			len += 2;
+		}
+		pBuf += 2;
+	}
+
+	if(pPara->byReal_Frz)
+		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,data,(uint16)len);
+	else
+		db_WriteNormalData(wMPNo,0x0C,pPara->dwMainOad,data,(uint16)len);
+}
+
+static void _Rx_VCI_PV(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLen)
+{
+	uint32 dwVCI;
+	int32 dwValue = 0;
+	uint8 byNo,len = 0;
+	uint8 data[200] = {0};
+	
+	data[len++] = dt_array;
+	data[len++] = min((byLen/3),36);
+	for(byNo=0;(byNo<(byLen/3))&&(byNo<36);byNo++)
+	{
+		//将BCD转化为二进制
+		dwVCI = MDW(0,(uint8)(pBuf[2]&0x7f),pBuf[1],pBuf[0]);
+		if(IsBCD(dwVCI))
+		{
+			dwVCI = DWBcd2Bin(dwVCI);
+			
+			if(pBuf[2]&0x80)
+			{//取符号
+				dwValue = (0-dwVCI);
+			}
+			else
+				dwValue = dwVCI;
+			
+			data[len++] = dt_double_long;
+			len	+= gdw698Buf_double_long(&data[len],(int32*)&dwValue,TD21);
+		}
+		else
+		{
+			data[len++] = dt_double_long;
+			memset(&data[len],0xFF,4);
+			len += 4;
+		}
+		//指向下一数据块
+		pBuf += 3;
+	}
+
+	if(pPara->byReal_Frz)
+		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,data,(uint16)len);
+	else
+		db_WriteNormalData(wMPNo,0x0C,pPara->dwMainOad,data,(uint16)len);
+}
+
+static void _Rx_P07_PV(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLen)
+{
+	uint32 dwData;
+	int32 dwValue = 0;
+	uint8 byNo,len = 0;
+	uint8 data[300] = {0};
+	
+	data[len++] = dt_array;
+	data[len++] = min((byLen/4),48);
+	for(byNo=0;(byNo<(byLen/4))&&(byNo<48);byNo++)
+	{
+		//将BCD转化为二进制
+		dwData		= MDW((uint8)(pBuf[3]&0x7f),pBuf[2],pBuf[1],pBuf[0]);
+		if(IsBCD(dwData))
+		{
+			dwData		= DWBcd2Bin(dwData);
+			if(pBuf[3]&0x80)
+			{//取符号
+				dwValue = (0-dwData);
+			}
+			else
+				dwValue = dwData;
+			
+			data[len++] = dt_double_long;
+			len	+= gdw698Buf_double_long(&data[len],(int32*)&dwValue,TD21);
+		}
+		else
+		{
+			data[len++] = dt_double_long;
+			memset(&data[len],0xFF,4);
+			len += 4;
+		}
+		//指向下一数据块
+		pBuf += 4;
+	}
+	if(pPara->byReal_Frz)
+		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,data,(uint16)len);
+	else
+		db_WriteNormalData(wMPNo,0x0C,pPara->dwMainOad,data,(uint16)len);
+}
+
+static void _Rx_PE07_PV(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLen)
+{
+	uint16 wData;
+	int32 dwValue = 0;
+	uint8 byNo,len = 0;
+	uint8 data[200] = {0};
+	
+	data[len++] = dt_array;
+	data[len++] = min((byLen/2),48);
+	for(byNo=0;(byNo<(byLen/2))&&(byNo<48);byNo++)
+	{
+		//将BCD转化为二进制
+		wData = MW((uint8)(pBuf[1]&0x7f),pBuf[0]);
+		if(IsBCD(wData))
+		{
+			wData		= WBcd2Bin(wData);
+			if(pBuf[1]&0x80)
+			{//取符号
+				dwValue = (0-wData);
+			}
+			else
+				dwValue = wData;
+			
+			data[len++] = dt_long;
+			len	+= gdw698Buf_long(&data[len],(short*)&dwValue,TD21);
+		}
+		else
+		{
+			data[len++] = dt_long;
+			memset(&data[len],0xFF,2);
+			len += 2;
+		}
+		//指向下一数据块
+		pBuf += 2;
+	}
+	if(pPara->byReal_Frz)
+		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,data,(uint16)len);
+	else
+		db_WriteNormalData(wMPNo,0x0C,pPara->dwMainOad,data,(uint16)len);
+}
+
+#endif
 
 static void _Rx_VCI(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *pBuf,uint8 byLen)
 {
@@ -2080,7 +2342,7 @@ static void _Rx_DayTM(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *pBu
 	    //uint32 i;
 		//for(i=MSF_DAY_FLAG_START; i<MSF_DAY_FLAG_END; i++)
 		//	ClearFlagEx(i,pPara->cj_Flags);
-#if(MUSER == MAR_GUANG_DONG)
+#if((MUSER == MAR_GUANG_DONG)||(MUSER == MAR_GUANG_ZHOU))
 		if((pPara->dwMainOad&0x000000FF) == 0x01)
 		{//只处理上一次
 			if(dealInfo(wMPNo,0,1))
@@ -2094,7 +2356,7 @@ static void _Rx_DayTM(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *pBu
 	}
 	else
 	{
-#if(MUSER == MAR_GUANG_DONG)
+#if((MUSER == MAR_GUANG_DONG)||(MUSER == MAR_GUANG_ZHOU))
 		if((pPara->dwMainOad&0x000000FF) == 1)
 			dealInfo(wMPNo,0,0);
 #endif
@@ -2386,7 +2648,10 @@ static void _Rx_DayXL07(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *p
 		//指向下一数据块
 		pBuf += 8;
 	}
-	db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,data,(uint16)len);
+	if(((pPara->dwMainOad&0xFFFFFF00) == 0x0181FF00) || ((pPara->dwMainOad&0xFFFFFF00) == 0x0182FF00))//0181FF01 0182FF01特殊处理
+		db_WriteRecordData(wMPNo, (pPara->dwMainOad & 0xFFFFFF00) | 0x00000001, pPara->dwDataSaveTime, data, (uint16)len);
+	else
+		db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,data,(uint16)len);
 }
 
 static void _Rx_DayVolRateSta(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *pBuf,uint8 byLen)
@@ -2527,7 +2792,7 @@ static void _Rx_MonXL07(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *p
 		//指向下一数据块
 		pBuf += 8;
 	}
-	db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,data,(uint16)len);
+	db_WriteRecordData(wMPNo,(pPara->dwMainOad&0xFFFFFF00)+1,pPara->dwDataSaveTime,data,(uint16)len);
 }
 
 static void _Rx_CurveEx(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pInBuf,uint8 byLen)
@@ -3185,6 +3450,37 @@ uint64 ndata64;
 		}
 		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
 		break;
+	case 0x061030FF:	//高精度组合无功总电能块
+        if(byLen < (10+5)) //长度5是时间戳
+			return;
+		Num = (byLen-5)/5;
+		if(Num>2)
+			return;
+		Data[0] = dt_array;
+		Data[1] = 2;
+		dataLen = 2;
+		for(i=0;i<Num;i++)
+		{
+			dwTmp	= MDW(pBuf[5*i+3],pBuf[5*i+2],pBuf[5*i+1],pBuf[5*i+0]);
+			if(IsBCD(dwTmp) && (pBuf[5*i+4] < 0xA0))
+			{
+				Data[dataLen++] = dt_long64;
+				
+				ndata64 = dwTmp;
+				dwTmp = pBuf[5*i+4];
+				ndata64 |= (uint64)dwTmp << 32;
+				ndata64 = DL64Bcd2Bin(ndata64);
+				dataLen	+= gdw698Buf_long64(&Data[dataLen],(DLONG*)&ndata64,TD21);
+			}
+			else
+			{
+				Data[dataLen++] = dt_null;
+			}
+		}
+		for(i=Num;i<2;i++)
+			Data[dataLen++] = dt_null;
+		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
+		break;
 	}
     AddReUpList(pPara->wTaskNo,wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime);
 }
@@ -3623,6 +3919,11 @@ BOOL bValid = FALSE;
 				if(bValid)
 					SetFlagEx(flag,pPara->cj_Flags);
 			}
+
+			//云南台体模拟表不回失流记录
+#if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
+			Write_MeterEventERD3_yunnan(wMPNo, 6 + byPhase);//7、8、9，失流事件号
+#endif
 		}
 	}
 	WriteAIEx(wMPNo,offset,dwTmp);
@@ -3761,6 +4062,11 @@ BOOL bValid = FALSE;
 				if(bValid)
 					SetFlagEx(flag,pPara->cj_Flags);
 			}
+
+			//云南台体模拟表不回断相记录
+#if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
+			Write_MeterEventERD3_yunnan(wMPNo, 10 + byPhase);//11、12、13，断相事件号
+#endif
 		}
 	}
 	WriteAIEx(wMPNo,offset,dwTmp);
@@ -4861,11 +5167,11 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 
 	if(!csg_MPAddr2No(pRxFm->Addr,&wMPNo))
 		return;
-	if(byErr == 0)
+	//if(byErr == 0)
 	{
 		mpComResume(wMPNo);
 	}
-	else
+	if (byErr != 0)
 	{
 		if(byErr != 1)
 			Trace("645 recv length[%d]err DI[%x]!!!",pBuf[9],dwDI);
@@ -4890,6 +5196,9 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x03700101: pFramePara->dwMainOad = 0xE1008011; break;
 	case 0x03700201: pFramePara->dwMainOad = 0xE1008012; break;
 	case 0x03700301: pFramePara->dwMainOad = 0xE1008013; break;
+
+	case 0x04000101:
+	case 0x04000102: pFramePara->dwMainOad = 0x0400010C; break;
 	}
 	if(dwDI != 0x05060001)
 	{
@@ -4947,7 +5256,7 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x00420001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
 	case 0x00430001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
 	case 0x00440001: _Rx_MonDD(pFramePara,wMPNo,MAX_DD_NUM,pRead,byRLen);	return;
-
+/*
 	case 0x0101FF01: _Rx_MonXL07(pFramePara,wMPNo,0,pRead,byRLen);	return;
 	case 0x0102FF01: _Rx_MonXL07(pFramePara,wMPNo,5,pRead,byRLen);	return;
 	case 0x0103FF01: _Rx_MonXL07(pFramePara,wMPNo,10,pRead,byRLen);	return;
@@ -4958,7 +5267,7 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x0108FF01: _Rx_MonXL07(pFramePara,wMPNo,35,pRead,byRLen);	return;
 	case 0x0109FF01: _Rx_MonXL07(pFramePara,wMPNo,40,pRead,byRLen);	return;
 	case 0x010AFF01: _Rx_MonXL07(pFramePara,wMPNo,45,pRead,byRLen);	return;
-
+*/
 
 	case 0x0000ff00: _Rx_DD(pFramePara,wMPNo,55,pRead,byRLen);	return;
 	case 0x00000000: _Rx_DD(pFramePara,wMPNo,55,pRead,byRLen);	return;
@@ -5242,6 +5551,30 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x03BB0101:
 	case 0x03BB0201:
 	case 0x03BB0301: _Rx_FK_Info(pFramePara,wMPNo,(uint8)(LHBYTE(dwDI)-1),pRead,byRLen);return;
+
+#ifdef	PV_CTRL
+	//云南光伏
+	case 0x02E601FF: _Rx_VCV_PV(pFramePara,wMPNo,pRead,byRLen);	return;//逆变器1电压数据块
+ 	case 0x02E602FF: _Rx_VCI_PV(pFramePara,wMPNo,pRead,byRLen);	return;//逆变器1电流数据块
+	case 0x02E603FF: _Rx_P07_PV(pFramePara,wMPNo,pRead,byRLen);	return;//逆变器1瞬时有功数据块
+	case 0x02E604FF: _Rx_P07_PV(pFramePara,wMPNo,pRead,byRLen);	return;//逆变器1瞬时无功数据块
+	case 0x02E605FF: _Rx_PE07_PV(pFramePara,wMPNo,pRead,byRLen); return;//逆变器1瞬时功率因数块
+	case 0x02E60F01:
+	case 0x02E60F02:
+	case 0x02E60F03:
+	case 0x02E60F04:
+	case 0x02E60F05:
+	case 0x02E60F06:
+	case 0x02E60F07:
+	case 0x02E60F08:
+	case 0x02E60F09:
+	case 0x02E60F0A:
+	case 0x02E60F0B:
+	case 0x02E60F0C: _Rx_flexible_octstr(pFramePara,wMPNo,pRead,byRLen); return;//逆变器变量数据块
+//	case 0x03700800: 
+//	case 0x03700900: 
+//	case 0x03700A00: _Rx_flexible_octstr(pFramePara,wMPNo,pRead,byRLen); return;//电压总谐波群（2-41次）畸变率统计
+#endif
 	default:
 		//Trace("%x_DLT645 [%04x] no deal!!!",pFramePara->dwMainOad,dwDI);
 		break;
@@ -5263,7 +5596,9 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 		_Rx_DayDD(pFramePara,wMPNo,55,pRead,byRLen);
 		return;																   //上一次日冻结组合有功
 
+	case 0x0181FF01:
 	case 0x05060901:	_Rx_DayXL07(pFramePara,wMPNo,0,pRead,byRLen);	return;//上1次日冻结正有需量
+	case 0x0182FF01:
 	case 0x05060A01:	_Rx_DayXL07(pFramePara,wMPNo,5,pRead,byRLen);	return;//上1次日冻结反有需量
 	case 0x05060B01:	_Rx_DayXL07(pFramePara,wMPNo,10,pRead,byRLen);	return;//上1次日冻结正无需量
 	case 0x05060C01:	_Rx_DayXL07(pFramePara,wMPNo,15,pRead,byRLen);	return;//上1次日冻结反无需量
@@ -5295,6 +5630,17 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x0009FF01:    _Rx_MonDD(pFramePara,wMPNo,40,pRead,byRLen);	return;
 	case 0x000AFF01:    _Rx_MonDD(pFramePara,wMPNo,45,pRead,byRLen);	return;
 
+	case 0x0101FF01:	_Rx_MonXL07(pFramePara,wMPNo,0,pRead,byRLen);	return;
+	case 0x0102FF01:	_Rx_MonXL07(pFramePara,wMPNo,5,pRead,byRLen);	return;
+	case 0x0103FF01:	_Rx_MonXL07(pFramePara,wMPNo,10,pRead,byRLen);	return;
+	case 0x0104FF01:	_Rx_MonXL07(pFramePara,wMPNo,15,pRead,byRLen);	return;
+	case 0x0105FF01:	_Rx_MonXL07(pFramePara,wMPNo,20,pRead,byRLen);	return;
+	case 0x0106FF01:	_Rx_MonXL07(pFramePara,wMPNo,25,pRead,byRLen);	return;
+	case 0x0107FF01:	_Rx_MonXL07(pFramePara,wMPNo,30,pRead,byRLen);	return;
+	case 0x0108FF01:	_Rx_MonXL07(pFramePara,wMPNo,35,pRead,byRLen);	return;
+	case 0x0109FF01:	_Rx_MonXL07(pFramePara,wMPNo,40,pRead,byRLen);	return;
+	case 0x010AFF01:	_Rx_MonXL07(pFramePara,wMPNo,45,pRead,byRLen);	return;
+
 		//云南扩展
 	case 0x0068FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,1,pRead,byRLen);	return;
     case 0x0060FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	return;
@@ -5305,6 +5651,9 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x0065FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	return;
 	case 0x0066FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	return;
 	case 0x0067FF01:    _Rx_HP_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	return;
+
+		//云南扩展组合无功负荷记录
+	case 0x06103001:    _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);     return;
 
 	//贵州扩展
 	case 0x05600001:	return;

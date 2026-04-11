@@ -279,6 +279,7 @@ static BOOL _sec_req_Information(TSECJsnHead *pHead,cJSON *pRoot,uint32 dwMaxDel
 	secMsg_Rx->byRxValid	= 0;
 	secMsg_Rx->byFid = pHead->nfid;
 	secMsg_Rx->wDatalen = 0;
+	memset(secMsg_Rx->byData,0,sizeof(secMsg_Rx->byData));
     _sec_mqtt_PushMessage(pHead,pRoot);
 
 	while (dwMaxDelay>TIMER_LOOP)

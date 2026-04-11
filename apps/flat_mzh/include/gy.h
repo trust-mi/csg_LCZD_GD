@@ -5,7 +5,7 @@
 #include "oopType.h"
 //单个端口最多支持的规约个数
 #define	MAX_GY_OF_PORT		16		
-#define MAX_FLAGNO    		(256 + 64)		
+#define MAX_FLAGNO    		(256 + 256)		
 
 #define PM_BYTE   			(uint32)0x80000000 //时间为字节发送时间
 

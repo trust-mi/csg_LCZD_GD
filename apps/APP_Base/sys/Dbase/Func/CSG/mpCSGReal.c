@@ -28,8 +28,9 @@ extern void write_soe(uint16 mpno,uint8 type,uint8 status);
 
 void mpCSGWriteAlmARD1(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.byStatus	= byStatus;
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
@@ -53,7 +54,7 @@ TCsgAlm Alm={0};
 static TCSGERD3Info sgERD3Info = {0};
 void mpCSGWriteAlmARD2(uint16 wMPNo,uint8 byAlmNo,uint32 dwTime,uint8 byStatus)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 byI;
 
 #ifdef FUNC_DATASHARE
@@ -68,6 +69,7 @@ uint8 byI;
 		write_soe(wMPNo,1,0);
 	}
 #endif
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.byStatus	= byStatus;
 	Alm.Head.dwTime		= dwTime;
 	Alm.Head.wMPNo		= wMPNo;
@@ -128,7 +130,15 @@ uint8 byI;
 			}
 			dwData[0] = dwCurTime;
 			memset(&dwData[1],0xff,5*sizeof(uint32));
-			mpCSGWriteERD3(0x15,wMPNo,dwData);
+#if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
+			{//发生没有结束时间，台子读记录判不合格
+				//mpCSGWriteERD3(0x15,wMPNo,dwData);
+			}
+#else
+			{
+				mpCSGWriteERD3(0x15,wMPNo,dwData);
+			}
+#endif
 		}
 		else if (0 == byStatus)
 		{ //写入记录过的时间
@@ -146,9 +156,10 @@ uint8 byI;
 
 void mpCSGWriteAlmARD2EX(uint16 wMPNo,uint8 byAlmNo,uint32 *pdwData,uint8 byStatus)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 byI;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.byStatus	= byStatus;
 	Alm.Head.dwTime		= pdwData[0];
 	Alm.Head.wMPNo		= wMPNo;
@@ -167,7 +178,7 @@ uint8 byI;
 
 void mpCSGWriteAlmARD14(uint16 wMPNo,uint8 byAlmNo,uint32 dwTime,uint8 byStatus)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 byI;
 uint16 nTHD;
 
@@ -418,9 +429,10 @@ void mpCSGWriteERD15(uint8 byEventNo,uint8 slot,HPARA hBefore,HPARA hAfter)
 
 void mpCSGWriteAlmARD3(uint16 wMPNo,uint8 byAlmNo,uint32 dwDDNo,uint32 dwNewDD)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 byI;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.byStatus	= 1;
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
@@ -445,9 +457,10 @@ uint8 byI;
 
 void mpCSGWriteAlmARD3Ex(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 byI;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.byStatus	= byStatus;
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
@@ -470,9 +483,10 @@ uint8 byI;
 
 void mpCSGWriteAlmARD5(uint16 wMPNo,uint8 byAlmNo,uint16 *pwData)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 byI;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.byStatus	= 1;
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
@@ -489,9 +503,10 @@ uint8 byI;
 
 void mpCSGWriteAlmARD6(uint16 wMPNo,uint8 byAlmNo,uint32 *pdwData)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 byI;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.byStatus	= 1;
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
@@ -508,11 +523,13 @@ uint8 byI;
 
 void mpCSGWriteAlmARD7(uint16 wMPNo,uint8 byAlmNo)
 {
-TCsgAlm Alm = {0};
-TCsgEvent Event = {0};
+TCsgAlm Alm;
+TCsgEvent Event;
 TXL XL;
 uint8 byI;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
+	memset(&Event,0,sizeof(TCsgEvent));
 	Alm.Head.byStatus	= 1;
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
@@ -536,8 +553,9 @@ uint8 byI;
 
 void mpCSGWriteAlmARD10(uint16 wMPNo,uint8 byAlmNo,uint32 dwData)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.byStatus	= 1;
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
@@ -563,9 +581,10 @@ TCsgAlm Alm={0};
 ///////////////////////////////////////////////////////////////
 void mpCSGWriteAlmARD11(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint8 byFlag,uint32 dwNum,uint32 *pData)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 byI,No[]={0,5,20,25,30,35};
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.byStatus	= byStatus;
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
@@ -593,9 +612,10 @@ uint8 byI,No[]={0,5,20,25,30,35};
 
 void mpCSGWriteAlmARD12(uint16 wMPNo,uint8 byAlmNo)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint32 dwTmp;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 12;
@@ -617,8 +637,9 @@ uint32 dwTmp;
 
 void mpCSGWriteAlmARD18(uint16 wMPNo,uint8 byAlmNo,uint32 count)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 18;
@@ -630,8 +651,9 @@ void mpCSGWriteAlmARD18(uint16 wMPNo,uint8 byAlmNo,uint32 count)
 
 void mpCSGWriteAlmARD21(uint16 wMPNo,uint8 byAlmNo,const uint8 MPFlag[],uint8 bySize,uint8 byStatus)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 21;
@@ -645,8 +667,9 @@ TCsgAlm Alm={0};
 
 void mpCSGWriteAlmARD23(uint16 wMPNo,uint8 byAlmNo,uint8 *buf,uint8 bySize)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 23;
@@ -657,25 +680,27 @@ void mpCSGWriteAlmARD23(uint16 wMPNo,uint8 byAlmNo,uint8 *buf,uint8 bySize)
 	csgWriteAlm(wMPNo,&Alm);
 }
 
-void mpCSGWriteAlmARD27(uint16 wMPNo,uint8 byAlmNo,const char *szIMEI,const char *szICCID,uint8 byStatus)
+void mpCSGWriteAlmARD27(uint16 wMPNo,uint8 byAlmNo,const char *szIMEI,uint8 imeiLen,const char *szICCID,uint8 iccidLen,uint8 byStatus)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 27;
 	Alm.Head.byAlmNo	= byAlmNo;
 	Alm.Head.byStatus	= byStatus;
 
-	memcpy(Alm.Ard.Ard27.szIMEI,szIMEI,15);
-	memcpy(Alm.Ard.Ard27.szICCID,szICCID,20);
+	memcpy(Alm.Ard.Ard27.szIMEI,szIMEI,min(imeiLen,sizeof(Alm.Ard.Ard27.szIMEI)));
+	memcpy(Alm.Ard.Ard27.szICCID,szICCID,min(iccidLen,sizeof(Alm.Ard.Ard27.szICCID)));
 	csgWriteAlm(wMPNo,&Alm);
 }
 
 void mpCSGWriteAlmARD28(uint16 wMPNo,uint8 byAlmNo,const char *szMD5,uint8 byStatus)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 28;
@@ -688,8 +713,9 @@ void mpCSGWriteAlmARD28(uint16 wMPNo,uint8 byAlmNo,const char *szMD5,uint8 bySta
 
 void mpCSGWriteAlmARD29(uint16 wMPNo,uint8 byAlmNo,uint8 ErrNo,uint8 byStatus)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 29;
@@ -702,8 +728,9 @@ void mpCSGWriteAlmARD29(uint16 wMPNo,uint8 byAlmNo,uint8 ErrNo,uint8 byStatus)
 
 void mpCSGWriteAlmARD30(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint8 *pInfo)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 30;
@@ -716,8 +743,9 @@ void mpCSGWriteAlmARD30(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint8 *pInfo)
 
 void mpCSGWriteAlmARD33(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint16 wVal,uint8 install)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 	
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 33;
@@ -731,11 +759,12 @@ void mpCSGWriteAlmARD33(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint16 wVal,ui
 
 void mpCSGWriteAlmARD36(uint16 wMPNo,uint8 byAlmNo,uint8 *byMAC)
 {
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 byAddr[6];
 CSG_METER_T *p_mp=pGetMeter(wMPNo);
 
     CHECKPTR0(p_mp);
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= wMPNo;
 	Alm.Head.byType		= 36;
@@ -752,10 +781,11 @@ CSG_METER_T *p_mp=pGetMeter(wMPNo);
 void mpCSGWriteAlmARD37(uint8 byAlmNo)
 {
 	CSG_METER_T *p;
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 	uint16 mpno;
 	uint8 i;
 	
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= 0;
 	Alm.Head.byType		= 37;
@@ -780,9 +810,10 @@ void mpCSGWriteAlmARD37(uint8 byAlmNo)
 
 void mpCSGWriteAlmARD38(uint16 mpno,uint8 byAlmNo,int32 *value)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 	uint8 i;
 	
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= 0;
 	Alm.Head.byType		= 38;
@@ -802,9 +833,10 @@ void mpCSGWriteAlmARD38(uint16 mpno,uint8 byAlmNo,int32 *value)
 
 void mpCSGWriteAlmARD39(uint8 byAlmNo,BOOL bOn,uint16 tem,uint16 cpuRate,uint16 mem,uint16 flash,uint32 memUse,uint32 flashUse)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 	uint32 tmp;
 
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= 0;
 	Alm.Head.byType		= 39;
@@ -842,9 +874,10 @@ void mpCSGWriteAlmARD39(uint8 byAlmNo,BOOL bOn,uint16 tem,uint16 cpuRate,uint16 
 
 void mpCSGWriteAlmARD40(uint8 byAlmNo,BOOL bOn,char *name,char *version,char *fatCode,uint8 status,uint16 cpuRate,uint32 mem)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 	uint32 tmp;
 	
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= 0;
 	Alm.Head.byType		= 40;
@@ -872,8 +905,9 @@ void mpCSGWriteAlmARD40(uint8 byAlmNo,BOOL bOn,char *name,char *version,char *fa
 
 void mpCSGWriteAlmARD9A(uint8 byAlmNo,uint8 *addr,uint16 phase,uint8 result,uint8 *father,uint32 longitude,uint32 latitude,uint32 high)
 {
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 	
+	memset(&Alm,0,sizeof(TCsgAlm));
 	Alm.Head.dwTime		= GetSec();
 	Alm.Head.wMPNo		= 0;
 	Alm.Head.byType		= 0x9A;
@@ -910,7 +944,7 @@ TSysData *pSysData=pGetSysData();
 uint32 dwTime=GetSec();
 long nTime=(dwTime-dwData);
 uint16 wMaxErr;
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint8 bRc;
 CSG_THRESHOLD_T thr;
 
@@ -925,6 +959,7 @@ CSG_THRESHOLD_T thr;
 		{//误差超差
 			if((p->abyTimeErr[(wMPNo)/8] & (1<<((wMPNo)&0x07))) == 0)
 			{
+				memset(&Alm,0,sizeof(TCsgAlm));
 				Alm.Head.dwTime		= GetSec();
 				Alm.Head.wMPNo		= wMPNo;
 				Alm.Head.byType		= 13;
@@ -938,6 +973,7 @@ CSG_THRESHOLD_T thr;
 		}
 		else if(p->abyTimeErr[(wMPNo)/8] & (1<<((wMPNo)&0x07)))
 		{
+			memset(&Alm,0,sizeof(TCsgAlm));
 			Alm.Head.dwTime		= GetSec();
 			Alm.Head.wMPNo		= wMPNo;
 			Alm.Head.byType		= 13;
@@ -970,7 +1006,7 @@ CSG_THRESHOLD_T thr;
 void mpCSGBatErrDaemon(uint16 wMPNo,uint32 dwData)
 {//电池电压低
 TMPSData *p=gMPSData;
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 
 	if(!CSGAlmIsCheck(50))
 	{
@@ -981,6 +1017,7 @@ TCsgAlm Alm={0};
 	{//误差超差
 		if((p->abyBatErr[(wMPNo)/8] & (1<<((wMPNo)&0x07))) == 0)
 		{
+			memset(&Alm,0,sizeof(TCsgAlm));
 			Alm.Head.dwTime		= GetSec();
 			Alm.Head.wMPNo		= wMPNo;
 			Alm.Head.byType		= 1;
@@ -993,6 +1030,7 @@ TCsgAlm Alm={0};
 	}
 	else if(p->abyBatErr[(wMPNo)/8] & (1<<((wMPNo)&0x07)))
 	{//恢复
+		memset(&Alm,0,sizeof(TCsgAlm));
 		Alm.Head.dwTime		= GetSec();
 		Alm.Head.wMPNo		= wMPNo;
 		Alm.Head.byType		= 1;
@@ -1006,7 +1044,7 @@ TCsgAlm Alm={0};
 void mpCSGPayAlmDaemon(uint16 wMPNo,uint32 dwCI)
 {//电费不足告警
 TMPSData *p=gMPSData;
-TCsgAlm Alm={0};
+TCsgAlm Alm;
 uint32 dwMinLeft;
 uint8 byI;
 CSG_THRESHOLD_T thr;
@@ -1019,6 +1057,7 @@ CSG_THRESHOLD_T thr;
 	{
 		if((p->abyDDAlm[(wMPNo)/8] & (1<<((wMPNo)&0x07))) == 0)
 		{
+			memset(&Alm,0,sizeof(TCsgAlm));
 			Alm.Head.dwTime		= GetSec();
 			Alm.Head.wMPNo		= wMPNo;
 			Alm.Head.byType		= 4;
@@ -1036,6 +1075,7 @@ CSG_THRESHOLD_T thr;
 	}
 	else if((dwCI > dwMinLeft) && (p->abyDDAlm[(wMPNo)/8] & (1<<((wMPNo)&0x07))))
 	{
+		memset(&Alm,0,sizeof(TCsgAlm));
 		Alm.Head.dwTime		= GetSec();
 		Alm.Head.wMPNo		= wMPNo;
 		Alm.Head.byType		= 4;
@@ -1747,7 +1787,7 @@ BOOL mpCSGReadFluc(uint16 wMPNo,uint32 dwNo,uint32 *pBuf)
 BOOL mpCSGReadFlick(uint16 wMPNo,uint32 dwNo,uint32 *pBuf)
 {
 	if (wMPNo == 0)
-		return JC_GetVolFlick(1,dwNo,pBuf);
+		return JC_GetVolFlick(0,dwNo,pBuf);
 	else
 		return FALSE;
 }

@@ -31,6 +31,9 @@ const DBC_ADDUSERDIC_T  default_user_dic[]={
 	{0x04,0xE0000040,1,1,1,0},
 	{0x04,0xEFFFFFE8,1,1,1,0},
 	{0x04,0xEFFFFFF6,1,1,1,0},
+#ifdef FUNC_COMPRESS
+	{0x04,0xE000123C,1,1,2,0},
+#endif
 	{0x04,0xE0000190,1,1,2,0},
 	{0x04,0xE0000191,1,1,2,0},
 	{0x04,0xE0000192,1,1,2,0},
@@ -57,6 +60,29 @@ const DBC_ADDUSERDIC_T  default_user_dic[]={
 	{0x04,0xE0800216,1,1,2,0},
 	{0x04,0xE0800217,1,1,2,0},
 	{0x04,0xE0800218,1,1,2,0},
+
+	{0x0D,0x0181FF01,CSG_MAX_MP_NUM,90,42,0},
+	{0x0D,0x0182FF01,CSG_MAX_MP_NUM,90,42,0},
+//云南光伏
+#ifdef	PV_CTRL
+	{0x0D,0x02E601FF,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E602FF,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E603FF,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E604FF,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E605FF,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F01,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F02,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F03,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F04,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F05,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F06,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F07,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F08,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F09,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F0A,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F0B,CSG_MAX_MP_NUM,30,41,0},
+	{0x0D,0x02E60F0C,CSG_MAX_MP_NUM,30,41,0}
+#endif
 };
 
 extern void TK_BaseMaster(HPARA hArg);
@@ -88,6 +114,18 @@ void Init_vars(void)
 	gpPorts		= MemAlloc(MAX_VPORT_NUM*sizeof(TPort));
 	memset(&gVars,0,sizeof(TVars));
 #if(MOS_LINUX)
+	{//等待luncherd启动
+		uint8 waitcnt = 0;
+		while(1)
+		{
+			if (access("/dev/ac0", F_OK) == 0)
+				break;
+			os_Sleep(500);
+			waitcnt++;
+			if(waitcnt >= 6)
+				break;
+		}
+	}
 	system(HWCLK_SYNC_EXE);
 	os_Sleep(500);
 #endif
@@ -103,6 +141,7 @@ void Init_vars(void)
 	gVars.byUserType = MAR_STANDARD;
 	//初始化终端参数
 	init_terCfg(&volt,&rateI,&pluse);
+	app_Trace("volt %d rateI %d pluse %d",volt,rateI,pluse);
 	gVars.ACSCfg.byStdVolt = volt?volt:220;
 	gVars.ACSCfg.wRate_I = rateI?rateI:1;
 	gVars.ACSCfg.wConst = pluse?pluse:5000;
@@ -262,17 +301,13 @@ static void _load_dbc_normal_Real(DBC_READDATA_T *pdbRd)
 					return;
 				memcpy(data,pNormal->dataitem.databuf,min(sizeof(data),pNormal->dataitem.datalen));
 				//A相
-				if (data[6])
-					JCSetRealStatus(BIT0,data[6],FALSE);
+				JCSetRealStatus(BIT0,data[6],FALSE);
 				//B相
-				if (data[8])
-					JCSetRealStatus(BIT1,data[8],FALSE);
+				JCSetRealStatus(BIT1,data[8],FALSE);
 				//C相
-				if (data[10])
-					JCSetRealStatus(BIT2,data[10],FALSE);
+				JCSetRealStatus(BIT2,data[10],FALSE);
 				//逆相序
-				if (data[12] & BIT0)
-					JCSetRealStatus(0,data[12],TRUE);
+				JCSetRealStatus(0,data[12],TRUE);
 				break;
 			default:
 				break;
@@ -492,39 +527,71 @@ void LoadDbaseReal(void)
 ///////////////////////////////////////////////////////////////
 void InitDiffPara(void)
 {
+	DBC_READDATA_T dbRds[DBC_MAX_READ_NUM]={0};
 	uint8 *pData;
 	uint8 byI;
+	uint8 i,j,readnum=0;
+	uint32 dataid;
 	TCsgCfg *pSysPara;
+	TCSG_E0000800 *pCSG_E0000800;
+	TCSG_E0000801 *pCSG_E0000801;
+	TCSG_E00008FE *pCSG_E00008FE;
 	TCSG_E00008FF *pCSG_E00008FF;
 
 	pData = MemAlloc(4096);
 	if (pData)
 	{
 		pSysPara = pGetCsgCfg();
-		if (sys_CSGxxParaRead(0,0xE00008FF,pData,4096) == CSG_PARAM_SUCCESS)
+		memset(&pSysPara->DiffCfg,0,sizeof(TDiffCfg));
+		if (sys_CSGxxParaRead(0,0xE0000800,pData,4096) == CSG_PARAM_SUCCESS)
 		{
-			pCSG_E00008FF = (TCSG_E00008FF *)pData;
-			pSysPara->DiffCfg.byNum = pCSG_E00008FF->diff_num.num;
-			for (byI=0;byI<ArraySize(pCSG_E00008FF->diff_arry);byI++)
-			{
-				if (byI < ArraySize(pSysPara->DiffCfg.DiffRule))
-				{
-					pSysPara->DiffCfg.DiffRule[byI].dwDI = pCSG_E00008FF->diff_arry[byI].dwDI;
-					pSysPara->DiffCfg.DiffRule[byI].wMPNo[0] = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wMPNo[0]);
-					pSysPara->DiffCfg.DiffRule[byI].wMPNo[1] = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wMPNo[1]);
-					pSysPara->DiffCfg.DiffRule[byI].dwMM = (uint32)(Bcd2Bin(pCSG_E00008FF->diff_arry[byI].arrDifAlmAbs[0])+Bcd2Bin(pCSG_E00008FF->diff_arry[byI].arrDifAlmAbs[1])*100+Bcd2Bin(pCSG_E00008FF->diff_arry[byI].arrDifAlmAbs[2])*10000);
-					pSysPara->DiffCfg.DiffRule[byI].wRR = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wDiffRateAlmThreshold);
-					pSysPara->DiffCfg.DiffRule[byI].wSS = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wDiffRateAlmRecThreshold);
-				}
-			}
-			memcpy(pSysPara->DiffCfg.byTag,pCSG_E00008FF->diff_sta.arrDiffTag,sizeof(pSysPara->DiffCfg.byTag));
+			pCSG_E0000800 = (TCSG_E0000800 *)pData;
+			pSysPara->DiffCfg.byNum = pCSG_E0000800->num;
 		}
-		else
-			memset(&pSysPara->DiffCfg,0,sizeof(TDiffCfg));
+		if (sys_CSGxxParaRead(0,0xE00008FE,pData,4096) == CSG_PARAM_SUCCESS)
+		{
+			pCSG_E00008FE = (TCSG_E00008FE *)pData;
+			memcpy(pSysPara->DiffCfg.byTag,pCSG_E00008FE->arrDiffTag,sizeof(pSysPara->DiffCfg.byTag));
+		}
+		for(i=0; i<MAX_DIFF_NUM; i++)
+		{
+			dataid = 0xE0000801 + i;
+			SET_DBC_ReadData_T(&dbRds[readnum],0,0x04,dataid);
+			readnum++;
+			if((readnum >= DBC_MAX_READ_NUM) || (i == (MAX_DIFF_NUM-1)))
+			{
+				if(dataCenter_mult_ReadNormalData(&dbRds[0],readnum,pData,4096))
+				{
+					DBC_READDATA_RESP_T *presp = (DBC_READDATA_RESP_T *)pData;
+					DBC_NORMDATA_RESP_T *pNormal = (DBC_NORMDATA_RESP_T *)&presp->dataitem;
+					for(j=0; j<presp->arrynum; j++)
+					{
+						if(pNormal->datalen)
+						{
+							pCSG_E0000801 = (TCSG_E0000801 *)pNormal->databuf;
+							byI = LLBYTE(pNormal->dataid) - 1;
+							if (byI < ArraySize(pSysPara->DiffCfg.DiffRule))
+							{
+								pSysPara->DiffCfg.DiffRule[byI].dwDI = pCSG_E0000801->dwDI;
+								pSysPara->DiffCfg.DiffRule[byI].wMPNo[0] = WBcd2Bin(pCSG_E0000801->wMPNo[0]);
+								pSysPara->DiffCfg.DiffRule[byI].wMPNo[1] = WBcd2Bin(pCSG_E0000801->wMPNo[1]);
+								pSysPara->DiffCfg.DiffRule[byI].dwMM = (uint32)(Bcd2Bin(pCSG_E0000801->arrDifAlmAbs[0])+Bcd2Bin(pCSG_E0000801->arrDifAlmAbs[1])*100+Bcd2Bin(pCSG_E0000801->arrDifAlmAbs[2])*10000);
+								pSysPara->DiffCfg.DiffRule[byI].wRR = WBcd2Bin(pCSG_E0000801->wDiffRateAlmThreshold);
+								pSysPara->DiffCfg.DiffRule[byI].wSS = WBcd2Bin(pCSG_E0000801->wDiffRateAlmRecThreshold);
+								diffAlarmJcInit(byI,pSysPara->DiffCfg.DiffRule[byI].dwDI);
+							}
+							pNormal = (DBC_NORMDATA_RESP_T *)((uint8*)pNormal + sizeof(DBC_NORMDATA_RESP_T) + pNormal->datalen - 1);
+						}
+						else
+							pNormal = (DBC_NORMDATA_RESP_T *)((uint8*)pNormal + sizeof(DBC_NORMDATA_RESP_T));
+					}
+				}	
+				readnum = 0;
+			}
+		}
 		MemFree(pData);
 	}
 }
-
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : InitOverLoadPara
 //	函数功能 : 负荷过载参数初始化
@@ -621,6 +688,7 @@ void VerCheck(void)
 		InitTaskParas(FALSE);
 #elif (MUSER == MAR_SHEN_ZHEN)
 		{
+#if(APP_SEL == APP_JZQ)
 			DBC_WRITEDATA_T dbWrArry[2];
 			TCSG_E0800032 tbc;
 			TCSG_E000120C tctl;
@@ -645,6 +713,16 @@ void VerCheck(void)
 			dbWrArry[arrynum].pdatabuff = (uint8*)&tctl;
 			arrynum++;
 			dataCenter_mult_WriteNormalData(dbWrArry,arrynum,NULL,0);
+#elif(APP_SEL == APP_FK)
+			if(0x010040 == dwVersion)
+			{//更新删除		
+				AddDefaultTask(0,FALSE);
+				AddDefaultTask(1,FALSE);
+				AddDefaultTask(2,FALSE);
+				AddDefaultTask(3,FALSE);
+				app_Trace("delete default task !!");
+			}
+#endif
 			app_Trace("version change !!!");
 		}
 #endif
@@ -770,7 +848,7 @@ void installRS485Tasks(void)
 	TTKI tki;
 	uint32 dwPortID;
 	TPort *pPort;
-	UCommInfo info={0};
+	UCommInfo info;
 	TMasterPara *pPara;
 	int nPortNo;
 	uint8 i;
@@ -779,6 +857,7 @@ void installRS485Tasks(void)
 
 	for(i=0;i<ArraySize(Rs485NoArry);i++)
 	{
+		memset(&info,0,sizeof(info));
 		dwPortID	= MDW2(PORT_SERIAL,Rs485NoArry[i]);
 		info.Serial.byCharSize	= 8;
 		info.Serial.dwBaud		= 9600;
@@ -820,12 +899,13 @@ void installPlcTasks(void)
 	TTKI tki;
 	uint32 dwPortID;
 	TPort *pPort;
-	UCommInfo info={0};
+	UCommInfo info;
 	TMasterPara *pPara;
 	int nPortNo;
 	char szName[32]={0};
 
 	dwPortID	= MDW2(PORT_SERIAL,PORT_PLC_NO);
+	memset(&info,0,sizeof(info));
 	info.Serial.byCharSize	= 8;
 	info.Serial.dwBaud		= 9600;
 	info.Serial.dwFlags		= 0x20;
@@ -904,11 +984,12 @@ void _installSlaveTasks(void)
 	uint32 dwPortID;
 	TSlavePara *pPara;
 	TPort *pPort;
-	UCommInfo info={0};
+	UCommInfo info;
 	int i,nPortNo;
 
 	//启动终端RS485-3维护口
 	dwPortID	= MDW2(PORT_SERIAL,PORT_RS3_NO);
+	memset(&info,0,sizeof(info));
 	info.Serial.byType		= MT_UART_MANG;
 	info.Serial.byCharSize	= 8;
 	info.Serial.dwBaud		= 9600;
@@ -936,6 +1017,7 @@ void _installSlaveTasks(void)
 	for(i=0; i<2; i++)
 	{
 		dwPortID	= MDW2(PORT_SERIAL,9+i);
+		memset(&info,0,sizeof(info));
 		info.Serial.byType		= MT_UART_MANG;
 		info.Serial.byCharSize	= 8;
 		info.Serial.dwBaud		= 9600;
@@ -962,6 +1044,7 @@ void _installSlaveTasks(void)
 	}
 	//启动上行端口1
 	dwPortID	= MDW2(PORT_SERIAL,11);
+	memset(&info,0,sizeof(info));
 	info.Serial.byType		= MT_UART_MANG;
 	info.Serial.byCharSize	= 8;
 	info.Serial.dwBaud		= 9600;
@@ -988,6 +1071,7 @@ void _installSlaveTasks(void)
 
 	//启动上行端口2
 	dwPortID	= MDW2(PORT_SERIAL,12);
+	memset(&info,0,sizeof(info));
 	info.Serial.byType		= MT_UART_MANG;
 	info.Serial.byCharSize	= 8;
 	info.Serial.dwBaud		= 9600;

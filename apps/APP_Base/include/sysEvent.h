@@ -137,7 +137,7 @@ typedef struct _TCsgArd23{
 }TCsgArd23;
 
 typedef struct _TCsgArd27{
-	char szIMEI[15];			//Ä£¿éIMEIÂë
+	char szIMEI[20];			//Ä£¿éIMEIÂë
 	char szICCID[20];			//SIM¿¨ICCIDÂë
 }TCsgArd27;
 

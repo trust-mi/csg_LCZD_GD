@@ -20,6 +20,7 @@ const uint8 mmxu1_len[JC_DBASE_HARM_Q_BASE_INTx3 + 1] = {
 	sizeof(uint16) * 3, //JC_DBASE_MMXU_VOL_SEQ_WORDx3
 	sizeof(uint16) * 3, //JC_DBASE_MMXU_VOL_LINE_WORDx3
 	sizeof(int32) * 3,	//JC_DBASE_MMXU_CUR_INTx3
+	sizeof(int32) * 3,	//JC_DBASE_MMXU_CUR_SEQ_INTx3
 	sizeof(int32) * 1,	//JC_DBASE_MMXU_CUR_I0_INTx1
 	sizeof(int32) * 1,  //JC_DBASE_MMXU_CUR_ZERO_INTx1,
 	sizeof(int32) * 4,	//JC_DBASE_MMXU_P_INTx4
@@ -52,6 +53,10 @@ static int32 _Get_Size_Of_Dbase_Dat(int32 enum_type)
 	if(enum_type <= JC_DBASE_HARM_Q_BASE_INTx3)
 	{
 		return mmxu1_len[enum_type - JC_DBASE_MMXU_FREQ_WORDx1];
+	}
+	else if (enum_type <= JC_DBASE_HARM_PC_Harm_INTx41)
+	{
+		return sizeof(int32)*HAMONIC_ANYSIS_NUM;
 	}
 	else if (enum_type <= JC_DBASE_HARM_IC_Harm_INTx41)
 	{
@@ -208,6 +213,9 @@ BOOL result = TRUE;
 		case JC_DBASE_MMXU_CUR_INTx3:
 			memcpy(&MyJcMeterDbase.Mmxu_dat.Cur[0], pDat, len);
 			break;
+		case JC_DBASE_MMXU_CUR_SEQ_INTx3:
+			memcpy(&MyJcMeterDbase.Mmxu_dat.Cur_Seq[0], pDat, len);
+			break;
 		case JC_DBASE_MMXU_CUR_I0_INTx1:
 			memcpy(&MyJcMeterDbase.Mmxu_dat.Cur[PH_N], pDat, len);
 			break;
@@ -291,6 +299,15 @@ BOOL result = TRUE;
 			break;
 		case JC_DBASE_HARM_Q_BASE_INTx3:
 			memcpy(&MyJcMeterDbase.Harm_dat.Q_Base[0],pDat ,len);
+			break;
+		case JC_DBASE_HARM_PA_Harm_INTx41:
+			memcpy(&MyJcMeterDbase.Harm_dat.P_Harm[PH_A][0],pDat ,len);
+			break;
+		case JC_DBASE_HARM_PB_Harm_INTx41:
+			memcpy(&MyJcMeterDbase.Harm_dat.P_Harm[PH_B][0],pDat ,len);
+			break;
+		case JC_DBASE_HARM_PC_Harm_INTx41:
+			memcpy(&MyJcMeterDbase.Harm_dat.P_Harm[PH_C][0],pDat ,len);
 			break;
         case JC_DBASE_HARM_IA_Harm_INTx41:
 			memcpy(&MyJcMeterDbase.Harm_dat.I_Harm[PH_A][0],pDat ,len);
@@ -894,6 +911,9 @@ uint8 length;
 		case JC_DBASE_MMXU_CUR_INTx3:
 			memcpy(pDat, &MyJcMeterDbase.Mmxu_dat.Cur[0], length);
 			break;
+		case JC_DBASE_MMXU_CUR_SEQ_INTx3:
+			memcpy(pDat, &MyJcMeterDbase.Mmxu_dat.Cur_Seq[0], length);
+			break;
 		case JC_DBASE_MMXU_CUR_I0_INTx1:
 			memcpy(pDat, &MyJcMeterDbase.Mmxu_dat.Cur[PH_N], length);
 			break;
@@ -986,6 +1006,15 @@ uint8 length;
 			break;
 		case JC_DBASE_HARM_IC_Harm_INTx41:
 			memcpy(pDat, &MyJcMeterDbase.Harm_dat.I_Harm[PH_C][0], length);
+			break;			
+		case JC_DBASE_HARM_PA_Harm_INTx41:
+			memcpy(pDat, &MyJcMeterDbase.Harm_dat.P_Harm[PH_A][0], length);
+			break;
+		case JC_DBASE_HARM_PB_Harm_INTx41:
+			memcpy(pDat, &MyJcMeterDbase.Harm_dat.P_Harm[PH_B][0], length);
+			break;
+		case JC_DBASE_HARM_PC_Harm_INTx41:
+			memcpy(pDat, &MyJcMeterDbase.Harm_dat.P_Harm[PH_C][0], length);
 			break;
 		case JC_DBASE_HARM_UA_Harm_WORDx41:
 			memcpy(pDat, &MyJcMeterDbase.Harm_dat.U_Harm[PH_A][0], length);

@@ -276,6 +276,8 @@ enum{
 #define OI_G_Q_PERMIN					0x2008		//一分钟平均无功功率
 #define OI_G_S_PERMIN					0x2009		//一分钟平均视在功率
 #define OI_G_COS						0x200A		//功率因数
+#define OI_G_HARM_U						0x200D		//谐波电压含有率
+#define OI_G_HARM_I						0x200E		//谐波电流含有率
 #define OI_G_HZ							0x200F		//电网频率
 #define OI_G_TEMP						0x2010		//表内温度
 #define OI_G_BATV						0x2011		//时钟电池电压
@@ -288,10 +290,17 @@ enum{
 #define OI_G_LOADRATIO					0x2028		//负载率
 #define OI_G_AHOURVALUE					0x2029		//安时值
 
+#define OI_G_HARM_Vol                   0x2033      //谐波电压含有量
+#define OI_G_HARM_Cur                   0x2034      //谐波电流含有量
+
 #define OI_G_U_FLUCTATION				0x2035		//电压波动量
 
 #define OI_G_Flicker_Short				0x2037		//电压短时闪变
 #define OI_G_Flicker_Long				0x2038		//电压长时闪变
+
+#define OI_G_HARM_P						0x2048      //谐波有功功率
+
+#define OI_G_LOOP_Status				0x2050      //回路状态
 
 #define OI_G_VOL_STAT_U					0x2130		//电压合格率
 #define OI_G_VOL_STAT_UA				0x2131		//A相电压合格率
@@ -329,12 +338,6 @@ enum{
 #define OI_G_POWERON_TIM				0x2203		//供电时间
 #define OI_G_RESET_CNT					0x2204		//复位次数
 #define OI_G_POWERON_TIM_SUM			0x2504		//累计工作时间
-#define OI_G_HARM_U						0x200D		//谐波电压含有率
-#define OI_G_HARM_I						0x200E		//谐波电流含有率
-#define OI_G_HARM_Vol                   0x2033      //谐波电压含有量
-#define OI_G_HARM_Cur                   0x2034      //谐波电流含有量
-#define OI_G_LOOP_Status				0x2050      //回路状态
-
 
 /* 参变量类OI */
 #define OI_G_DATETIME					0x4000		//日期时间
@@ -466,8 +469,8 @@ enum{
 #define OAD_G_P_DEMAND_NOW			MAKE_OAD(OI_G_P_DEMAND_NOW 		, 0x02, 0x00)	//当前有功需量
 #define OAD_G_Q_DEMAND_NOW			MAKE_OAD(OI_G_Q_DEMAND_NOW 		, 0x02, 0x00)	//当前无功需量
 #define OAD_G_S_DEMAND_NOW			MAKE_OAD(OI_G_S_DEMAND_NOW 		, 0x02, 0x00)	//当前视在需量
-#define OAD_G_U_UNBALANCE			MAKE_OAD(OI_G_U_UNBALANCE 		, 0x02, 0x00)	//电压不平衡
-#define OAD_G_I_UNBALANCE			MAKE_OAD(OI_G_I_UNBALANCE 		, 0x02, 0x00)	//电流不平衡
+#define OAD_G_U_UNBALANCE			MAKE_OAD(OI_G_U_UNBALANCE 		, 0x02, 0x00)	//电压不平衡率
+#define OAD_G_I_UNBALANCE			MAKE_OAD(OI_G_I_UNBALANCE 		, 0x02, 0x00)	//电流不平衡率
 #define OAD_G_LOADRATIO				MAKE_OAD(OI_G_LOADRATIO 		, 0x02, 0x00)	//负载率
 #define OAD_G_AHOUR					MAKE_OAD(OI_G_AHOURVALUE 		, 0x02, 0x00)	//安时值
 #define OAD_G_U_FLUCTATION			MAKE_OAD(OI_G_U_FLUCTATION 		, 0x02, 0x00)	//电压波动量
@@ -497,6 +500,9 @@ enum{
 #define OAD_G_HARM_curA				MAKE_OAD(OI_G_HARM_Cur 			, 0x02, 0x00)	//谐波电流A含有量
 #define OAD_G_HARM_curB				MAKE_OAD(OI_G_HARM_Cur 			, 0x03, 0x00)	//谐波电流B含有量
 #define OAD_G_HARM_curC				MAKE_OAD(OI_G_HARM_Cur 			, 0x04, 0x00)	//谐波电流C含有量
+#define OAD_G_HARM_PA				MAKE_OAD(OI_G_HARM_P 			, 0x02, 0x00)	//谐波A相有功功率
+#define OAD_G_HARM_PB				MAKE_OAD(OI_G_HARM_P 			, 0x03, 0x00)	//谐波B相有功功率
+#define OAD_G_HARM_PC				MAKE_OAD(OI_G_HARM_P 			, 0x04, 0x00)	//谐波C相有功功率
 #define OAD_G_LOOP_Status			MAKE_OAD(OI_G_LOOP_Status 		, 0x02, 0x00)	//回路状态
 
 
@@ -797,6 +803,7 @@ enum{
 	JC_FLAG_GET_HARMU,				/* 读取谐波电压 */
 	JC_FLAG_GET_HARMI1,				/* 读取谐波电流-1 */
 	JC_FLAG_GET_HARMI2,				/* 读取谐波电流-2 */
+	JC_FLAG_GET_HARMP,				/* 读取谐波有功功率 */
 	JC_FLAG_GET_ENG_NORMAL1,		/* 读取常规电量-1 */
 	JC_FLAG_GET_ENG_NORMAL2,		/* 读取常规电量-2 */
 	JC_FLAG_GET_ENG_NORMAL3,		/* 读取常规电量-3 */

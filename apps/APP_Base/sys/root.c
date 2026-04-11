@@ -159,7 +159,7 @@ static list_object s_exit_reserve_Data = {_reserve_Data, 0};
 static uint32 _get_mqtt_host(void)
 {
 	#if(MOS_MSVC)
-	return MDW(193,168,18,102);
+	return MDW(193,168,18,101);
 //	return MDW(192,168,3,170);
 	#endif
 	return MDW(127,0,0,1);

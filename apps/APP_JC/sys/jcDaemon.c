@@ -49,6 +49,8 @@ const DBC_ADDUSERDIC_T UserDic[]={
 	{0x0D,0xE100C078,1,36,43,0},
 	{0x0D,0xE100C079,1,36,43,0},
 	{0x0D,0xE100C07A,1,36,43,0},
+	{0x0D,0x0181FF01,2048,90,42,0},
+	{0x0D,0x0182FF01,2048,90,42,0},
 };
 
 extern uint8 harm_new;

@@ -846,7 +846,7 @@ static void _bat_idle(void)
 				pMod->tmpFlag = 1;
 			else if(pMod->tmpFlag)
 			{//停电刷新一次
-				make_frame(0x45,0xEC004520,NULL,0);
+//				make_frame(0x45,0xEC004520,NULL,0);
 				pMod->tmpFlag = 0;
 			}
 		}

@@ -100,30 +100,39 @@ void StartTerminalAppUpdate(const char* szFile)
 #endif
 }
 
+#define MBUFSIZE 4096
 static uint16 Crc_File(char *filename)//求文件的CRC码
 {
 TGetFileLen DGFL;
-TFileRead	FR;
-uint16	crc=0;
-#define MBUFSIZE	4096
-uint8 *pBuf=MemAlloc(MBUFSIZE);
+TFileRead FR;
+uint16 crc;
+uint8 *pBuf;
 
+	crc = 0;
 	if(NULL == filename)
-		return 0;
+		return crc;
+
 	DGFL.iszName = filename;
 	if(GetFileLen(&DGFL)!=TRUE)   //获得文件长度的结构
-		return 0;
+		return crc;
+
+	pBuf = MemAlloc(MBUFSIZE);
+	if (pBuf == NULL)
+		return crc;
+
 	FR.iszName		= filename;
 	FR.idwBufLen	= MBUFSIZE;
 	FR.odwReadLen	= MBUFSIZE;
 	FR.idwOffset	= 0;
 	FR.ipvBuf		= pBuf;
+
 	while(FR.odwReadLen == MBUFSIZE)
 	{
 		FileRead(&FR);
 		crc	= CRC16_1021(crc,pBuf,FR.odwReadLen);
 		FR.idwOffset += MBUFSIZE;
 	}
+	MemFree(pBuf);
 	return crc;
 }
 ///////////////////////////////////////////////////////////////
@@ -426,6 +435,12 @@ uint16 wLen;
 	case 0xE3010005:
 		pShBase->_pCursor  = (void*)((size_t)pShBase->_pCursor+sizeof(TCSG_E3010005)+GetAttachSize()+sizeof(uint16));
 		break;
+	case 0xE3010007:
+		pShBase->_pCursor  = (void*)((size_t)pShBase->_pCursor+sizeof(TCSG_E3010007_UP));
+		break;
+	case 0xE3010008:
+		pShBase->_pCursor  = (void*)((size_t)pShBase->_pCursor+sizeof(TCSG_E3010008_UP)+GetAttachSize());
+		break;
 	default:
 		break;
 	}
@@ -451,6 +466,12 @@ void MoveNextAfn0Fdwn( TCSG_DATA_SHELL_BASE *pShBase, uint32 dwDI )
 	case 0xE3010005: //读取录波文件内容
 		pShBase->_pCursor  = (void*)((size_t)pShBase->_pCursor+64+2);
 		break;
+	case 0xE3010007: //查询录波数据信息
+		pShBase->_pCursor  = (void*)((size_t)pShBase->_pCursor+sizeof(TCSG_E3010007_DW));
+		break;
+	case 0xE3010008: //查询录波数据内容
+		pShBase->_pCursor  = (void*)((size_t)pShBase->_pCursor+sizeof(TCSG_E3010008_DW));
+		break;
 	default:
 		break;
 	}
@@ -462,18 +483,29 @@ TCSG_DATA_SHELL_BASE shBaseDwn;
 TCSG_DATA_SHELL_BASE shBaseUp;
 TCSG_FULL_FRAME_AFN_BASE afnBaseUp;
 TCSG2019	*p = (TCSG2019*)GethGy();
+TProtocol *pProtocol=(TProtocol *)GethProtocol();
 TCSG_POINT   afn0FPoint;
 TCSG_DATA_UNIT_ID DUId;
 TUpDataFileInfo *pUpDataFileInfo;
+TDataUnit *pDataUnit;
+TDataCfg *pDataCfg;
+TCMTDCfg *pCMTDCfg;
+TCSG_E3010008_Unit *pE3010008Unit;
+TCSG_E3010007_UP *pCSG_E3010007_Up;
+TCSG_E3010008_UP *pCSG_E3010008_Up;
 char FileTempName[64+1]={0};
 char szFullTempName[128]={0};
 uint16 wI,wEndSegNo,wNum=0,baseLen;
 uint16 wFileProperties;
 uint16 *pwBuf;
+uint16 wMPNo;
+uint32 dwTmp;
 TFileInfo tFI;
 TFileRead tFR;
+TTime tTime;
 uint8 *pBuf;
 uint8 *pData;
+uint8 byI;
 BOOL bRc;
 
 	CHECKPTR0( pAfnBaseDwn );
@@ -601,48 +633,45 @@ BOOL bRc;
 		case 0xE3010004:
 			AddUnitID(pAfnBaseDwn,&shBaseUp,DUId.dwDI,0,sizeof(TCSG_E3010004));
 			MoveNext(&shBaseUp,ATE_UNIT_ID,0);
-			afn0FPoint.pDIE3010004 = Data(&shBaseUp);
+			afn0FPoint.pDIE3010004 = (TCSG_E3010004 *)Data(&shBaseUp);
 			memset(FileTempName,'\0',sizeof(FileTempName));
-			memcpy(FileTempName,Data(&shBaseDwn),64);
+			memcpy(FileTempName,(char *)Data(&shBaseDwn),64);
 			memcpy(afn0FPoint.pDIE3010004->szFileName,FileTempName,64);
 
-#if(MOS_LINUX)
-			strcpy(szFullTempName,"/data0/WaveRecord/");
-#else
-			strcpy(szFullTempName,FOLDER_DATA_PATH);
-#endif
-			strcat(szFullTempName,FileTempName);						//文件名称
-
 			if (InitFileLink())
-				UpDateFileName(FileTempName,szFullTempName);
-
-			strcpy(tWaveFileInfo.szPath,szFullTempName);
-			if (FileGetInfo(tWaveFileInfo.szPath,&tFI))
 			{
-				tWaveFileInfo.dwFileSize = tFI.FileLen;					//文件大小
-				afn0FPoint.pDIE3010004->dwFileSize = tWaveFileInfo.dwFileSize;
-				afn0FPoint.pDIE3010004->wCRC = Crc_File(szFullTempName);//总校验
-
-				tWaveFileInfo.wSegLen = 1536;
-				tWaveFileInfo.wSegNum = (uint16)(tWaveFileInfo.dwFileSize/tWaveFileInfo.wSegLen);
-				if (tWaveFileInfo.dwFileSize%tWaveFileInfo.wSegLen)
-					tWaveFileInfo.wSegNum += 1;
-
-				afn0FPoint.pDIE3010004->wSegNum = tWaveFileInfo.wSegNum;//文件总段数
-				afn0FPoint.pDIE3010004->wSegLen = tWaveFileInfo.wSegLen;//文件段长度
+				memset(tWaveFileInfo.szPath,0,sizeof(tWaveFileInfo.szPath));
+				if (UpDateFileName(FileTempName,tWaveFileInfo.szPath))
+				{
+					if (FileGetInfo(tWaveFileInfo.szPath,&tFI))
+					{
+						pCMTDCfg = &tWaveFileInfo.tCMTDCfg;
+						pCMTDCfg->dwFileSize = tFI.FileLen;									//文件大小
+						afn0FPoint.pDIE3010004->dwFileSize = pCMTDCfg->dwFileSize;
+						afn0FPoint.pDIE3010004->wCRC = Crc_File(tWaveFileInfo.szPath);		//总校验
+						
+						if(pProtocol->wPortNo == 11)
+							pCMTDCfg->wSegLen = 1024;
+						else
+							pCMTDCfg->wSegLen = 1536;
+						pCMTDCfg->wSegNum = (uint16)(pCMTDCfg->dwFileSize/pCMTDCfg->wSegLen);
+						if (pCMTDCfg->dwFileSize%pCMTDCfg->wSegLen)
+							pCMTDCfg->wSegNum += 1;
+						
+						afn0FPoint.pDIE3010004->wSegNum = pCMTDCfg->wSegNum;				//文件总段数
+						afn0FPoint.pDIE3010004->wSegLen = pCMTDCfg->wSegLen;				//文件段长度
+					}
+				}				
 			}
-			else
-				app_Trace("FileGetInfo:%s Fail",tWaveFileInfo.szPath);
-
 			MoveNext(&shBaseUp,AT_AFN_0F,0xE3010004);
 			break;
 		case 0xE3010005:
 			AddUnitID(pAfnBaseDwn,&shBaseUp,DUId.dwDI,0,sizeof(TCSG_E3010005));
 			MoveNext(&shBaseUp,ATE_UNIT_ID,0);
 			pBuf = (uint8 *)Data(&shBaseDwn);
-			afn0FPoint.pDIE3010005 = Data(&shBaseUp);
+			afn0FPoint.pDIE3010005 = (TCSG_E3010005 *)Data(&shBaseUp);
 			memset(FileTempName,'\0',sizeof(FileTempName));
-			memcpy(FileTempName,Data(&shBaseDwn),64);
+			memcpy(FileTempName,(char *)Data(&shBaseDwn),64);
 			memcpy(afn0FPoint.pDIE3010005->szFileName,FileTempName,64);
 			pBuf += 64;
 
@@ -652,12 +681,13 @@ BOOL bRc;
 
 			tFR.iszName = tWaveFileInfo.szPath;
 			tFR.ipvBuf = pData;
-			tFR.idwOffset = (uint32)(wI*tWaveFileInfo.wSegLen);
-			wNum = (uint16)(tWaveFileInfo.dwFileSize-tFR.idwOffset);
-			if (wNum >= tWaveFileInfo.wSegLen)
+			pCMTDCfg = &tWaveFileInfo.tCMTDCfg;
+			tFR.idwOffset = (uint32)(pCMTDCfg->wSegLen*wI);
+			wNum = (uint16)(pCMTDCfg->dwFileSize-tFR.idwOffset);
+			if (wNum >= pCMTDCfg->wSegLen)
 			{
-				tFR.idwBufLen = tWaveFileInfo.wSegLen;					//文件段长度
-				afn0FPoint.pDIE3010005->wSegLen = tWaveFileInfo.wSegLen;
+				tFR.idwBufLen = pCMTDCfg->wSegLen;						//文件段长度
+				afn0FPoint.pDIE3010005->wSegLen = pCMTDCfg->wSegLen;
 			}
 			else
 			{
@@ -665,17 +695,180 @@ BOOL bRc;
 				afn0FPoint.pDIE3010005->wSegLen = wNum;					//文件段长度
 			}
 
-			if (FileRead(&tFR))
-				app_Trace("FileRead:%s Fail",tFR.iszName);
-
-			SetAttachSize(tFR.idwBufLen);
-
-			wFileProperties = 0;
-			wFileProperties = CRC16_1021(wFileProperties,pData,tFR.idwBufLen);
-			pData += tFR.idwBufLen;
-			pData[0] = LOBYTE(wFileProperties);							//段校验
-			pData[1] = HIBYTE(wFileProperties);
+			if (FileRead(&tFR) == 0)
+			{				
+				SetAttachSize(tFR.idwBufLen);
+				
+				wFileProperties = 0;
+				wFileProperties = CRC16_1021(wFileProperties,pData,tFR.idwBufLen);
+				pData += tFR.idwBufLen;
+				pData[0] = LOBYTE(wFileProperties);						//段校验
+				pData[1] = HIBYTE(wFileProperties);
+			}
+			else
+			{
+				afn0FPoint.pDIE3010005->wSegLen = 0;
+				SetAttachSize(0);
+			}
 			MoveNext(&shBaseUp,AT_AFN_0F,0xE3010005);
+			break;
+			//广东以太网光纤只有1400，128点无法满足
+		case 0xE3010007:
+			AddUnitID(pAfnBaseDwn,&shBaseUp,DUId.dwDI,0,sizeof(TCSG_E3010007_UP));
+			MoveNext(&shBaseUp,ATE_UNIT_ID,0);
+			afn0FPoint.pDIE3010007_DW = (TCSG_E3010007_DW *)Data(&shBaseDwn);
+			
+			wMPNo = 0;
+			for(byI=0;byI<8;byI++)
+			{
+				if(LOBYTE(afn0FPoint.pDIE3010007_DW->wDA)&(uint8)(1<<byI))
+				{
+					wMPNo = (uint16)((HIBYTE(afn0FPoint.pDIE3010007_DW->wDA)-1)*8+byI+1);
+					break;
+				}
+			}
+
+			tTime.wYear = (uint16)(Bcd2Bin(afn0FPoint.pDIE3010007_DW->tOccTime.byYear)+2000);
+			tTime.Mon = Bcd2Bin(afn0FPoint.pDIE3010007_DW->tOccTime.byMon);
+			tTime.Day = Bcd2Bin(afn0FPoint.pDIE3010007_DW->tOccTime.byDay);
+			tTime.Hour = Bcd2Bin(afn0FPoint.pDIE3010007_DW->tOccTime.byHour);
+			tTime.Min = Bcd2Bin(afn0FPoint.pDIE3010007_DW->tOccTime.byMin);
+			tTime.Sec = Bcd2Bin(afn0FPoint.pDIE3010007_DW->tOccTime.bySec);
+			tTime.wMSec = (uint16)(Bcd2Bin(afn0FPoint.pDIE3010007_DW->tOccTime.byMSec)*10);
+		
+			if (InitFileLink())
+			{
+				memset(tWaveFileInfo.szPath,0,sizeof(tWaveFileInfo.szPath));
+				if (GetLinkFileName(afn0FPoint.pDIE3010007_DW->dwDI,wMPNo,afn0FPoint.pDIE3010007_DW->byType,Time2MSec(&tTime),tWaveFileInfo.szPath))
+				{
+					pDataCfg = &tWaveFileInfo.tDataCfg;
+					tWaveFileInfo.wMPNo = wMPNo;
+					tWaveFileInfo.nOccTime = Time2MSec(&tTime);
+					tWaveFileInfo.byType = afn0FPoint.pDIE3010007_DW->byType;
+					tFR.iszName = tWaveFileInfo.szPath;
+					tFR.ipvBuf = pDataCfg;
+					tFR.idwOffset = 0;
+					tFR.idwBufLen = sizeof(TDataCfg);
+					if (FileRead(&tFR) == 0)
+					{
+						pCSG_E3010007_Up = (TCSG_E3010007_UP *)Data(&shBaseUp);
+						if (pDataCfg->wCycleNum)
+						{
+							pCSG_E3010007_Up->wTotalNum = (uint16)(pDataCfg->dwSampNum/pDataCfg->wCycleNum);
+							if (pDataCfg->dwSampNum%pDataCfg->wCycleNum)
+								pCSG_E3010007_Up->wTotalNum += 1;
+							pCSG_E3010007_Up->wTotalNum = WBin2Bcd(pCSG_E3010007_Up->wTotalNum);
+							pCSG_E3010007_Up->wBeforeNum = WBin2Bcd(pDataCfg->wBeforeNum);
+							pCSG_E3010007_Up->wAfterNum = WBin2Bcd(pDataCfg->wAfterNum);
+							pCSG_E3010007_Up->wCycleNum = WBin2Bcd(pDataCfg->wCycleNum);
+						}
+						else
+							app_Trace("wCycleNum Err:%u",tWaveFileInfo.tDataCfg.wCycleNum);
+					}
+					else
+						app_Trace("FileRead:%s Fail",tFR.iszName);
+				}
+				else
+					app_Trace("GetLinkFileName Fail");
+			}
+			else
+				app_Trace("InitFileLink Fail");
+			MoveNext(&shBaseUp,AT_AFN_0F,0xE3010007);
+			break;
+		case 0xE3010008:
+			AddUnitID(pAfnBaseDwn,&shBaseUp,DUId.dwDI,0,sizeof(TCSG_E3010008_UP));
+			MoveNext(&shBaseUp,ATE_UNIT_ID,0);
+			afn0FPoint.pDIE3010008_DW = (TCSG_E3010008_DW *)Data(&shBaseDwn);
+			pCSG_E3010008_Up = (TCSG_E3010008_UP *)Data(&shBaseUp);
+			pCSG_E3010008_Up->wNo = afn0FPoint.pDIE3010008_DW->wNo;
+
+			wMPNo = 0;
+			for(byI=0;byI<8;byI++)
+			{
+				if(LOBYTE(afn0FPoint.pDIE3010008_DW->wDA)&(uint8)(1<<byI))
+				{
+					wMPNo = (uint16)((HIBYTE(afn0FPoint.pDIE3010008_DW->wDA)-1)*8+byI+1);
+					break;
+				}
+			}
+
+			tTime.wYear = (uint16)(Bcd2Bin(afn0FPoint.pDIE3010008_DW->tOccTime.byYear)+2000);
+			tTime.Mon = Bcd2Bin(afn0FPoint.pDIE3010008_DW->tOccTime.byMon);
+			tTime.Day = Bcd2Bin(afn0FPoint.pDIE3010008_DW->tOccTime.byDay);
+			tTime.Hour = Bcd2Bin(afn0FPoint.pDIE3010008_DW->tOccTime.byHour);
+			tTime.Min = Bcd2Bin(afn0FPoint.pDIE3010008_DW->tOccTime.byMin);
+			tTime.Sec = Bcd2Bin(afn0FPoint.pDIE3010008_DW->tOccTime.bySec);
+			tTime.wMSec = (uint16)(Bcd2Bin(afn0FPoint.pDIE3010008_DW->tOccTime.byMSec)*10);
+			if ((tWaveFileInfo.wMPNo==wMPNo) && (tWaveFileInfo.byType==afn0FPoint.pDIE3010008_DW->byType) && (tWaveFileInfo.nOccTime==Time2MSec(&tTime)))
+			{
+				pDataCfg = &tWaveFileInfo.tDataCfg;
+				pDataUnit = (TDataUnit *)MemAlloc(pDataCfg->wCycleNum*sizeof(TDataUnit));
+				if (pDataUnit)
+				{
+					tFR.iszName = tWaveFileInfo.szPath;
+					tFR.ipvBuf = pDataUnit;
+					tFR.idwOffset = (uint32)(sizeof(TDataCfg)+pDataCfg->wCycleNum*sizeof(TDataUnit)*WBcd2Bin(afn0FPoint.pDIE3010008_DW->wNo));
+					
+					if ((uint32)(pDataCfg->dwSampNum-pDataCfg->wCycleNum*WBcd2Bin(afn0FPoint.pDIE3010008_DW->wNo)) >= pDataCfg->wCycleNum)
+						pCSG_E3010008_Up->wNum = pDataCfg->wCycleNum;		
+					else		
+						pCSG_E3010008_Up->wNum = (uint16)(pDataCfg->dwSampNum%pDataCfg->wCycleNum);
+					
+					tFR.idwBufLen = (uint32)(pCSG_E3010008_Up->wNum*sizeof(TDataUnit));
+					if (FileRead(&tFR) == 0)
+					{
+						pE3010008Unit = (TCSG_E3010008_Unit *)(pCSG_E3010008_Up+1);
+						for (wI=0;wI<pCSG_E3010008_Up->wNum;wI++)
+						{
+							for (byI=0;byI<ArraySize(pE3010008Unit[wI].Vol);byI++)
+							{
+								dwTmp = (uint32)pDataUnit[wI].nData[byI];
+								if (pDataUnit[wI].nData[byI] < 0)
+									dwTmp = (uint16)(0-pDataUnit[wI].nData[byI]);
+								dwTmp = DWBin2Bcd(dwTmp);
+								pE3010008Unit[wI].Vol[byI] = LOWORD(dwTmp);
+								if (pDataUnit[wI].nData[byI] < 0)
+									pE3010008Unit[wI].Vol[byI] |= BIT15;
+							}
+							
+							for (byI=0;byI<ArraySize(pE3010008Unit[wI].Cur);byI++)
+							{
+								dwTmp = (uint32)pDataUnit[wI].nData[byI+ArraySize(pE3010008Unit[wI].Vol)];
+								if (pDataUnit[wI].nData[byI+ArraySize(pE3010008Unit[wI].Vol)] < 0)
+									dwTmp = (uint16)(0-pDataUnit[wI].nData[byI+ArraySize(pE3010008Unit[wI].Vol)]);
+								dwTmp = DWBin2Bcd(dwTmp);
+								pE3010008Unit[wI].Cur[byI].by3Bytes[0] = LLBYTE(dwTmp);
+								pE3010008Unit[wI].Cur[byI].by3Bytes[1] = LHBYTE(dwTmp);
+								pE3010008Unit[wI].Cur[byI].by3Bytes[2] = HLBYTE(dwTmp);
+								if (pDataUnit[wI].nData[byI+ArraySize(pE3010008Unit[wI].Vol)] < 0)
+									pE3010008Unit[wI].Cur[byI].by3Bytes[2] |= BIT7;
+							}
+						}
+						SetAttachSize((uint32)(pCSG_E3010008_Up->wNum*sizeof(TCSG_E3010008_Unit)));
+						pCSG_E3010008_Up->wNum = WBin2Bcd(pCSG_E3010008_Up->wNum);
+					}
+					else
+					{
+						app_Trace("FileRead:%s Fail",tFR.iszName);
+						SetAttachSize(0);
+						pCSG_E3010008_Up->wNum = 0;
+					}
+					MemFree(pDataUnit);
+				}
+				else
+				{
+					app_Trace("pDataUnit MemAlloc:%u Fail",pDataCfg->wCycleNum*sizeof(TDataUnit));
+					SetAttachSize(0);
+					pCSG_E3010008_Up->wNum = 0;
+				}
+			}
+			else
+			{
+				app_Trace("Link FileName Err:%s",tWaveFileInfo.szPath);
+				SetAttachSize(0);
+				pCSG_E3010008_Up->wNum = 0;
+			}
+			MoveNext(&shBaseUp,AT_AFN_0F,0xE3010008);
 			break;
 		default:
 			break;
@@ -693,18 +886,14 @@ BOOL InitFileLink(void)
 	TFileRead tFR;
 	TFileInfo tFI;
 	TFileLink *pFileLink;
-	BOOL bRc;
 	uint32 dwSize;
 	char szPath[128];
 
 	pFileLink = &tWaveFileInfo.tFileLink;
 	dwSize = sizeof(TFileLink);
-#if(MOS_LINUX)
-	strcpy(szPath,"/data0/WaveRecord/FileLink.cfg");
-#else
-	strcpy(szPath,FOLDER_DATA_PATH"FileLink.cfg");
-#endif
-	bRc = TRUE;
+
+	memset(pFileLink,0,dwSize);
+	strcpy(szPath,FOLDER_WAVE_PATH"FileLink.cfg");
 	if (FileGetInfo(szPath,&tFI))
 	{
 		if (tFI.FileLen == dwSize)
@@ -716,29 +905,51 @@ BOOL InitFileLink(void)
 			if (FileRead(&tFR) == 0)
 			{
 				if ((pFileLink->dwImagicB==0x5555AAAA) && (pFileLink->dwImagicE==0xAAAA5555))
-					bRc = FALSE;
+					return TRUE;
+			}
+		}
+	}	
+	memset(pFileLink,0,sizeof(TFileLink));	
+	return FALSE;	
+}
+
+BOOL GetLinkFileName(uint32 dwDI,uint16 wMPNo,uint8 byType,uint64 nOccTime,char *pFileName)
+{
+	TFileLink *pFileLink;
+	TLinkUnit *pLinkUnit;
+	uint16 wI;
+
+	if ((dwDI==0xE2000085) || (dwDI==0xE2000086) || (dwDI==0xE2000087))
+	{
+		pFileLink = &tWaveFileInfo.tFileLink;
+		for (wI=0;wI<ArraySize(pFileLink->tLinkUint);wI++)
+		{
+			pLinkUnit = &pFileLink->tLinkUint[wI];
+			if (pLinkUnit->wMPNo == wMPNo)
+			{
+				if (pLinkUnit->byType == byType)
+				{
+					if ((nOccTime>=pLinkUnit->nOccTime) && (nOccTime<=pLinkUnit->nRecTime))
+					{
+						if (pFileName)
+							strcpy(pFileName,pLinkUnit->szName);
+						return TRUE;
+					}
+				}
 			}
 		}
 	}
-	if (bRc)
-		memset(pFileLink,0,sizeof(TFileLink));
-	if (bRc)
-		return FALSE;
-	else
-		return TRUE;
+	return FALSE;
 }
 
-void UpDateFileName(char *pSrc,char *pDes)
+BOOL UpDateFileName(char *pSrc,char *pDes)
 {
 	char *pStr;
 	uint8 byType;
-	uint16 wI;
 	uint16 wMPNo;
 	uint32 dwDI;
 	uint64 nTime;
 	TTime tTime;
-	TFileLink *pFileLink;
-	TLinkUnit *pLinkUnit;
 
 	if (pSrc)
 	{
@@ -793,25 +1004,7 @@ void UpDateFileName(char *pSrc,char *pDes)
 		tTime.wMSec *= 10;
 		nTime = Time2MSec(&tTime);
 
-		if ((dwDI==0xE2000085) || (dwDI==0xE2000086) || (dwDI==0xE2000087))
-		{
-			pFileLink = &tWaveFileInfo.tFileLink;
-			for (wI=0;wI<ArraySize(pFileLink->tLinkUint);wI++)
-			{
-				pLinkUnit = &pFileLink->tLinkUint[wI];
-				if (pLinkUnit->wMPNo == wMPNo)
-				{
-					if (pLinkUnit->byType == byType)
-					{
-						if ((nTime>=pLinkUnit->nOccTime) && (nTime<=pLinkUnit->nRecTime))
-						{
-							if (pDes)
-								strcpy(pDes,pLinkUnit->szName);
-							break;
-						}
-					}
-				}
-			}
-		}
+		return GetLinkFileName(dwDI,wMPNo,byType,nTime,pDes);
 	}
+	return FALSE;
 }

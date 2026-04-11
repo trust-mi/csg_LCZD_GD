@@ -24,7 +24,7 @@ typedef struct
 	uint16	Ang_I[PH_NUM];												//电流相位角
 	uint16	Ang_UI[PH_NUM];												//电压电流相位夹角
 	uint16	U_Unbalance;												//电压不平衡度
-	uint16	I_Unbalance;												//电压不平衡度
+	uint16	I_Unbalance;												//电流不平衡度
 	uint16	Vol_Line[PH_NUM];											//线电压
 	uint16	U_Aberration[PH_NUM];										//电压畸变率
 	uint16	I_Aberration[PH_NUM];										//电流畸变率
@@ -47,6 +47,8 @@ typedef struct
 	uint32	Eng_ReActive_III;											//III象限无功总电能
 	uint32	Eng_ReActive_IV;											//IV象限无功总电能
 	uint16	MetStat[7];													//运行状态字
+	uint16	U_Seq[SEQUENCE_MAX];										//电压序量 正-逆-零
+	int32	I_Seq[SEQUENCE_MAX];										//电流序量 正-逆-零
 	tOneXLDB Active_Pos_XL;												//正向有功最大需量
 	tOneXLDB Active_Neg_XL;												//反向有功最大需量
 	tOneXLDB ReActive_Comb_I_XL;										//组合无功I最大需量

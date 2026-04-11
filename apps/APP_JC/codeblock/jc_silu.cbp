@@ -245,9 +245,6 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../jcMeter/meter_timefun.h" />
-		<Unit filename="../sys/Comtrade.c">
-			<Option compilerVar="CC" />
-		</Unit>
 		<Unit filename="../sys/Demand.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -255,6 +252,9 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../sys/PowerOff.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/WaveRecord.c">
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../sys/alarm.c">

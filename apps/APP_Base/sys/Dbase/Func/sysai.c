@@ -53,10 +53,7 @@ char szName[120]={0};
 				if (FileRead(&FR) == 0)
 				{
 					if((gpSysData->dwImagicB==IMAGIC_START) && (gpSysData->dwImagicE==IMAGIC_END))
-					{
-						app_Trace("----- Init SysData Fail offset error -----");
 						bRc = FALSE;
-					}
 				}
 			}
 			else
@@ -305,23 +302,30 @@ void sys_WriteAI(uint32 dwNo,uint32 dwVal)
 	else if(dwNo == 2)
 	{//时钟电池是否欠压
 	//	if(gdwRunCount > 30000)
+		static uint8 batCnt = 0;  //时钟电池电压有时读出0，需防护
+		
 		if(1)
 		{
 			if(dwVal < 300)
 			{
 				if((p->byAlmStatus & BIT1) == 0)
 				{
-					if(CSGAlmIsCheck(0x32))
+					batCnt++;
+					if (batCnt >= 4)
 					{
-						mpCSGWriteAlmARD1(0,0x32,1);//终端时钟电池欠压发生
+						if(CSGAlmIsCheck(0x32))
+						{
+							mpCSGWriteAlmARD1(0,0x32,1);//终端时钟电池欠压发生
+						}
+						p->byAlmStatus |= BIT1;
+						gVars.bySysStatus	|= BIT0;
 					}
+					
 				}
-				p->byAlmStatus |= BIT1;
-				gVars.bySysStatus	|= BIT0;
-
 			}
 			else
 			{
+				batCnt = 0;
 				if((p->byAlmStatus & BIT1) == BIT1)
 				{
 					if(dwVal >= 330)//时钟电池3.6V很稳定，一般不超过正负0.05V

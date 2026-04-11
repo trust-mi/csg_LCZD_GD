@@ -146,6 +146,18 @@ uint8 byI = 0;
 	DF_sprintf(pCfgPara->Buf[byI++], "%s", pCfgPara->szTime);
 }
 
+static uint32 _switchDDTypeToId(uint8 type)
+{//根据当前电能数据类型计算偏移
+	switch (type)
+    {
+	case CALLDATA_ACTIVEPOWER:    return 5 * 0;
+	case CALLDATA_REVACTPOWER:    return 5 * 1;
+	case CALLDATA_REACTIVEPOWER:  return 5 * 2;
+	case CALLDATEA_REVREACTPOWER: return 5 * 3;
+	default:                      return 0;
+    }
+} 
+
 static void OnCreate(HPARA hPara)
 {
 TTime time;
@@ -166,14 +178,14 @@ uint8 dataType,diffTime;
 	{
 		nowTime = time.wYear*12*31+time.Mon*31+time.Day;
 		selectTime = tTime.wYear*12*31+tTime.Mon*31+tTime.Day;
-		if(selectTime>=nowTime)
+		if(selectTime>nowTime)
 		{
 			DF_sprintf(pCfgPara->szValue, "----------");
 			DF_sprintf(pCfgPara->szTime, "****-**-** **:**:**");
 			return;
 		}
-		diffTime = (uint32)(Time2Min(&time)/1440-Time2Min(&tTime)/1440);
-		if(diffTime>62)
+		diffTime = (uint32)(Time2Min(&time)/1440-Time2Min(&tTime)/1440 + 1);
+		if(diffTime > 62)
 		{
 			DF_sprintf(pCfgPara->szValue, "----------");
 			DF_sprintf(pCfgPara->szTime, "****-**-** **:**:**");
@@ -184,14 +196,14 @@ uint8 dataType,diffTime;
 	{
 		nowTime = time.wYear*12+time.Mon;
 		selectTime = tTime.wYear*12+tTime.Mon;
-		if(selectTime>=nowTime)
+		if(selectTime > nowTime)
 		{
 			DF_sprintf(pCfgPara->szValue, "----------");
 			DF_sprintf(pCfgPara->szTime, "****-**-** **:**:**");
 			return;
 		}
-		diffTime = (uint32)((time.wYear*12+time.Mon)-(tTime.wYear*12+tTime.Mon));
-		if(diffTime>12)
+		diffTime = (uint32)((time.wYear*12+time.Mon)-(tTime.wYear*12+tTime.Mon)+1);
+		if(diffTime > 12)
 		{
 			DF_sprintf(pCfgPara->szValue, "----------");
 			DF_sprintf(pCfgPara->szTime, "****-**-** **:**:**");
@@ -223,13 +235,13 @@ uint8 dataType,diffTime;
 			{
 				dwValue = DWBcd2Bin(MDW(Data[3],Data[2],Data[1],Data[0]));
 				DF_sprintf(pCfgPara->szValue, "%s:%u.%02u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
-				DF_sprintf( pCfgPara->szTime, "%04d-%02d-%02d", tTime.wYear, tTime.Mon, tTime.Day );				
+				DF_sprintf( pCfgPara->szTime, "%04d-%02d-%02d %02d:%02d:%02d", tTime.wYear, tTime.Mon, tTime.Day, tTime.Hour, tTime.Min, tTime.Sec);				
 			}
 			else
 			{
 				dwValue = DWBcd2Bin(MDW(Data[3],Data[2],Data[1],Data[0]));
 				DF_sprintf(pCfgPara->szValue, "%s:%u.%02u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
-				DF_sprintf( pCfgPara->szTime, "%04d-%02d-%02d", tTime.wYear, tTime.Mon, tTime.Day );
+				DF_sprintf( pCfgPara->szTime, "%04d-%02d-%02d %02d:%02d:%02d", tTime.wYear, tTime.Mon, tTime.Day, tTime.Hour, tTime.Min, tTime.Sec);
 			}
 		}
 		else
@@ -243,7 +255,9 @@ uint8 dataType,diffTime;
 	//	GetTime(&tTime);
 		if (pCfgPara->dataInfo.wMPNo == 0)
 		{
-			if (mpReadCI(0,pCfgPara->dataInfo.dataType,&dwValue))
+			uint32 id=_switchDDTypeToId(pCfgPara->dataInfo.dataType);
+
+			if (mpReadCI(0,id,&dwValue))
 			{
 				DF_sprintf(pCfgPara->szValue, "%s:%u.%02u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
 				DF_sprintf( pCfgPara->szTime, "%04d-%02d-%02d", tTime.wYear, tTime.Mon, tTime.Day );
@@ -269,7 +283,12 @@ uint8 dataType,diffTime;
 			{
 				dwValue = DWBcd2Bin(MDW(Data[3],Data[2],Data[1],Data[0]));
 				DF_sprintf(pCfgPara->szValue, "%s:%u.%02u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
-				DF_sprintf( pCfgPara->szTime, "%04d-%02d-%02d", tTime.wYear, tTime.Mon, tTime.Day );
+				if (CALLTYPE_MON ==  pCfgPara->dataInfo.callType)
+					DF_sprintf( pCfgPara->szTime, "%04d-%02d", tTime.wYear, tTime.Mon);	
+				else if (CALLTYPE_DAY ==  pCfgPara->dataInfo.callType)
+					DF_sprintf( pCfgPara->szTime, "%04d-%02d-%02d", tTime.wYear, tTime.Mon, tTime.Day );
+				else 
+					DF_sprintf( pCfgPara->szTime, "%04d-%02d-%02d %02d:%02d:%02d", tTime.wYear, tTime.Mon, tTime.Day, tTime.Hour, tTime.Min, tTime.Sec);
 			}
 		}
 		else

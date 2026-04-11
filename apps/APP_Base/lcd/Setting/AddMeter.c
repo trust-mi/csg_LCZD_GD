@@ -64,82 +64,82 @@ typedef struct _TLcdModifyMeter{
 static const WIN_STRUCT g_wsMMP[] =
 {
 	{CT_STATIC, 0|PS_ROW_CENT,0,0, "测量点状态", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,0,11,8, NULL,	NULL, OnValidSel, NULL, 0},
+	{CT_LISTCTRL,0,11,18, NULL,	NULL, OnValidSel, NULL, 0},
 
-	{CT_STATIC, 2|PS_ROW_CENT,0,0, "表地址", NULL, NULL, NULL, 0},
-	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),2,6,13, NULL,	NULL, NULL,NULL, 12},
+	{CT_STATIC, 2|PS_ROW_CENT,0,0, "测量点地址", NULL, NULL, NULL, 0},
+	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),2,11,18, NULL,	NULL, NULL,NULL, 12},
 
-	{CT_STATIC, 4|PS_ROW_CENT,0,0, "通讯规约", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,4,9,10, NULL,	NULL, OnRuleSel, NULL, 0},
+	{CT_STATIC, 4|PS_ROW_CENT,0,0, "通讯  规约", NULL, NULL, NULL, 0},
+	{CT_LISTCTRL,4,11,18, NULL,	NULL, OnRuleSel, NULL, 0},
 
 	{CT_STATIC, 6|PS_ROW_CENT,0,0, "测量点性质", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,6,10,9, NULL,	NULL, OnMPPropSel, NULL, 0},
+	{CT_LISTCTRL,6,11,18, NULL,	NULL, OnMPPropSel, NULL, 0},
 
 	{CT_STATIC,  8|PS_ROW_CENT,0,0, "电能表类型", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,8,10,9, NULL,	NULL, OnTypeSel, NULL, 0},
+	{CT_LISTCTRL,8,11,18, NULL,	NULL, OnTypeSel, NULL, 0},
 
-	{CT_STATIC, 10|PS_ROW_CENT,0,0, "采集器", NULL, NULL, NULL, 0},
-	{(CTRL_TYPE)(CT_EDIT|CT_E_HEX),10,6,13, NULL,	NULL,NULL,  NULL, 12},
+	{CT_STATIC, 10|PS_ROW_CENT,0,0, "采集器地址", NULL, NULL, NULL, 0},
+	{(CTRL_TYPE)(CT_EDIT|CT_E_HEX),10,11,18, NULL,	NULL,NULL,  NULL, 12},
 
 	{CT_PAGE,0,0,0,NULL,NULL,NULL,NULL,0},
 
 	{CT_STATIC, 0|PS_ROW_CENT,0,0, "通讯端口", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,0,9,10, NULL,	NULL, OnPortSel, NULL, 0},
+	{CT_LISTCTRL,0,9,20, NULL,	NULL, OnPortSel, NULL, 0},
 
 	{CT_STATIC,2|PS_ROW_CENT,0,0, "通讯速率", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,2,9,10, NULL, NULL, OnBaudSel, NULL, 0},
+	{CT_LISTCTRL,2,9,20, NULL, NULL, OnBaudSel, NULL, 0},
 
-	{CT_STATIC,4|PS_ROW_CENT,0,0, "校验位", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,4,9,10, NULL, NULL, OnChkSel, NULL, 0},
+	{CT_STATIC,4|PS_ROW_CENT,0,0, "校 验 位", NULL, NULL, NULL, 0},
+	{CT_LISTCTRL,4,9,20, NULL, NULL, OnChkSel, NULL, 0},
 
-	{CT_STATIC,6|PS_ROW_CENT,0,0, "数据位", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,6,9,10, NULL, NULL, OnDataSel, NULL, 0},
+	{CT_STATIC,6|PS_ROW_CENT,0,0, "数 据 位", NULL, NULL, NULL, 0},
+	{CT_LISTCTRL,6,9,20, NULL, NULL, OnDataSel, NULL, 0},
 
-	{CT_STATIC,8|PS_ROW_CENT,0,0, "停止位", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,8,9,10, NULL, NULL, OnStopSel, NULL, 0},
+	{CT_STATIC,8|PS_ROW_CENT,0,0, "停 止 位", NULL, NULL, NULL, 0},
+	{CT_LISTCTRL,8,9,20, NULL, NULL, OnStopSel, NULL, 0},
 
 	{CT_STATIC, 10|PS_ROW_CENT,0,0, "接线方式", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,10,9,10, NULL,	NULL, OnConnSel, NULL, 0},
+	{CT_LISTCTRL,10,9,20, NULL,	NULL, OnConnSel, NULL, 0},
 
 	{CT_PAGE,0,0,0,NULL,NULL,NULL,NULL,0},
 
 	{CT_STATIC, 0|PS_ROW_CENT,0,0, "总分类型", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,0,9,10, NULL,	NULL, OnMasterSel, NULL, 0},
+	{CT_LISTCTRL,0,9,20, NULL,	NULL, OnMasterSel, NULL, 0},
 
 	{CT_STATIC,2|PS_ROW_CENT,0,0, "用户属性", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,2,9,14, NULL, NULL, OnVIPSel, NULL, 0},
+	{CT_LISTCTRL,2,9,20, NULL, NULL, OnVIPSel, NULL, 0},
 
 	{CT_STATIC,4|PS_ROW_CENT,0,0, "拉闸功能", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,4,9,10, NULL, NULL, OnPullSel, NULL, 0},
+	{CT_LISTCTRL,4,9,20, NULL, NULL, OnPullSel, NULL, 0},
 
-	{CT_STATIC,6|PS_ROW_CENT,0,0, "最大费率数", NULL, NULL, NULL, 0},
-	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),6,10,9, NULL, NULL, NULL, NULL, 3},
+	{CT_STATIC,6|PS_ROW_CENT,0,0, "费 率 数", NULL, NULL, NULL, 0},
+	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),6,9,20, NULL, NULL, NULL, NULL, 3},
 
-	{CT_STATIC,8|PS_ROW_CENT,0,0, "CT变比", NULL, NULL, NULL, 0},
-	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),8,9,10, NULL, NULL, NULL, NULL, 4},
+	{CT_STATIC,8|PS_ROW_CENT,0,0, "CT 变 比", NULL, NULL, NULL, 0},
+	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),8,9,20, NULL, NULL, NULL, NULL, 4},
 
-	{CT_STATIC, 10|PS_ROW_CENT,0,0, "PT变比", NULL, NULL, NULL, 0},
-	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),10,9,10, NULL,NULL,NULL,  NULL, 4},
+	{CT_STATIC, 10|PS_ROW_CENT,0,0, "PT 变 比", NULL, NULL, NULL, 0},
+	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),10,9,20, NULL,NULL,NULL,  NULL, 4},
 
 	{CT_PAGE,0,0,0,NULL,NULL,NULL,NULL,0},
 
 
 	{CT_STATIC,0|PS_ROW_CENT,0,0, "额定电压", NULL, NULL, NULL, 0},
-	{CT_EDIT|CT_E_DIT,0,9,8, NULL, NULL, NULL, NULL, 5},
-	{CT_STATIC,0|PS_ROW_CENT,18,0, "V", NULL, NULL, NULL, 0},
+	{CT_EDIT|CT_E_DIT,0,9,19, NULL, NULL, NULL, NULL, 5},
+	{CT_STATIC,0|PS_ROW_CENT,29,0, "V", NULL, NULL, NULL, 0},
 
 	{CT_STATIC,2|PS_ROW_CENT,0,0, "额定电流", NULL, NULL, NULL, 0},
-	{CT_EDIT|CT_E_DIT,2,9,8, NULL, NULL, NULL, NULL, 7},
-	{CT_STATIC,2|PS_ROW_CENT,18,0, "A", NULL, NULL, NULL, 0},
+	{CT_EDIT|CT_E_DIT,2,9,19, NULL, NULL, NULL, NULL, 7},
+	{CT_STATIC,2|PS_ROW_CENT,29,0, "A", NULL, NULL, NULL, 0},
 
-	{CT_STATIC,4|PS_ROW_CENT,0,0, "用户名", NULL, NULL, NULL, 0},
-	{CT_EDIT,4,9,10, NULL, NULL, NULL, NULL, 8},
+	{CT_STATIC,4|PS_ROW_CENT,0,0, "用 户 名", NULL, NULL, NULL, 0},
+	{CT_EDIT,4,9,20, NULL, NULL, NULL, NULL, 8},
 
-	{CT_STATIC,6|PS_ROW_CENT,0,0, "密码", NULL, NULL, NULL, 0},
-	{CT_EDIT,6,9,10, NULL, NULL, NULL, NULL, 8},
+	{CT_STATIC,6|PS_ROW_CENT,0,0, "密    码", NULL, NULL, NULL, 0},
+	{CT_EDIT,6,9,20, NULL, NULL, NULL, NULL, 8},
 
-	{CT_BTN_OK,	9,3,6,	"修改",	NULL,	OnBtnOk,	NULL,	0},
-	{CT_BTN_CANCEL,	9,11,6,	"取消",	NULL,	NULL,		NULL,	0},
+	{CT_BTN_OK,	10,PS_WIN_LEFT|6,6, "设置",  NULL, OnBtnOk,  NULL, 0},
+	{CT_BTN_CANCEL,	10,PS_WIN_RIGT|6,6, "取消", NULL,  NULL,  NULL, 0},
 };
 
 void _ModifyMeterPara(HPARA hPara)
@@ -191,7 +191,7 @@ PARA_WIN_STRUCT *pWinPara;
 	pLcdCfg->lsMPProp.nMaxNum = 13;	
 
 	pLcdCfg->lsMPType.nSelectID = 0;
-	pLcdCfg->lsMPType.nMaxNum = 11;
+	pLcdCfg->lsMPType.nMaxNum = 12;
 
 
 	pLcdCfg->lsPorts.nSelectID = 0;
@@ -292,8 +292,13 @@ uint8 addr[6] = {0};
 		//电能表类型
 		if(p_mp->cfg.basic.ntype <= 6)
 			pLcdCfg->lsMPType.nSelectID	=	(uint8)(p_mp->cfg.basic.ntype-1);
-		else if(p_mp->cfg.basic.ntype == 0x30) //高精度表
+#if (MUSER == MAR_YUN_NAN)
+		else if((p_mp->cfg.basic.ntype == 0x30) || (p_mp->cfg.basic.ntype == 30)) //云南2.0计量主站下发的是十进制30，规范写的是0x30，所以两者都兼顾
 			pLcdCfg->lsMPType.nSelectID = 6;
+#else
+		else if(p_mp->cfg.basic.ntype == 0x30) 
+			pLcdCfg->lsMPType.nSelectID = 6;
+#endif
 		else if(p_mp->cfg.basic.ntype == 0x21) //光伏逆变器
 			pLcdCfg->lsMPType.nSelectID = 7;
 		else if(p_mp->cfg.basic.ntype == 0x22) //充电桩
@@ -302,6 +307,8 @@ uint8 addr[6] = {0};
 			pLcdCfg->lsMPType.nSelectID = 9;
 		else if(p_mp->cfg.basic.ntype == 0x25) //基站
 			pLcdCfg->lsMPType.nSelectID = 10;
+		else if(p_mp->cfg.basic.ntype == 0x31) //光伏协议转换单元//云南光伏
+			pLcdCfg->lsMPType.nSelectID = 11;
 		if(pLcdCfg->lsMPType.nSelectID >= pLcdCfg->lsMPType.nMaxNum)
 			pLcdCfg->lsMPType.nSelectID = 0;
 		//总分
@@ -470,7 +477,8 @@ uint8 Addr[12],len;
 		mpcfg.cfg.basic.ntype = 0x23;
 	else if(pLcdCfg->lsMPType.nSelectID == 10) //基站
 		mpcfg.cfg.basic.ntype = 0x25;
-
+	else if(pLcdCfg->lsMPType.nSelectID == 11) //光伏协议转换单元
+		mpcfg.cfg.basic.ntype = 0x31;
 	//总分表
 	mpcfg.cfg.basic.istotal	=	(uint8)pLcdCfg->lsMaster.nSelectID;
 	//重点表

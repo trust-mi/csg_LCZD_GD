@@ -173,7 +173,6 @@ void fresh_batPower(uint8 flag)
 static void ReadKey(void)
 {
 TSysData *pSysData = pGetSysData();
-//TCapRem remian;
 uint8 KeySta;
 static	uint8 KeyOldSta = KEY_NULL;
 static uint32 dwDCIdleCount=0,dwCloseCount=0;
@@ -212,7 +211,7 @@ uint32 nowTime = GetMSecs(), elapsed;
 				bRc = FALSE;
 				if ((uint32)(nowTime-dwLastKeyTime) >= (uint32)(30*1000))		//无按键30s后开始停电时长检索
 				{
-					if ((uint32)(nowTime-dwDCIdleCount) >= (uint32)(150*1000))	//停电3min后进入关机倒计时
+					if ((uint32)(nowTime-dwDCIdleCount) >= (uint32)(3*60*1000))	//停电3min后进入关机倒计时
 					{
 						DF_sprintf(Info,"!!!30秒后关机!!!");
 						MsgBox("提示",Info);

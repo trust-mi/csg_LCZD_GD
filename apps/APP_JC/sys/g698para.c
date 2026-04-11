@@ -53,6 +53,13 @@ static void _Load_Default_ACS_Para(TMeterPara *pPara)
 		pPara->AcsPara.line_cfg = 4;
 	pPara->AcsPara.Un		= (uint16)(pGetPara()->stdVolt * U_Point);
 	pPara->AcsPara.Ib 		= (uint32)(pGetPara()->stdCur * I_Point);
+	if (gUsrCfg.byUsrType == MAR_GUI_ZHOU)
+	{
+		if (pGetPara()->stdCur == 1)
+			pPara->AcsPara.Ib = (uint32)(5.0f * I_Point);
+		else if (pGetPara()->stdCur == 5)
+			pPara->AcsPara.Ib = (uint32)(80.0f * I_Point);
+	}
 	pPara->AcsPara.Imax 	= (uint32)(pGetPara()->maxCur * I_Point);
 	pPara->AcsPara.Freq		= (uint16)(50.0f * Hz_Point);
 	if (pGetPara()->stdVolt == 100)
@@ -257,7 +264,6 @@ TMeterPara *pPara=pGetPara();
 uint8 Buf[128]={0};
 DBC_READDATA_RESP_T *pNormal;
 DBC_READDATA_T dbRd;
-uint32 dwTmp;
 
 	if ((dwOad==0xE000012F) || (dwOad==0))
 	{
@@ -271,11 +277,9 @@ uint32 dwTmp;
 				pPara->addr[2] = pNormal->dataitem.databuf[0];
 				pPara->addr[1] = pNormal->dataitem.databuf[1];
 				pPara->addr[0] = pNormal->dataitem.databuf[2];
-				dwTmp = MDW(0x00,pNormal->dataitem.databuf[5],pNormal->dataitem.databuf[4],pNormal->dataitem.databuf[3]);
-				dwTmp = DWBin2Bcd(dwTmp);
-				pPara->addr[3] = HLBYTE(dwTmp);
-				pPara->addr[4] = LHBYTE(dwTmp);
-				pPara->addr[5] = LLBYTE(dwTmp);
+				pPara->addr[5] = pNormal->dataitem.databuf[3];
+				pPara->addr[4] = pNormal->dataitem.databuf[4];
+				pPara->addr[3] = pNormal->dataitem.databuf[5];
 			}
 		}
 	}
@@ -290,7 +294,7 @@ DBC_READDATA_T dbRd;
 
 	memset(Buf,0,sizeof(Buf));
 	pNormal = (DBC_READDATA_RESP_T *)Buf;
-	if(dwOad == 0xE080001F)
+	if((dwOad==0xE080001F) || (dwOad==0))
 	{
 		SET_DBC_ReadData_T(&dbRd,0,0x04,0xE080001F);
 		if (dataCenter_ReadNormalData(&dbRd,Buf,sizeof(Buf)))
@@ -323,9 +327,17 @@ DBC_READDATA_T dbRd;
 					if (pPara->AcsPara.Ib == 0)
 					{
 						if (pPara->stdCur == 5)
+						{
 							pPara->AcsPara.Ib = (uint32)(5.0f*I_Point);
+							if (gUsrCfg.byUsrType == MAR_GUI_ZHOU)
+								pPara->AcsPara.Ib = (uint32)(80.0f*I_Point);
+						}
 						else
+						{
 							pPara->AcsPara.Ib = (uint32)(1.0f*I_Point);
+							if (gUsrCfg.byUsrType == MAR_GUI_ZHOU)
+								pPara->AcsPara.Ib = (uint32)(5.0f*I_Point);
+						}
 					}
 				}
 				pPara->AcsPara.DeclareCap = (uint32)((Bcd2Bin(pNormal->dataitem.databuf[6])+Bcd2Bin(pNormal->dataitem.databuf[7])*100));
@@ -581,13 +593,13 @@ static void Sync_dbCenter_Quality_Para_To_RAM(uint32 dwOad)
 		{
 			if (pNormal->dataitem.datalen)
 			{
-				wTmp = (uint16)((Bcd2Bin(pNormal->dataitem.databuf[0])*10 + Bcd2Bin(pNormal->dataitem.databuf[1])*1000));
+				wTmp = MW(pNormal->dataitem.databuf[1],pNormal->dataitem.databuf[0]);
 				if (wTmp == 0)
 					pPara->VolDownPara.Value = (uint16)(0.9f * 10000);
-				else if (wTmp >= 10000)
+				else if (wTmp == 0xFFFF)
 					pPara->VolDownPara.Value = (uint16)(0.9f * 10000);
 				else
-					pPara->VolDownPara.Value = wTmp;
+					pPara->VolDownPara.Value = (uint16)((Bcd2Bin(pNormal->dataitem.databuf[0])*10 + Bcd2Bin(pNormal->dataitem.databuf[1])*1000));
 				_sync_Measure_para2_mcu(MDW2(OI_G_EVT_U_DOWN,MW(5,0)),pPara);
 			}
 		}
@@ -600,13 +612,13 @@ static void Sync_dbCenter_Quality_Para_To_RAM(uint32 dwOad)
 		{
 			if (pNormal->dataitem.datalen)
 			{
-				wTmp = (uint16)((Bcd2Bin(pNormal->dataitem.databuf[0])*10 + Bcd2Bin(pNormal->dataitem.databuf[1])*1000));
+				wTmp = MW(pNormal->dataitem.databuf[1],pNormal->dataitem.databuf[0]);
 				if (wTmp == 0)
-					pPara->VolUpPara.Value = (uint16)(1.1f * 10000);
-				else if (wTmp >= 10000)
-					pPara->VolUpPara.Value = (uint16)(1.1f * 10000);
+					pPara->VolUpPara.Value = (uint16)(1.4f * 10000);
+				else if (wTmp == 0xFFFF)
+					pPara->VolUpPara.Value = (uint16)(1.4f * 10000);
 				else
-					pPara->VolUpPara.Value = wTmp;
+					pPara->VolUpPara.Value = (uint16)((Bcd2Bin(pNormal->dataitem.databuf[0])*10 + Bcd2Bin(pNormal->dataitem.databuf[1])*1000));
 				_sync_Measure_para2_mcu(MDW2(OI_G_EVT_U_UP,MW(5,0)),pPara);
 			}
 		}
@@ -619,13 +631,13 @@ static void Sync_dbCenter_Quality_Para_To_RAM(uint32 dwOad)
 		{
 			if (pNormal->dataitem.datalen)
 			{
-				wTmp = (uint16)((Bcd2Bin(pNormal->dataitem.databuf[0])*10+Bcd2Bin(pNormal->dataitem.databuf[1])*1000));
+				wTmp = MW(pNormal->dataitem.databuf[1],pNormal->dataitem.databuf[0]);
 				if (wTmp == 0)
 					pPara->VolBreakPara.Value = (uint16)(0.1f * 10000);
-				else if (wTmp >= 10000)
+				else if (wTmp == 0xFFFF)
 					pPara->VolBreakPara.Value = (uint16)(0.1f * 10000);
 				else
-					pPara->VolBreakPara.Value = wTmp;
+					pPara->VolBreakPara.Value = (uint16)((Bcd2Bin(pNormal->dataitem.databuf[0])*10+Bcd2Bin(pNormal->dataitem.databuf[1])*1000));
 				_sync_Measure_para2_mcu(MDW2(OI_G_EVT_U_BREAK,MW(5,0)),pPara);
 			}
 		}
@@ -638,13 +650,13 @@ static void Sync_dbCenter_Quality_Para_To_RAM(uint32 dwOad)
 		{
 			if (pNormal->dataitem.datalen)
 			{
-				wTmp = (uint16)((Bcd2Bin(pNormal->dataitem.databuf[0])*10 + Bcd2Bin(pNormal->dataitem.databuf[1])*1000));
+				wTmp = MW(pNormal->dataitem.databuf[1],pNormal->dataitem.databuf[0]);
 				if (wTmp == 0)
 					pPara->VolLagPara.Value = (uint16)(0.02f * 10000);
-				else if (wTmp >= 10000)
+				else if (wTmp == 0xFFFF)
 					pPara->VolLagPara.Value = (uint16)(0.02f * 10000);
 				else
-					pPara->VolLagPara.Value = wTmp;
+					pPara->VolLagPara.Value = (uint16)((Bcd2Bin(pNormal->dataitem.databuf[0])*10 + Bcd2Bin(pNormal->dataitem.databuf[1])*1000));
 				_sync_Measure_para2_mcu(OAD_USR_U_LAG,pPara);
 			}
 		}
@@ -657,10 +669,13 @@ static void Sync_dbCenter_Quality_Para_To_RAM(uint32 dwOad)
 		{
 			if (pNormal->dataitem.datalen)
 			{
-				byTmp = Bcd2Bin(pNormal->dataitem.databuf[0]);
+				byTmp = pNormal->dataitem.databuf[0];
 				if (byTmp == 0)
-					byTmp = 10;
-				pPara->FaultRecPara.DealyTime = byTmp;
+					pPara->FaultRecPara.DealyTime = 10;
+				else if (byTmp == 0xFF)
+					pPara->FaultRecPara.DealyTime = 10;
+				else
+					pPara->FaultRecPara.DealyTime = Bcd2Bin(pNormal->dataitem.databuf[0]);
 				_sync_Measure_para2_mcu(OAD_USR_FAULT_DT,pPara);
 			}
 		}

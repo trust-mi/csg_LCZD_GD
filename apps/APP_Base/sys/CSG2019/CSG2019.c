@@ -192,24 +192,20 @@ static void _check_channel_link(TPort *pPort)
 			{
 				if((flag&S_LOG))
 				{
-//					Trace("port %08X ready",MDW2(pPort->wPortType,pPort->wPortNo));
 					ClrLinkState(MDW2(pPort->wPortType,pPort->wPortNo),S_REGIST_OK);
 					p->byLinkStep = 0;
 				}
 			}
 			else if(linkSta == e_dist_chl_offline)
 			{
-//				Trace("port %08X offLine",MDW2(pPort->wPortType,pPort->wPortNo));
 				ClrLinkState(MDW2(pPort->wPortType,pPort->wPortNo),S_LINK);
 			}
-//			Trace("status %d %d",p->channelSta,linkSta);
 			p->channelSta = linkSta;
 		}
 		else
 		{
 			if((linkSta == e_dist_chl_ready)||(linkSta == e_dist_chl_online))
 			{
-//				Trace("port %08X link",MDW2(pPort->wPortType,pPort->wPortNo));
 				SetLinkState(MDW2(pPort->wPortType,pPort->wPortNo),S_LINK);
 			}
 		}
@@ -712,9 +708,9 @@ static BOOL csg_Init(HPARA hArg)
 		p->byLastAskedTaskNo[i] = 1;
 
 	//初始化缓冲区大小
-#if(MUSER == MAR_GUANG_DONG)
+#if((MUSER == MAR_GUANG_DONG)||(MUSER == MAR_GUANG_ZHOU))
 	if(pProtocol->wPortNo == 11)
-	{//以太网接口,东莞光纤-超1460时发送不出去，故暂定为1200
+	{//以太网接口,东莞光纤-超1460时发送不出去
 		p->AckInfo.pTxCtrl->cacheLen = min(1400,CSG_BUF_SIZE);
 		p->UpInfo.pTxCtrl->cacheLen = min(1400,CSG_BUF_SIZE);
 	}

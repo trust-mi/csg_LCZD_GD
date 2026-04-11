@@ -54,7 +54,7 @@ static HPARA _PV_SmeterRxCtrl = NULL;
 
 TTaskRunInfoQueue g_TaskRunInfos[MASTER_CJ_TASK_NUM+1] = {0};
 
-#define EN_TRACE_LOG  (FALSE)
+#define EN_TRACE_LOG  (NO)
 
 static TTaskRunInfoQueue *pGetTaskQueueInfo(uint16 wTaskNo)
 {
@@ -1484,7 +1484,7 @@ uint32 bSuspend = FALSE;
 					pMaster->m_collect_status   = MSTS_SCHEDLING;
 					_TaskSched_Ctrl(pMaster,TKCTRL_FINISH,GetSec());
 #if(EN_TRACE_LOG)
-					Trace("p_%d single_chl collect finish",pPort->wPortNo);
+					Trace("p_%d task %d single_chl collect finish",pPort->wPortNo,pMaster->wTaskNo);
 #endif
 				}
 			}
@@ -2209,7 +2209,7 @@ BOOL bFlag = FALSE;
 			return FALSE;
 		}
 		task_time = (task_time/1440)*1440;
-#if(MUSER == MAR_GUI_ZHOU)
+#if((MUSER == MAR_GUI_ZHOU) && (APP_SEL == APP_FK))
 		bc_num  = 10;
 #else
 		bc_num	= 3; /* 默认补采最近3天 */
@@ -2315,7 +2315,7 @@ BOOL bFlag = FALSE;
 		if(wInterv%15 != 0)
 			return FALSE;
 		task_time  = (task_time/wInterv)*wInterv;
-#if(MUSER == MAR_GUI_ZHOU)
+#if((MUSER == MAR_GUI_ZHOU) && (APP_SEL == APP_FK))
 		start_time = (task_time-(1440 * 7))/1440 * 1440;
 #else
 		start_time = (task_time-1440)/1440 * 1440; /* 默认补采到前一日零点 */

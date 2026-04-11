@@ -34,6 +34,8 @@ typedef struct{
 	uint16  Vol_Line[LINE_NUM_3];
 	/* 电流A */
 	int32		Cur[PH_NUM+1];
+	/* 序电流A */
+	int32		Cur_Seq[SEQUENCE_MAX];
 	/* 零序电流A */
 	int32		Cur_ZERO;
 	/* 有功功率W */
@@ -98,6 +100,8 @@ typedef struct{
 	uint16 	U_Harm[PH_NUM][HAMONIC_ANYSIS_NUM];
 	/* 谐波电流含有量 */
 	int32 	I_Harm[PH_NUM][HAMONIC_ANYSIS_NUM];
+	/* 谐波有功功率 */
+	int32 	P_Harm[PH_NUM][HAMONIC_ANYSIS_NUM];
 	/*谐波电压畸变率*/
 	uint16  U_Aberration[PH_NUM];
 	/*谐波电流畸变率*/
@@ -274,6 +278,7 @@ enum{
 	JC_DBASE_MMXU_VOL_SEQ_WORDx3,
 	JC_DBASE_MMXU_VOL_LINE_WORDx3,
 	JC_DBASE_MMXU_CUR_INTx3,
+	JC_DBASE_MMXU_CUR_SEQ_INTx3,
 	JC_DBASE_MMXU_CUR_I0_INTx1,											//零线电流
 	JC_DBASE_MMXU_CUR_ZERO_INTx1,										//零序电流
 	JC_DBASE_MMXU_P_INTx4,
@@ -299,6 +304,9 @@ enum{
 	JC_DBASE_HARM_UBASE_ANG_WORDx3,
 	JC_DBASE_HARM_IBASE_ANG_WORDx3,
 	JC_DBASE_HARM_Q_BASE_INTx3,
+	JC_DBASE_HARM_PA_Harm_INTx41,
+	JC_DBASE_HARM_PB_Harm_INTx41,
+	JC_DBASE_HARM_PC_Harm_INTx41,
 	JC_DBASE_HARM_IA_Harm_INTx41,
 	JC_DBASE_HARM_IB_Harm_INTx41,
 	JC_DBASE_HARM_IC_Harm_INTx41,

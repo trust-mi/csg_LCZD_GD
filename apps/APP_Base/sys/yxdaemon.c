@@ -321,7 +321,7 @@ static void _yx_change(void)
 {
 	static uint32 lastTime = 0;
 	TCsgCfg *p=pGetCsgCfg();
-	TCsgAlm Alm={0};
+	TCsgAlm Alm;
 	uint32 change,flag;
 	uint32 nowTime=GetSec();
 	uint8 i;

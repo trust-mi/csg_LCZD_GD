@@ -226,7 +226,7 @@ int ret = -1;
 		uint8 FE[6]={0xFE,0xFE,0xFE,0xFE,0xFE,0xFE};
 		memcpy(&tx_buf[0],&FE[0],6);
 		memcpy(&tx_buf[6],pDat,len);
-		ret = spitransfer_2(acs_fd,  &tx_buf[0], NULL, (len+6));
+		ret = spitransfer(acs_fd,  &tx_buf[0], NULL, (len+6));
 	}
 	return (ret < 0) ? FALSE : TRUE;
 }

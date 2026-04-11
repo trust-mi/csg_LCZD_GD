@@ -36,7 +36,7 @@
 #include "JcVolAberStat.h"
 #include "JcVolFlick.h"
 #include "JcQualityStat.h"
-#include "Comtrade.h"
+#include "WaveRecord.h"
 
 #ifdef SOFTWARE_PLAT_EULER
 #define JC_FUNC_PD				//配电功能
@@ -53,6 +53,7 @@
  #define FOLDER_LOG_PATH		"./"NAME_APP"/"
  #define FOLDER_CFG_PATH_MAIN	"./"NAME_APP"/"
  #define FOLDER_CFG_PATH_BAK	"./"NAME_APP"/BAK/"
+ #define FOLDER_WAVE_PATH		"./"NAME_APP"/WaveRecord/"
 #else
  #define FOLDER_DATA_PATH		"/data0/"NAME_APP"/"
  #define FOLDER_DAY_FRZ_PATH	"/data0/"NAME_APP"/Day/"
@@ -61,6 +62,7 @@
  #define FOLDER_INSTALL_PATH	"/home/"NAME_APP"/conf/"
  #define FOLDER_CFG_PATH_MAIN	"/home/wisdom/"
  #define FOLDER_CFG_PATH_BAK	"/data/wisdom/"
+ #define FOLDER_WAVE_PATH		"/data0/WaveRecord/"
 #endif
 
 extern TMeterPara *pGetPara(void);
@@ -118,15 +120,15 @@ typedef struct
 
 typedef struct _TQualityEve{
 	uint32	dwOAD;									//事件OAD
-	uint8	byPh;
+	uint8	byPh;									//事件发生相位
 	uint16	wDuration;								//事件持续时间											
 	uint16	wValue;									//事件发生时电压值	
 	uint16	wBack;									//预留
 	uint64	nTimeMs;								//事件发生时时间	
 	TFaultData OccData;								//发生时刻后5秒有效值
 	TFaultData RecData;								//结束时刻后5秒有效值
-	TFaultData OccWave[20];							//发生时刻前、后各5个周波有效值
-	TFaultData RecWave[20];							//结束时刻前、后各5个周波有效值
+	TFaultData OccWave[20];							//发生时刻前、后各5个周波有效值（一个周波记录2个有效值数据块）
+	TFaultData RecWave[20];							//结束时刻前、后各5个周波有效值（一个周波记录2个有效值数据块）
 }TQualityEve;
 
 typedef struct _TQuality{

@@ -57,6 +57,8 @@ extern uint8 regflag;
 extern uint8 guidflag;
 extern void add_del_dev(uint8 *addr,uint8 isNet);
 #endif
+extern BOOL bDirectWriteData(uint16 wMPNo,uint32 pDIList,uint8 *pInBuf,uint8 InBufLen);
+extern BOOL ondeal_GfParamSet(uint16 mNo,uint32 dataid,uint8 *pData);
 
 /* 同一组的 datai_id 必须从小到大顺序定义 !!! */
 const TFunction_dataset  csg_func_dataset[]={
@@ -169,9 +171,9 @@ const TFunction_dataset  csg_func_dataset[]={
 	{0xE0000701,0xE00007FD,sizeof(TCSG_E0000701),sizeof(TCSG_E0000701),0xFD,0x02,PARA_SYS0,1,1,NULL,NULL},
 	{0xE00007FE,0xE00007FE,sizeof(TCSG_E00007FE),sizeof(TCSG_E00007FE),0x01,0x03,PARA_SYS0,1,1,NULL,NULL},
     {0xE00007FF,0xE00007FF,sizeof(TCSG_E00007FF),sizeof(TCSG_E00007FF),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
-	{0xE0000800,0xE0000800,sizeof(TCSG_E0000800),sizeof(TCSG_E0000800),0x01,0x01,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGDiff},
-	{0xE0000801,0xE00008FD,sizeof(TCSG_E0000801),sizeof(TCSG_E0000801),0xFD,0x02,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGDiff},
-	{0xE00008FE,0xE00008FE,sizeof(TCSG_E00008FE),sizeof(TCSG_E00008FE),0x01,0x03,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGDiff},
+	{0xE0000800,0xE0000800,sizeof(TCSG_E0000800),sizeof(TCSG_E0000800),0x01,0x00,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGDiff},
+	{0xE0000801,0xE00008FD,sizeof(TCSG_E0000801),sizeof(TCSG_E0000801),0xFD,0x00,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGDiff},
+	{0xE00008FE,0xE00008FE,sizeof(TCSG_E00008FE),sizeof(TCSG_E00008FE),0x01,0x00,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGDiff},
     {0xE00008FF,0xE00008FF,sizeof(TCSG_E00008FF),sizeof(TCSG_E00008FF),0x01,0x00,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGDiff},
 	{0xE0000900,0xE0000900,sizeof(TCSG_E0000900),sizeof(TCSG_E0000900),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
 	//A.12、端口参数
@@ -284,7 +286,9 @@ const TFunction_dataset  csg_func_dataset[]={
 	{0xE000120A,0xE000120A,sizeof(TCSG_E000120A),sizeof(TCSG_E000120A),0x01,0x00,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_CSGRouterCtrl},
 	{0xE000120B,0xE000120B,sizeof(TCSG_E000120B),sizeof(TCSG_E000120B),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
     {0xE000120C,0xE000120C,sizeof(TCSG_E000120C),sizeof(TCSG_E000120C),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
-
+#ifdef FUNC_COMPRESS
+	{0xE000123C,0xE000123C,sizeof(TCSG_E000123C),sizeof(TCSG_E000123C),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},
+#endif
 #ifdef PEE_DEEP_APP
 	{0xE00012A0,0xE00012A0,sizeof(TCSG_E00012A0),sizeof(TCSG_E00012A0),0x01,0x00,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_plugCtrl},//终端即装即采功能
 	{0xE18000A0,0xE18000A0,INVALID_LEN          ,CSG_TKPARA_SIZE_MAX  ,0x01,0x00,PARA_SYS0,1,1,NULL,(FB_WDH)ondeal_plugCtrl},//添加黑名单节点
@@ -427,6 +431,50 @@ const TFunction_dataset  csg_func_dataset[]={
     {0xEFFFFF11,0xEFFFFF11,sizeof(TCSG_EFFFFF11),sizeof(TCSG_EFFFFF11),0x01,0x00,PARA_SYS1,1,0,NULL,NULL},  //通道配置有效性标识
 	{0xEFFFFFE7,0xEFFFFFE7,sizeof(TCSG_EFFFFFE7),sizeof(TCSG_EFFFFFE7),0x01,0x00,PARA_SYS1,0,0,NULL,NULL}, 
 	{0xEFFFFFF6,0xEFFFFFF6,sizeof(TCSG_EFFFFFF6),sizeof(TCSG_EFFFFFF6),0x01,0x00,PARA_SYS0,1,1,NULL,NULL},	//数据共享状态
+
+#ifdef PV_CTRL
+	//云南光伏
+	{0x04E60001,0x04E60001,73,					 73,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},	//逆变器数量及地址
+	{0x04E60101,0x04E6010C,sizeof(uint32),       sizeof(uint32),       0x0C,0x00,PARA_PV,1,0,NULL,(FB_WDH)ondeal_GfParamSet},	
+	{0x04E601FF,0x04E601FF,sizeof(uint32) * 12,  sizeof(uint32) * 12,  0x01,0x00,PARA_PV,1,0,NULL,(FB_WDH)ondeal_GfParamSet},	//逆变器额定有功功率
+	{0x04E60201,0x04E6020C,sizeof(uint32),		 sizeof(uint32),       0x0C,0x00,PARA_PV,1,0,NULL,(FB_WDH)ondeal_GfParamSet},   
+    {0x04E602FF,0x04E602FF,sizeof(uint32) * 12,  sizeof(uint32) * 12,  0x01,0x00,PARA_PV,1,0,NULL,(FB_WDH)ondeal_GfParamSet},    //逆变器额定无功功率
+	{0x04E60301,0x04E6030C,sizeof(uint8),		 sizeof(uint8),		   0x0C,0x00,PARA_PV,1,0,NULL,(FB_WDH)ondeal_GfParamSet}, 
+	{0x04E603FF,0x04E603FF,sizeof(uint8) * 12,   sizeof(uint8) * 12,   0x01,0x00,PARA_PV,1,0,NULL,(FB_WDH)ondeal_GfParamSet},	//逆变器输出类型
+	{0x04E60401,0x04E6040C,sizeof(uint8),		 sizeof(uint8),		   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},	
+	{0x04E604FF,0x04E604FF,sizeof(uint8) * 12,   sizeof(uint8) * 12,   0x0C,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},	//逆变器运行状态
+	{0x04E60501,0x04E6050C,sizeof(uint32),		 sizeof(uint32),       0x0C,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},   
+    {0x04E605FF,0x04E605FF,sizeof(uint32) * 12,  sizeof(uint32) * 12,  0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},    //逆变器有功功率调节
+	{0x04E60601,0x04E6060C,sizeof(uint32),		 sizeof(uint32),	   0x0C,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet}, 
+	{0x04E606FF,0x04E606FF,sizeof(uint32) * 12,  sizeof(uint32) * 12,  0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},	//逆变器无功功率调节
+	{0x04E60701,0x04E6070C,sizeof(uint16),		 sizeof(uint16),	   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},	
+	{0x04E607FF,0x04E607FF,sizeof(uint16) * 12,  sizeof(uint16) * 12,  0x0C,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},	//逆变器功率因数调节
+	{0x04E60801,0x04E6080C,sizeof(uint16),		 sizeof(uint16),       0x0C,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},   
+    {0x04E608FF,0x04E608FF,sizeof(uint16) * 12,  sizeof(uint16) * 12,  0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},    //逆变器额定有功功率调节
+	{0x04E60901,0x04E6090C,sizeof(uint16),		 sizeof(uint16),	   0x0C,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet}, 
+	{0x04E609FF,0x04E609FF,sizeof(uint16) * 12,  sizeof(uint16) * 12,  0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},	//逆变器额定无功功率调节
+	{0x04E60A01,0x04E60A0C,sizeof(uint32),       sizeof(uint32),       0x0C,0x00,PARA_PV,1,0,NULL,(FB_WDH)ondeal_GfParamSet},	
+	{0x04E60AFF,0x04E60AFF,sizeof(uint32) * 12,  sizeof(uint32) * 12,  0x01,0x00,PARA_PV,1,0,NULL,(FB_WDH)ondeal_GfParamSet},	//逆变器日发电量
+	{0x04E60B01,0x04E60B0C,16,					 16,				   0x0C,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},   
+    {0x04E60BFF,0x04E60BFF,16 * 12,				 16 * 12,			   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},    //逆变器有功功率时段调节数据块
+	{0x04E60C01,0x04E60C0C,12,					 12,				   0x0C,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet}, 
+	{0x04E60CFF,0x04E60CFF,12 * 12,              12 * 12,			   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},	//逆变器额定有功功率百分比调节数据块
+	{0x04E62100,0x04E62100,1,					 1,		               0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E62101,0x04E62101,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E62102,0x04E62102,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E62103,0x04E62103,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E62104,0x04E62104,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E62105,0x04E62105,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E62106,0x04E62106,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E62107,0x04E62107,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E62108,0x04E62108,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E62109,0x04E62109,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E6210A,0x04E6210A,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E6210B,0x04E6210B,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E6210C,0x04E6210C,36,					 36,				   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E63001,0x04E63001,9,					 9,					   0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+	{0x04E63002,0x04E63002,5,					 5,				       0x01,0x00,PARA_PV,1,1,NULL,(FB_WDH)ondeal_GfParamSet},
+#endif
 	/*********************************自己扩展分界线********************************/
 	{UNLIGAL_DI,UNLIGAL_DI,0,                    0,                    0x01,0x00,PARA_SYS0,1,1,NULL,NULL}
 };
@@ -886,14 +934,15 @@ void DealAfn04(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 				{
 					dealResult[wDealRCount].unitID = GetDataUnitID(DUId.dwDI,p->pnArray[wPn]) ;
 					dealResult[wDealRCount].byEdc = EDC_NO_DATA_ITEM;//默认无此数据项
+
+					if(DUId.dwDI == 0xE0003002)
+						dataId = 0xE0000040;
+					else
+						dataId = DUId.dwDI;
 					if(p->pnArray[wPn] >= CSG_MAX_MP_NUM)
 						dealResult[wDealRCount].byEdc = EDC_ILLEGAL_SETTING;
 					else
 					{
-						if(DUId.dwDI == 0xE0003002)
-							dataId = 0xE0000040;
-						else
-							dataId = DUId.dwDI;
                         if(((dataId >= 0xE0800000) && (dataId <= 0xE080000D)) 
 							|| (dataId == 0xE080000F)
 							|| ((dataId >= 0xE0800010) && (dataId <= 0xE0800014))
@@ -906,9 +955,19 @@ void DealAfn04(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 					}
 					if(dealResult[wDealRCount].byEdc != EDC_OK)
 					{
-						if(_deal_special(p->pnArray[wPn],DUId.dwDI,p->byESAMRecv,(uint8*)Data(&shBaseDwn),RemainDatalen(&shBaseDwn)))
+						if(_deal_special(p->pnArray[wPn],dataId,p->byESAMRecv,(uint8*)Data(&shBaseDwn),RemainDatalen(&shBaseDwn)))
 						{//特殊处理数据项，按照实际处理结果返回
 							dealResult[wDealRCount].byEdc = EDC_OK;
+						}
+					}
+					//处理连续参数时间
+					if(dealResult[wDealRCount].byEdc == EDC_OK)
+					{
+						if((dataId == 0xE0000130)
+							||((dataId&0xFFFFFF00) == 0xE0000300)||((dataId&0xFFFFFF00) == 0xE0000400)
+							||((dataId&0xFFFFFF00) == 0xE0001500)||((dataId&0xFFFFFF00) == 0xE0001600))
+						{
+							p->lastParaTime = GetSec();
 						}
 					}
 					if(EDC_NO_DATA_ITEM == dealResult[wDealRCount].byEdc)
@@ -1012,7 +1071,6 @@ BOOL syschk_comParam(uint16 mNo,uint32 dataid,uint8 *pData)
 ///////////////////////////////////////////////////////////////
 BOOL ondeal_CSGSetTime(uint16 mNo,uint32 dataid,uint8 *pData)
 {
-	TCSG2019 *pcsg = (TCSG2019*)GethGy();
 	TSysData *p = pGetSysData();
 	uint8 llid = LLBYTE(dataid);
 	TCSG_DateTimeSmHDMY *pdt=NULL;
@@ -1038,16 +1096,6 @@ BOOL ondeal_CSGSetTime(uint16 mNo,uint32 dataid,uint8 *pData)
 			mpTime_setTime(diffTime);
 #endif
 			mpCSGWriteERD9CaliTime(0,GetSec());
-			if(pcsg)
-				pcsg->lastParaTime = GetSec();
-/*#if(MUSER == MAR_GUI_ZHOU)
-			//终端接收主站对时命令后，对电能表与终端时钟差异5分钟内的电能表进行广播校时
-			p->broadTime.type |= (1<<BROADCAST_TYPE_SETTIME);
-			p->broadTime.mainTime.dealmp = 1;//0为广播
-			p->broadTime.mainTime.dealTime = 0;
-			p->broadTime.mainTime.type = 0;
-			p->broadTime.mainTime.step = 0;
-#endif*/
 			return TRUE;
 		}
 		break;
@@ -1309,7 +1357,7 @@ BOOL ondeal_CSGSetMeterPara(uint16 mNo,uint32 dataid,uint8 *pData)
 					mpCSGWriteAlmARD28(0,0x61,(char*)md5_buf_new,1);
 				}
 			}
-			if(memcmp(&p_mp->cfg.basic.addr,&p_new_mp->addr,sizeof(TCSG_E0800002)))
+			if(memcmp(&p_mp->cfg.basic.addr,&p_new_mp->addr,sizeof(TCSG_E0800002)) || (p_new_mp->nvalid == 0))
 			{
 				mpClearData(mNo);
 			}
@@ -1452,6 +1500,9 @@ BOOL ondeal_SysReset(uint16 mNo,uint32 dataid,uint8 *pData)
 BOOL ondeal_CSGDiff(uint16 mNo,uint32 dataid,uint8 *pData)
 {
 	TCsgCfg *pSysPara = pGetCsgCfg();
+	TCSG_E0000800 *pCSG_E0000800;
+	TCSG_E0000801 *pCSG_E0000801;
+	TCSG_E00008FE *pCSG_E00008FE;
 	TCSG_E00008FF *pCSG_E00008FF;
 	uint8 byI;
 
@@ -1459,6 +1510,7 @@ BOOL ondeal_CSGDiff(uint16 mNo,uint32 dataid,uint8 *pData)
 	{
 		pCSG_E00008FF = (TCSG_E00008FF *)pData;
 		pSysPara->DiffCfg.byNum = pCSG_E00008FF->diff_num.num;
+		db_WriteNormalData(0,0x04,0xE0000800,&pSysPara->DiffCfg.byNum,sizeof(TCSG_E0000800));
 		for (byI=0;byI<ArraySize(pCSG_E00008FF->diff_arry);byI++)
 		{
 			if (byI < ArraySize(pSysPara->DiffCfg.DiffRule))
@@ -1470,9 +1522,39 @@ BOOL ondeal_CSGDiff(uint16 mNo,uint32 dataid,uint8 *pData)
 				pSysPara->DiffCfg.DiffRule[byI].wRR = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wDiffRateAlmThreshold);
 				pSysPara->DiffCfg.DiffRule[byI].wSS = WBcd2Bin(pCSG_E00008FF->diff_arry[byI].wDiffRateAlmRecThreshold);
 				diffAlarmJcInit(byI,pSysPara->DiffCfg.DiffRule[byI].dwDI);		
+				db_WriteNormalData(0,0x04,0xE0000801+byI,&pSysPara->DiffCfg.DiffRule[byI],sizeof(TCSG_E0000801));
 			}
 		}
 		memcpy(pSysPara->DiffCfg.byTag,pCSG_E00008FF->diff_sta.arrDiffTag,sizeof(pSysPara->DiffCfg.byTag));
+		db_WriteNormalData(0,0x04,0xE00008FE,pSysPara->DiffCfg.byTag,sizeof(TCSG_E00008FE));
+		return TRUE;
+	}
+	else if(dataid == 0xE0000800)
+	{
+		pCSG_E0000800 = (TCSG_E0000800 *)pData;
+		pSysPara->DiffCfg.byNum = pCSG_E0000800->num;
+		return TRUE;
+	}
+	else if(dataid >= 0xE0000801 && dataid <= 0xE00008FD)
+	{
+		pCSG_E0000801 = (TCSG_E0000801 *)pData;
+		byI = LLBYTE(dataid) - 1;
+		if(byI < ArraySize(pSysPara->DiffCfg.DiffRule))
+		{
+			pSysPara->DiffCfg.DiffRule[byI].dwDI = pCSG_E0000801->dwDI;
+			pSysPara->DiffCfg.DiffRule[byI].wMPNo[0] = WBcd2Bin(pCSG_E0000801->wMPNo[0]);
+			pSysPara->DiffCfg.DiffRule[byI].wMPNo[1] = WBcd2Bin(pCSG_E0000801->wMPNo[1]);
+			pSysPara->DiffCfg.DiffRule[byI].dwMM = (uint32)(Bcd2Bin(pCSG_E0000801->arrDifAlmAbs[0])+Bcd2Bin(pCSG_E0000801->arrDifAlmAbs[1])*100+Bcd2Bin(pCSG_E0000801->arrDifAlmAbs[2])*10000);
+			pSysPara->DiffCfg.DiffRule[byI].wRR = WBcd2Bin(pCSG_E0000801->wDiffRateAlmThreshold);
+			pSysPara->DiffCfg.DiffRule[byI].wSS = WBcd2Bin(pCSG_E0000801->wDiffRateAlmRecThreshold);
+			diffAlarmJcInit(byI,pSysPara->DiffCfg.DiffRule[byI].dwDI);
+		}
+		return TRUE;
+	}
+	else if(dataid == 0xE00008FE)
+	{
+		pCSG_E00008FE = (TCSG_E00008FE *)pData;
+		memcpy(pSysPara->DiffCfg.byTag,pCSG_E00008FE->arrDiffTag,sizeof(pSysPara->DiffCfg.byTag));
 		return TRUE;
 	}
 	else
@@ -1530,6 +1612,22 @@ BOOL ondeal_CSGOverLoad(uint16 mNo,uint32 dataid,uint8 *pData)
 		return FALSE;
 	}
 }
+
+BOOL ondeal_GfParamSet(uint16 mNo,uint32 dataid,uint8 *pData)
+{//云南光伏
+	TFunction_dataset ds;
+	uint32 dwSize=0;
+
+	if( !sys_GetDataIdInfo(dataid,&ds) )
+		return FALSE;
+	dwSize = ds.data_size;
+
+	if(bDirectWriteData(mNo,dataid,pData,dwSize))
+		return TRUE;
+	else
+		return FALSE;
+}
+
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : CSGAfn04EventWrite
 //	函数功能 : 参数变更事件记录

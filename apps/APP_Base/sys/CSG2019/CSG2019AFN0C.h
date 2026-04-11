@@ -129,7 +129,7 @@ typedef  struct _e1800101{
 }PACK TCSG_E1800101;							//终端MAC地址（16进制数）
 
 typedef  struct _e1800102{
-	char szIMEI[20];
+	char szIMEI[15];
 	char szICCID[20];									
 }PACK TCSG_E1800102;							//远程通信模块信息
 

@@ -175,7 +175,7 @@ static TPDInfo *pGetPdInfo(void)
 *	返 回 值 : HPARA
 *	参数说明 : char *patch
 *************************************************************/
-static HPARA *pGet_json_file(char *patch)
+static HPARA pGet_json_file(char *patch)
 {
 	TGetFileLen fileLen;
 	TFileRead ReadFile;
@@ -446,6 +446,14 @@ BOOL _get_mmxu_value(uint8 iclass,uint8 no, double* pData)
 			bRc = TRUE;
 		}
 		break;
+	case JC_DBASE_MMXU_CUR_SEQ_INTx3:
+		Get_Data_From_JC_Dbase(JC_DBASE_MMXU_CUR_SEQ_INTx3, (void *)&Dbase_mmxu.Cur_Seq[0], NULL);
+		if(no < SEQUENCE_MAX)
+		{
+			*pData = Dbase_mmxu.Cur_Seq[no] * 0.001;
+			bRc = TRUE;
+		}
+		break;
 	case JC_DBASE_MMXU_CUR_I0_INTx1:
 		Get_Data_From_JC_Dbase(JC_DBASE_MMXU_CUR_I0_INTx1, (void *)&Dbase_mmxu.Cur[3], NULL);
 		if(no < 1)
@@ -626,7 +634,7 @@ static BOOL _get_harm_value(uint8 iclass,uint8 no, double* pData)
 		Get_Data_From_JC_Dbase(JC_DBASE_HARM_IA_Harm_INTx41, (void *)&Dbase_HARM.I_Harm[PH_A][0], NULL);
 		if(no < HAMONIC_ANYSIS_NUM)
 		{
-			*pData = Dbase_HARM.I_Harm[PH_A][no] * 0.001;;
+			*pData = Dbase_HARM.I_Harm[PH_A][no] * 0.001;
 			bRc = TRUE;
 		}
 		break;

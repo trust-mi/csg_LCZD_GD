@@ -9,6 +9,8 @@ typedef struct  _05060900{
 	TCSG_DateTimeYMDHm XLTime;
 }PACK TCSG_05060900;
 
+typedef TCSG_05060900 TCSG_01810000;
+
 typedef struct _E1008010{
 	T3Bytes vMtime;
 	T3Bytes vQRate;

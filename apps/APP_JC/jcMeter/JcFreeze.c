@@ -445,6 +445,8 @@ TFrzDataType tFrzDataType[] =
 	{OAD_G_REACTIVE_IV_DEMAND,		0,			0x0108FF01},
 	{OAD_G_APPARENT_POS_DEMAND,		0,			0x0109FF01},
 	{OAD_G_APPARENT_NEG_DEMAND,		0,			0x010AFF01},
+	{OAD_G_ACTIVE_POS_DEMAND,		0x0181FF01,	0},
+	{OAD_G_ACTIVE_NEG_DEMAND,		0x0182FF01,	0},
 };
 
 	for(byI=1;byI<=byNum;byI++)
@@ -836,7 +838,7 @@ TCurvDataType tCurvDataType[] =
 								nTmp = 0;
 								for (byK=0;byK<HAMONIC_ANYSIS_NUM;byK++)
 								{
-									nTmp += gdw698Buf_long(&byTmp[4+byK*3],&Harm[byK],TD12);	//先计算1-21次谐波含有率
+									nTmp += gdw698Buf_long(&byTmp[4+byK*3],&Harm[byK],TD12);	//先计算2-21次谐波含有率
 								}
 								
 								nTmp = 0;
@@ -844,7 +846,7 @@ TCurvDataType tCurvDataType[] =
 								{
 									nTmp += (double)(Harm[byK]*Harm[byK]);
 								}
-								Harm[0] = (int16)sqrt(nTmp);									//再计算谐波总含有率
+								Harm[0] = (int16)sqrt(nTmp);									//再计算2-21次总谐波含有率
 								
 								buffer[wLen ++] = HAMONIC_ANYSIS_NUM;
 								for (byK=0;byK<HAMONIC_ANYSIS_NUM;byK++)
@@ -858,7 +860,7 @@ TCurvDataType tCurvDataType[] =
 								nTmp = 0;
 								for (byK=0;byK<HAMONIC_ANYSIS_NUM;byK++)
 								{
-									nTmp += gdw698Buf_long(&byTmp[4+byK*3],&Harm[byK],TD12);	//先计算1-21次谐波含有率
+									nTmp += gdw698Buf_long(&byTmp[4+byK*3],&Harm[byK],TD12);	//先计算2-21次谐波含有率
 								}
 								
 								nTmp = 0;
@@ -866,7 +868,7 @@ TCurvDataType tCurvDataType[] =
 								{
 									nTmp += (double)(Harm[byK]*Harm[byK]);
 								}
-								Harm[0] = (int16)sqrt(nTmp);									//再计算谐波总含有率
+								Harm[0] = (int16)sqrt(nTmp);									//再计算2-21次总谐波含有率
 								
 								buffer[wLen ++] = HAMONIC_ANYSIS_NUM;
 								for (byK=0;byK<HAMONIC_ANYSIS_NUM;byK++)

@@ -756,7 +756,9 @@ static BOOL _deal_exportData(uint8 type,TTime *tTime,TTime *sTime,TTime *eTime)
 			CreatAppDir(usbDir);
 			snprintf(destPath,sizeof(destPath),"%s/%s",usbDir,fileName);
 			snprintf(szTmp,sizeof(szTmp),"mv %s %s",tmpPath,destPath);
+#if(MOS_LINUX)
 			system(szTmp);
+#endif
 			return TRUE;
 		}
 	}

@@ -257,35 +257,7 @@ SOURCE=.\libs\libsqlite3.so
 # End Source File
 # Begin Source File
 
-SOURCE=".\libs\libssl-1_1.dll"
-# End Source File
-# Begin Source File
-
-SOURCE=.\libs\libssl.so
-# End Source File
-# Begin Source File
-
-SOURCE=.\libs\libssl.so.1.0.0
-# End Source File
-# Begin Source File
-
 SOURCE=.\libs\libwwan.so
-# End Source File
-# Begin Source File
-
-SOURCE=.\libs\libxml2.dll
-# End Source File
-# Begin Source File
-
-SOURCE=.\libs\libxml2.so
-# End Source File
-# Begin Source File
-
-SOURCE=.\libs\libxml2.so.2
-# End Source File
-# Begin Source File
-
-SOURCE=.\libs\libxml2.so.2.9.10
 # End Source File
 # Begin Source File
 
@@ -298,10 +270,6 @@ SOURCE=.\libs\mosquitto.lib
 # Begin Source File
 
 SOURCE=.\libs\iconv.lib
-# End Source File
-# Begin Source File
-
-SOURCE=.\libs\libxml2.lib
 # End Source File
 # End Group
 # Begin Source File

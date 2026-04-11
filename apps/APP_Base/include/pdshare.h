@@ -74,8 +74,8 @@ DBC_Model Model_Meter[] = {
     {"tgRtlWh2",               MODEL_TYPE_FLOAT,  "kWh",  0.5,    1.0,    1},    // 反向有功电能峰
     {"tgRtlWh3",               MODEL_TYPE_FLOAT,  "kWh",  0.5,    1.0,    1},    // 反向有功电能平
     {"tgRtlWh4",               MODEL_TYPE_FLOAT,  "kWh",  0.5,    1.0,    1},    // 反向有功电能谷
-    {"tgSupVarh",              MODEL_TYPE_FLOAT,  "kVarh",0.5,    1.0,    1},    // 正向无功总电能
-    {"tgRtlVarh",              MODEL_TYPE_FLOAT,  "kVarh",0.5,    1.0,    1},    // 反向无功总电能
+    {"tgSupVarh",              MODEL_TYPE_FLOAT,  "kvarh",0.5,    1.0,    1},    // 正向无功总电能
+    {"tgRtlVarh",              MODEL_TYPE_FLOAT,  "kvarh",0.5,    1.0,    1},    // 反向无功总电能
     {"tgSupWhA",               MODEL_TYPE_FLOAT,  "kWh",  0.5,    1.0,    1},    // A相正向有功电能
     {"tgSupWhB",               MODEL_TYPE_FLOAT,  "kWh",  0.5,    1.0,    1},    // B相正向有功电能
     {"tgSupWhC",               MODEL_TYPE_FLOAT,  "kWh",  0.5,    1.0,    1},    // C相正向有功电能
@@ -89,10 +89,10 @@ DBC_Model Model_Meter[] = {
     {"tgPa",                   MODEL_TYPE_FLOAT,  "kW",   0.5,    1.0,    1},    // A相有功功率
     {"tgPb",                   MODEL_TYPE_FLOAT,  "kW",   0.5,    1.0,    1},    // B相有功功率
     {"tgPc",                   MODEL_TYPE_FLOAT,  "kW",   0.5,    1.0,    1},    // C相有功功率
-    {"tgQ",                    MODEL_TYPE_FLOAT,  "kVar", 0.5,    1.0,    1},    // 总无功功率
-    {"tgQa",                   MODEL_TYPE_FLOAT,  "kVar", 0.5,    1.0,    1},    // A相无功功率
-    {"tgQb",                   MODEL_TYPE_FLOAT,  "kVar", 0.5,    1.0,    1},    // B相无功功率
-    {"tgQc",                   MODEL_TYPE_FLOAT,  "kVar", 0.5,    1.0,    1},    // C相无功功率
+    {"tgQ",                    MODEL_TYPE_FLOAT,  "kvar", 0.5,    1.0,    1},    // 总无功功率
+    {"tgQa",                   MODEL_TYPE_FLOAT,  "kvar", 0.5,    1.0,    1},    // A相无功功率
+    {"tgQb",                   MODEL_TYPE_FLOAT,  "kvar", 0.5,    1.0,    1},    // B相无功功率
+    {"tgQc",                   MODEL_TYPE_FLOAT,  "kvar", 0.5,    1.0,    1},    // C相无功功率
     {"tgPF",                   MODEL_TYPE_FLOAT,  "",     0.5,    1.0,    1},    // 功率因数
     {"tgPFa",                  MODEL_TYPE_FLOAT,  "",     0.5,    1.0,    1},    // A相功率因数
     {"tgPFb",                  MODEL_TYPE_FLOAT,  "",     0.5,    1.0,    1},    // B相功率因数
