@@ -30,7 +30,7 @@ extern void TK_MODSTA(HPARA hArg);
 extern void TK_Ctrl(HPARA hArg);
 extern void TK_SysDaemon(void);
 extern void InitFlat_Lcd(void);
-extern void TK_dualChan(void);
+extern void TK_softCtrl(void);
 extern void TK_YX(HPARA hArg);
 extern void InitSystem(void);
 extern void _BroadcastUrgentEvent(uint32 dwUrgent);
@@ -47,11 +47,13 @@ extern void security_deal_proxy(HPARA hData,uint8 fid);
 extern void Init_mdeviceTask(void);
 extern void fresh_terCfg(void);
 
-#ifdef FUNC_DATASHARE
+#if defined(FUNC_DATASHARE) || defined(FUNC_LVTS)
 extern void Init_baseTopic(void);
-extern uint32 request_devStatus(HPARA hDev,HPARA hName);
 #endif
 
+#ifdef FUNC_DATASHARE
+extern uint32 request_devStatus(HPARA hDev,HPARA hName);
+#endif
 #if(MOS_LINUX)
 int main( void )
 {
@@ -101,10 +103,9 @@ void appSubInit(void)
 	//9、初始化上行通信服务
 	cllUplink_ManagerInit(APP_NAME);
 	//
-#ifdef FUNC_DATASHARE
+#if defined(FUNC_DATASHARE) || defined(FUNC_LVTS)
 	Init_baseTopic();
 #endif
-
 	//回调初始化
 	appman_register_proxyfun((FB_HHDD)appm_deal_proxy);
 	security_register_proxyfun((FV_HBY)security_deal_proxy);
@@ -159,8 +160,8 @@ static list_object s_exit_reserve_Data = {_reserve_Data, 0};
 static uint32 _get_mqtt_host(void)
 {
 	#if(MOS_MSVC)
-	return MDW(193,168,18,101);
-//	return MDW(192,168,3,170);
+//	return MDW(193,168,18,101);
+	return MDW(188,66,88,21);
 	#endif
 	return MDW(127,0,0,1);
 }
@@ -254,10 +255,10 @@ static void _installUserTasks(void)
 	tki.iszName		= "sys_Daemon";
 	os_tkInstall(&tki);
 
-#ifdef FUNC_FLEXIBLE_CTRL
+#if defined(FUNC_FLEXIBLE_CTRL) || defined(FUNC_VPP)|| defined(PEE_DEEP_APP)
 	//8、控制
     tki.bNoDetached	= NO;
-	tki.ifTaskEntry	= (FV_H)TK_dualChan;
+	tki.ifTaskEntry	= (FV_H)TK_softCtrl;
 	tki.iPri		= TP_NORMAL;
 	tki.idwStackSize= 0x20000;
 	tki.iszName		= "sys_Ctrl";

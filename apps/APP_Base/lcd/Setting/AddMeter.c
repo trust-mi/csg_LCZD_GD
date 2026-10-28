@@ -44,21 +44,21 @@ typedef struct _TLcdModifyMeter{
 	char  BCur[8];				//额定电流
 	char  szUser[9];			//用户名
 	char  szPwd[9];				//密码
-	TListCtrl lsVailid;	//0 无效 1 有效
-	TListCtrl lsRule;		//00H：DL/T645-1997规约；01H：DL/T645-2007规约；02H：广东97电表规约；03H：广东07电表规约；
+	TListCtrl lsVailid;			//0 无效 1 有效
+	TListCtrl lsRule;			//00H：DL/T645-1997规约；01H：DL/T645-2007规约；02H：广东97电表规约；03H：广东07电表规约；
 									//04H：威胜自定义规约；05H：兰吉尔B表规约；06H：兰吉尔D表规约；07H：EDMI表规约；
 									//08H：ABB方表规约；09H：埃托利表规约；0AH：EMAIL表规约；0BH：其他规约
-	TListCtrl lsMPProp;	//测量点性质： 01:485表，02:模拟量，03:脉冲量，04:计算值 05 交流采样
-	TListCtrl lsMPType;
-	TListCtrl lsPorts;	//00H~1EH表示485端口1~31；1FH表示载波通道；20H表示无线；30H表示其他。
-	TListCtrl lsBaud;		//通信波特率/300；缺省为4即1200bps; 300/600/1200/2400/4800/9600/19200
-	TListCtrl lsChk;		//0：无校验；1：偶校验；2：奇校验；缺省为偶校验;
-	TListCtrl lsStop;		//0：1位；1：1.5位；2：2位；缺省1
-	TListCtrl lsData;		//数据位，5,6,7,8；缺省8位；
-	TListCtrl lsMaster;	//总分类型：0，用户表；1，总表
-	TListCtrl lsVIP;		//重点用户属性：0，普通用户；1，重点用户
-	TListCtrl lsPull;		//拉闸1功能：0，不带拉闸；1，带拉闸；
-	TListCtrl lsConn;		//测量点接线方式：01单相，03:三相三线；04:三相四线
+	TListCtrl lsMPProp;			//测量点性质： 01:485表，02:模拟量，03:脉冲量，04:计算值 05 交流采样
+	TListCtrl lsMPType;			//电能表类型
+	TListCtrl lsPorts;			//00H~1EH表示485端口1~31；1FH表示载波通道；20H表示无线；30H表示其他。
+	TListCtrl lsBaud;			//通信波特率/300；缺省为4即1200bps; 300/600/1200/2400/4800/9600/19200
+	TListCtrl lsChk;			//0：无校验；1：偶校验；2：奇校验；缺省为偶校验;
+	TListCtrl lsStop;			//0：1位；1：1.5位；2：2位；缺省1
+	TListCtrl lsData;			//数据位，5,6,7,8；缺省8位；
+	TListCtrl lsMaster;			//总分类型：0，用户表；1，总表
+	TListCtrl lsVIP;			//重点用户属性：0，普通用户；1，重点用户
+	TListCtrl lsPull;			//拉闸1功能：0，不带拉闸；1，带拉闸；
+	TListCtrl lsConn;			//测量点接线方式：01单相，03:三相三线；04:三相四线
 }TLcdModifyMeter;
 
 static const WIN_STRUCT g_wsMMP[] =
@@ -67,8 +67,11 @@ static const WIN_STRUCT g_wsMMP[] =
 	{CT_LISTCTRL,0,11,18, NULL,	NULL, OnValidSel, NULL, 0},
 
 	{CT_STATIC, 2|PS_ROW_CENT,0,0, "测量点地址", NULL, NULL, NULL, 0},
+#ifdef FUNC_LVTS//显示16进制
+	{(CTRL_TYPE)(CT_EDIT|CT_E_HEX),2,11,18, NULL,	NULL, NULL,NULL, 12},
+#else
 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),2,11,18, NULL,	NULL, NULL,NULL, 12},
-
+#endif
 	{CT_STATIC, 4|PS_ROW_CENT,0,0, "通讯  规约", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,4,11,18, NULL,	NULL, OnRuleSel, NULL, 0},
 
@@ -187,15 +190,19 @@ PARA_WIN_STRUCT *pWinPara;
 	pLcdCfg->lsRule.nSelectID = 0;
 	pLcdCfg->lsRule.nMaxNum = 14;
 	//08H：ABB方表规约；09H：埃托利表规约；0AH：EMAIL表规约；0BH：其他规约
+	//测量点性质
 	pLcdCfg->lsMPProp.nSelectID = 0;
-	pLcdCfg->lsMPProp.nMaxNum = 13;	
+	pLcdCfg->lsMPProp.nMaxNum = 16;	
 
 	pLcdCfg->lsMPType.nSelectID = 0;
-	pLcdCfg->lsMPType.nMaxNum = 12;
-
+#ifdef FUNC_VPP
+	pLcdCfg->lsMPType.nMaxNum = 21;
+#else
+	pLcdCfg->lsMPType.nMaxNum = 14;
+#endif
 
 	pLcdCfg->lsPorts.nSelectID = 0;
-	pLcdCfg->lsPorts.nMaxNum = 11;
+	pLcdCfg->lsPorts.nMaxNum = 14;
 
 	pLcdCfg->lsBaud.nSelectID = 0;
 	pLcdCfg->lsBaud.nMaxNum = 7;
@@ -210,7 +217,11 @@ PARA_WIN_STRUCT *pWinPara;
 	pLcdCfg->lsData.nMaxNum = 4;
 
 	pLcdCfg->lsMaster.nSelectID = 0;
+#ifdef FUNC_VPP
+	pLcdCfg->lsMaster.nMaxNum = 5;
+#else
 	pLcdCfg->lsMaster.nMaxNum = 2;
+#endif
 
 	pLcdCfg->lsVIP.nSelectID = 0;
 	pLcdCfg->lsVIP.nMaxNum = 4;
@@ -269,22 +280,28 @@ uint8 addr[6] = {0};
 #endif
 		else if(p_mp->cfg.basic.ncategory == 0x12) //24版表
 			pLcdCfg->lsMPProp.nSelectID = 7;
-		else if(p_mp->cfg.basic.ncategory == 0x14) //15高精度
+		else if(p_mp->cfg.basic.ncategory == Bin2Bcd(0x14)) //15高精度
 			pLcdCfg->lsMPProp.nSelectID = 8;
-		else if(p_mp->cfg.basic.ncategory == 0x21) //光伏逆变器
+		else if(p_mp->cfg.basic.ncategory == Bin2Bcd(0x21)) //光伏逆变器
 			pLcdCfg->lsMPProp.nSelectID = 9;
-		else if(p_mp->cfg.basic.ncategory == 0x22) //充电桩
+		else if(p_mp->cfg.basic.ncategory == Bin2Bcd(0x22)) //充电桩
 			pLcdCfg->lsMPProp.nSelectID = 10;
-		else if(p_mp->cfg.basic.ncategory == 0x23) //空调
+		else if(p_mp->cfg.basic.ncategory == Bin2Bcd(0x23)) //空调
 			pLcdCfg->lsMPProp.nSelectID = 11;
-		else if(p_mp->cfg.basic.ncategory == 0x25) //基站
+		else if(p_mp->cfg.basic.ncategory == Bin2Bcd(0x25)) //基站
 			pLcdCfg->lsMPProp.nSelectID = 12;
+		else if(p_mp->cfg.basic.ncategory == Bin2Bcd(0x30))
+			pLcdCfg->lsMPProp.nSelectID = 13;
+		else if(p_mp->cfg.basic.ncategory == Bin2Bcd(0x28)) //光伏协议转换器
+            pLcdCfg->lsMPProp.nSelectID = 14;
+        else if(p_mp->cfg.basic.ncategory == Bin2Bcd(0x29)) //光伏智能断路器
+            pLcdCfg->lsMPProp.nSelectID = 15;
 		if(pLcdCfg->lsMPProp.nSelectID >= pLcdCfg->lsMPProp.nMaxNum)
 			pLcdCfg->lsMPProp.nSelectID = 0;
 
 		//表计地址
 		memcpy(addr,p_mp->cfg.basic.addr.szaddr,6);
-		DF_sprintf(pLcdCfg->BMeteraddress,"%02x%02x%02x%02x%02x%02x",addr[5],addr[4],addr[3],addr[2],addr[1],addr[0]);
+		DF_sprintf(pLcdCfg->BMeteraddress,"%02X%02X%02X%02X%02X%02X",addr[5],addr[4],addr[3],addr[2],addr[1],addr[0]);
 		//规约
 		pLcdCfg->lsRule.nSelectID	=	p_mp->cfg.basic.protocol;
 		if(pLcdCfg->lsRule.nSelectID >= pLcdCfg->lsRule.nMaxNum)
@@ -299,20 +316,49 @@ uint8 addr[6] = {0};
 		else if(p_mp->cfg.basic.ntype == 0x30) 
 			pLcdCfg->lsMPType.nSelectID = 6;
 #endif
-		else if(p_mp->cfg.basic.ntype == 0x21) //光伏逆变器
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x21)) //光伏逆变器
 			pLcdCfg->lsMPType.nSelectID = 7;
-		else if(p_mp->cfg.basic.ntype == 0x22) //充电桩
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x22)) //充电桩
 			pLcdCfg->lsMPType.nSelectID = 8;
-		else if(p_mp->cfg.basic.ntype == 0x23) //空调
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x23)) //空调
 			pLcdCfg->lsMPType.nSelectID = 9;
-		else if(p_mp->cfg.basic.ntype == 0x25) //基站
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x25)) //基站
 			pLcdCfg->lsMPType.nSelectID = 10;
-		else if(p_mp->cfg.basic.ntype == 0x31) //光伏协议转换单元//云南光伏
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x31)) //光伏协议转换单元//云南光伏
 			pLcdCfg->lsMPType.nSelectID = 11;
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x14)) //分支数据监测单元
+			pLcdCfg->lsMPType.nSelectID = 12;
+#ifdef FUNC_VPP
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x30)) //负荷类日前响应型
+			pLcdCfg->lsMPType.nSelectID = 13;
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x31)) //负荷类小时响应型
+			pLcdCfg->lsMPType.nSelectID = 14;
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x32)) //负荷类直控型
+			pLcdCfg->lsMPType.nSelectID = 15;
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x33)) //发电类
+			pLcdCfg->lsMPType.nSelectID = 16;
+#endif
+		else if(p_mp->cfg.basic.ntype == 0x09) //分支监测模块
+			pLcdCfg->lsMPType.nSelectID = 17;
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x13)) //分支电压感应模块
+			pLcdCfg->lsMPType.nSelectID = 18;
+		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x28)) //光伏协议转换器
+            pLcdCfg->lsMPType.nSelectID = 19;
+        else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x29)) //光伏智能断路器
+            pLcdCfg->lsMPType.nSelectID = 20;
 		if(pLcdCfg->lsMPType.nSelectID >= pLcdCfg->lsMPType.nMaxNum)
 			pLcdCfg->lsMPType.nSelectID = 0;
 		//总分
-		pLcdCfg->lsMaster.nSelectID	=	p_mp->cfg.basic.istotal ? 1 : 0;
+		if(p_mp->cfg.basic.istotal <= 1)
+			pLcdCfg->lsMaster.nSelectID	= p_mp->cfg.basic.istotal;
+#ifdef FUNC_VPP
+		else if(p_mp->cfg.basic.istotal == Bin2Bcd(0x10))
+			pLcdCfg->lsMaster.nSelectID = 2;
+		else if(p_mp->cfg.basic.istotal == Bin2Bcd(0x11))
+			pLcdCfg->lsMaster.nSelectID = 3;
+		else if(p_mp->cfg.basic.istotal == Bin2Bcd(0x12))
+			pLcdCfg->lsMaster.nSelectID = 4;
+#endif
 		//重点
 		pLcdCfg->lsVIP.nSelectID	=	p_mp->cfg.basic.usertype;
 		
@@ -336,7 +382,10 @@ uint8 addr[6] = {0};
 		case 0x20: pLcdCfg->lsPorts.nSelectID = 7; break;
 		case 0x21: pLcdCfg->lsPorts.nSelectID = 8; break;
 		case 0x22: pLcdCfg->lsPorts.nSelectID = 9; break;
-		default: pLcdCfg->lsPorts.nSelectID = 10; break;
+		case 0x34: pLcdCfg->lsPorts.nSelectID = 10; break;
+		case 0x36: pLcdCfg->lsPorts.nSelectID = 11; break;
+		case 0x37: pLcdCfg->lsPorts.nSelectID = 12; break;
+		default: pLcdCfg->lsPorts.nSelectID = 13; break;
 		}
 		//波特率 校验位  数据位 停止位
 		pLcdCfg->lsBaud.nSelectID = (uint32)Baud2Sel((uint16)(p_mp->cfg.basic.compara.byBuadRate*300));
@@ -444,15 +493,21 @@ uint8 Addr[12],len;
 	else if(pLcdCfg->lsMPProp.nSelectID == 7) //24版电表
 		mpcfg.cfg.basic.ncategory = 0x12;
 	else if(pLcdCfg->lsMPProp.nSelectID == 8) //15高精度
-		mpcfg.cfg.basic.ncategory = 0x14;
+		mpcfg.cfg.basic.ncategory = Bin2Bcd(0x14);
 	else if(pLcdCfg->lsMPProp.nSelectID == 9) //光伏逆变器
-		mpcfg.cfg.basic.ncategory = 0x21;
+		mpcfg.cfg.basic.ncategory = Bin2Bcd(0x21);
 	else if(pLcdCfg->lsMPProp.nSelectID == 10) //充电桩
-		mpcfg.cfg.basic.ncategory = 0x22;
+		mpcfg.cfg.basic.ncategory = Bin2Bcd(0x22);
 	else if(pLcdCfg->lsMPProp.nSelectID == 11) //空调
-		mpcfg.cfg.basic.ncategory = 0x23;
+		mpcfg.cfg.basic.ncategory = Bin2Bcd(0x23);
 	else if(pLcdCfg->lsMPProp.nSelectID == 12) //基站
-		mpcfg.cfg.basic.ncategory = 0x25;
+		mpcfg.cfg.basic.ncategory = Bin2Bcd(0x25);
+	else if(pLcdCfg->lsMPProp.nSelectID == 13) //虚拟电厂交易单元
+		mpcfg.cfg.basic.ncategory = Bin2Bcd(0x30);
+	else if(pLcdCfg->lsMPProp.nSelectID == 14) //光伏协议转换器
+        mpcfg.cfg.basic.ncategory = Bin2Bcd(0x28);
+    else if(pLcdCfg->lsMPProp.nSelectID == 15) //光伏智能断路器
+        mpcfg.cfg.basic.ncategory = Bin2Bcd(0x29);
 
 	//地址
 	memset(Addr,0,sizeof(Addr));
@@ -470,17 +525,47 @@ uint8 Addr[12],len;
 	else if(pLcdCfg->lsMPType.nSelectID == 6) //高精度表
 		mpcfg.cfg.basic.ntype = 0x30;
 	else if(pLcdCfg->lsMPType.nSelectID == 7) //光伏逆变器
-		mpcfg.cfg.basic.ntype = 0x21;
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x21);
 	else if(pLcdCfg->lsMPType.nSelectID == 8) //充电桩
-		mpcfg.cfg.basic.ntype = 0x22;
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x22);
 	else if(pLcdCfg->lsMPType.nSelectID == 9) //空调
-		mpcfg.cfg.basic.ntype = 0x23;
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x23);
 	else if(pLcdCfg->lsMPType.nSelectID == 10) //基站
-		mpcfg.cfg.basic.ntype = 0x25;
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x25);
 	else if(pLcdCfg->lsMPType.nSelectID == 11) //光伏协议转换单元
-		mpcfg.cfg.basic.ntype = 0x31;
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x31);
+	else if(pLcdCfg->lsMPType.nSelectID == 12) //分支数据监测单元
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x14);
+#ifdef FUNC_VPP
+	else if(pLcdCfg->lsMPType.nSelectID == 13) //负荷类日前响应型
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x30);
+	else if(pLcdCfg->lsMPType.nSelectID == 14) //负荷类小时响应型
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x31);
+	else if(pLcdCfg->lsMPType.nSelectID == 15) //负荷类直控型
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x32);
+	else if(pLcdCfg->lsMPType.nSelectID == 16) //发电类
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x33);
+#endif
+	else if(pLcdCfg->lsMPType.nSelectID == 17) //分支监测模块
+		mpcfg.cfg.basic.ntype = 0x09;
+	else if(pLcdCfg->lsMPType.nSelectID == 18) //分支电压感应模块
+		mpcfg.cfg.basic.ntype = Bin2Bcd(0x13);
+	else if(pLcdCfg->lsMPType.nSelectID == 19) //光伏协议转换器
+        mpcfg.cfg.basic.ntype = Bin2Bcd(0x28);
+    else if(pLcdCfg->lsMPType.nSelectID == 20) //光伏智能断路器
+        mpcfg.cfg.basic.ntype = Bin2Bcd(0x29);
 	//总分表
-	mpcfg.cfg.basic.istotal	=	(uint8)pLcdCfg->lsMaster.nSelectID;
+	if(pLcdCfg->lsMaster.nSelectID <= 1) //总分表
+		mpcfg.cfg.basic.istotal	= (uint8)pLcdCfg->lsMaster.nSelectID;
+#ifdef FUNC_VPP
+	else if(pLcdCfg->lsMaster.nSelectID == 2) //参加需求响应
+		mpcfg.cfg.basic.istotal = Bin2Bcd(0x10);
+	else if(pLcdCfg->lsMaster.nSelectID == 3) //参与电能量
+		mpcfg.cfg.basic.istotal = Bin2Bcd(0x11);
+	else if(pLcdCfg->lsMaster.nSelectID == 4) //参与辅助服务
+		mpcfg.cfg.basic.istotal = Bin2Bcd(0x12);
+#endif
+
 	//重点表
 	mpcfg.cfg.basic.usertype	=	(uint8)pLcdCfg->lsVIP.nSelectID;
 	//拉合闸

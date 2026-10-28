@@ -97,6 +97,7 @@ typedef struct _TZBChannel{
 	uint32	dwTransTaskDelay;
 	TMasterFramePara framePara;	
 	uint32	sendTime;			//数据发送时间
+	uint8	byDualPhase;		//规约切换: 0=单规约, 1=645阶段, 2=698阶段
 }TZBChannel;
 
 typedef struct _T_IMPORTANT_DI{
@@ -224,6 +225,13 @@ typedef struct _TTASKSCHED{
 	
 }TTASKSCHED; 
 
+typedef struct {
+	BOOL	bMulti;			// TRUE=多点模式
+	uint16	wPointNum;		// N = upPeriod / sampleInterval
+	uint32	dwWinStart;		// 窗口起点（分钟）
+	uint32	dwWinEnd;		// 窗口终点（分钟）
+	uint32	dwCjInterval;	// 采样间隔（分钟）
+}TCjMpCfg;
 
 //1、端口主动采集规约
 typedef struct _TMaster{
@@ -264,6 +272,8 @@ typedef struct _TMaster{
 	TTASKSCHED taskRecjQueue;
 	TTASKSCHED taskExecQueue;
 	uint16 tx_task_id;
+
+	TCjMpCfg cjMpCfg;			// 多点配置（MSTS_TASK_SEL 阶段计算）
 }TMaster;
 
 #endif

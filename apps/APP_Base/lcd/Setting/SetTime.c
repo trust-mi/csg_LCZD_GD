@@ -24,26 +24,10 @@ static const WIN_STRUCT g_wsTM[] =
 	{CT_STATIC,			1,	PS_WIN_CENT, 0,	 "终端时钟设置", NULL, NULL,	 NULL,	0},
 	{CT_EDIT|CT_E_DATE,	4,	PS_WIN_CENT, 11, NULL,			 NULL, NULL,	 NULL,10},
 	{CT_EDIT|CT_E_TIME,	8,	PS_WIN_CENT, 9,	 NULL,			 NULL, NULL,	 NULL,8},
-//	{CT_EDIT|CT_E_DATE_TIME,	5,	PS_WIN_CENT, 20, NULL,	 NULL, NULL,	 NULL, 19},
-	{CT_BTN,			12,	3,			 6,	 "确定",		 NULL, OnBtnTime, NULL,	0},
-	{CT_BTN_CANCEL,		12,	11,			 6,	 "取消",		 NULL, NULL,	 NULL,	0},
+	{CT_BTN,			12,PS_WIN_LEFT|6,6,	 "确定",		 NULL, OnBtnTime, NULL, 0},
+	{CT_BTN_CANCEL,		12,PS_WIN_CENT|6,6,  "取消",		 NULL, NULL,	  NULL, 0},
 };
 
-/*
-static void OnPaint(HPARA hPara,int nPage)
-{
-TTime time;
-TWin *pWin = GetActiveWin();
-TLcdTerminalTime *pCfg = (TLcdTerminalTime *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTM)*sizeof(PARA_WIN_STRUCT));
-
-	memset(pCfg->szDate,0,sizeof(pCfg->szDate));
-	memset(pCfg->szTime,0,sizeof(pCfg->szTime));
-	GetTime(&time);
-	DF_sprintf( pCfg->szDate, "%04d-%02d-%02d", time.wYear, time.Mon, time.Day );
-	DF_sprintf( pCfg->szTime, "%02d:%02d:%02d", time.Hour,  time.Min, time.Sec );
-//	DF_sprintf(pCfg->szDateTime,"%04d-%02d-%02d %02d:%02d:%02d",time.wYear,time.Mon,time.Day,time.Hour,time.Min,time.Sec);
-}
-*/
 void OnCreate(HPARA hPara)
 {
 TTime time;

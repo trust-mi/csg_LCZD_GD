@@ -263,7 +263,17 @@ typedef struct _e1009d00{
 	TCSG_DateTimeSmHDMY		T3;					//电表返回的电表时间
 }PACK TCSG_E1009D00;
 
-typedef TCSG_E1000010 TCSG_03100000;			//月
+/******************************************************************************
+ * WARNING - WSD 电能表采集问题
+ *
+ * 0x031000xx（电压合格率统计数据）在终端采集 WSD 电能表时数据可能异常。
+ * 该数据通过 mpCSGReadHg_M 从 AIMonSta 读取
+ *
+ * 影响范围:
+ *   0x03100000 - 本月总电压合格率统计数据
+ *   0x03100001 - 0x0310000C 上n月电压合格率总统计数据
+ ******************************************************************************/
+typedef TCSG_E1000010 TCSG_03100000;			//月（WSD电能表采集时数据可能异常，详见上方警告）
 typedef TCSG_E1000014 TCSG_E1004014;
 typedef TCSG_E1000018 TCSG_E1004018;			
 typedef TCSG_E100001A TCSG_E100401A;
@@ -365,6 +375,13 @@ typedef struct _DIE1800100{
 
 #endif
 
+#ifdef FUNC_VPP
+typedef struct _DI02250XFF{
+	uint16  total;
+	uint8	now;
+}PACK TCSG_02250XFF;
+#endif
+
 typedef struct _DIEEFFFFFF{
     uint8	num;
 }PACK TCSG_EEFFFFFF;
@@ -405,5 +422,5 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBase);
 void MoveNextAfn0C( TCSG_DATA_SHELL_BASE *pShBase, uint32 dwDI );
 uint32 GetAfn0CDISize(TCSG_DATA_SHELL_BASE *pShBase, uint32 dwDI );
 void MovePreAfn0C( TCSG_DATA_SHELL_BASE *pShBase, uint32 dwDI );
-BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 byDINum,uint8 *pOutBuf);
+BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 byDINum,uint8 *pOutBuf,uint8 *status);
 #endif

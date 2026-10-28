@@ -1,7 +1,7 @@
 #ifndef _CSG2019REPORT_H_
 #define _CSG2019REPORT_H_
 
-#if 1
+#ifdef FUNC_NEW_REPORT
 #define MAX_CSGUPTASK_NUM	32
 
 typedef struct _TCsgUpOffset{

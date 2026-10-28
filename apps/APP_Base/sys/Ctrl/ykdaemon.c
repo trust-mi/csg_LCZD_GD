@@ -26,6 +26,8 @@ static uint32 TIMER_USER=1000;	//1s调用
 static uint32 TIMER_CTRL=20;	//20ms
 static TfkDaemon *gpfkDaemon=NULL;
 extern BOOL ctrlReadLeftDD(DLONG *pnLeftDD);
+extern uint8 dualchan_getDevType(uint8 index);
+extern BOOL dualchan_getOther(uint8 index,uint8 id,uint32 *data);
 
 #if(MAX_YK_NUM)
 /**************************************************************
@@ -178,6 +180,232 @@ static void _bdDaemon(void)
 	}
 }
 
+#ifdef FUNC_NEW_BD
+static uint16 _yxStatus(uint16 *datas)
+{
+	uint32 dataid=0xE0000C1F;
+	uint32 value;
+	uint16 status=0;
+	uint8 Buf[15]={0};
+	uint8 i;
+
+	sys_CSGxxParaRead(0,dataid,Buf,sizeof(Buf));
+	for (i=0;i<MAX_DUALCHAN_NUM;i++)
+	{
+		if(dualchan_getDevType(i) != DUALCHAN_TYPE_MAX)
+		{
+			if(dualchan_getOther(i,0,&value))
+			{
+				if((value&BIT4)==0)//合
+					status |= (1<<i);
+			}
+			*datas |= (1<<i);
+		}
+		else
+		{
+			if (Buf[i+1] != 1)
+				status |= (1<<i);
+		}
+	}
+	return status;
+}
+
+static uint32 _Swstatus(uint16 yx,uint16 yk)
+{
+	TCtrlParam *p = pGetCtrlParam();
+	uint32 yxstatus,ykstatus;
+	uint32 tmpFlag;
+
+	{
+		//遥信
+		yxstatus = 0;
+		//1~4
+		tmpFlag = (yx&0x0F);
+		tmpFlag = (tmpFlag<<3);
+		yxstatus |= tmpFlag;
+		//8~15
+		tmpFlag = (yx>>4)&0xFF;
+		tmpFlag = ((tmpFlag<<8)&0xFF00);
+		yxstatus |= tmpFlag;
+	}
+	{
+		//遥控
+		ykstatus = 0;
+		tmpFlag = (yk&0x0F);
+		tmpFlag = (tmpFlag<<3);
+		ykstatus |= tmpFlag;
+
+		tmpFlag = (yk>>4)&0xFF;
+		tmpFlag = ((tmpFlag<<8)&0xFF00);
+		ykstatus |= tmpFlag;
+
+		//保电
+		if(p->commParam.bdFlag)
+			ykstatus |=BIT7;
+	}
+	//	Trace("FK type %d status %4X",type,status);
+	return MDW2(LOWORD(ykstatus),LOWORD(yxstatus));
+}
+
+static void _checkDaemon(void)
+{//通信检查 开关状态异常检查
+	TSysData *pCfg=pGetSysData();
+	TCtrlParam *pCtrl = pGetCtrlParam();
+	uint16 autoTime = pCtrl->commParam.autoBdTime*60;
+	uint8 linkNet,link,i;
+
+	if(autoTime)
+	{
+		if(!link_getData(MDW2(PORT_SERIAL,MW(0,12)),0,(HPARA)&link,sizeof(uint8)))
+			link = e_dist_chl_offline;
+		if(!link_getData(MDW2(PORT_SERIAL,MW(0,11)),0,(HPARA)&linkNet,sizeof(uint8)))
+			linkNet = e_dist_chl_offline;
+		if((link != e_dist_chl_online)&&(linkNet != e_dist_chl_online))
+		{//都不在线
+			uint32 lastTime1=0,lastTime2=0;
+
+			link_getData(MDW2(PORT_SERIAL,MW(0,11)),9,(HPARA)&lastTime1,sizeof(lastTime1));
+			link_getData(MDW2(PORT_SERIAL,MW(0,12)),9,(HPARA)&lastTime2,sizeof(lastTime2));
+
+			lastTime1 = max(lastTime1,lastTime2);
+			if(((uint32)(GetSec()-lastTime1) > autoTime)&&(lastTime1))
+			{
+				if (pCfg->tCommLoss.byStatus != 0x5A)
+				{
+					pCfg->tCommLoss.byStatus = 0x5A;
+					pCfg->tCommLoss.dwStime = GetSec();
+					mpCSGWriteERD17(0x1B,0,pCfg->tCommLoss.dwStime,0);
+				}
+			}
+		}
+		else
+		{//在线
+			if (pCfg->tCommLoss.byStatus == 0x5A)
+			{
+				pCfg->tCommLoss.byStatus = 0xA5;
+				pCfg->tCommLoss.dwEtime = GetSec();
+				mpCSGWriteERD17(0x1B,0,pCfg->tCommLoss.dwStime,pCfg->tCommLoss.dwEtime);
+			}
+		}
+	}
+
+	if(pCtrl->commParam.bdFlag)
+	{
+		pCfg->wSwValid = 0;
+		return;
+	}
+
+	//开关状态异常
+	{
+		uint16 yxstatus = 0;
+		uint16 ykstatus = ykJumpStatus(0);
+		uint16 datas = 0;
+
+		yxstatus = _yxStatus(&datas);
+		ykstatus = ~ykstatus;
+
+		Trace("wSwValid %X datas %X yxstatus %02X ykstatus %02X",pCfg->wSwValid,datas,yxstatus,ykstatus);
+#if (1) //固定使用老保电结构
+		for (i = 0;i < MAX_DUALCHAN_NUM;i++)
+		{
+			Trace("cur %d status %X",i,pCfg->tSwAbnormol[i].byStatus);
+			if((ykstatus & (1 << i)) != (yxstatus & (1 << i)))
+			{
+				if (!(pCfg->wSwValid & (1 << i)))
+					continue;
+				if (pCfg->tSwAbnormol[i].byStatus != 0x5A)
+				{
+					if (pCfg->tSwAbnormol[i].dwTime == 0)
+						pCfg->tSwAbnormol[i].dwTime = GetSec();
+					if ((uint32)(GetSec() - pCfg->tSwAbnormol[i].dwTime) > 60)
+					{
+						pCfg->tSwAbnormol[i].byStatus = 0x5A;
+						pCfg->tSwAbnormol[i].dwTime = 0;
+						Trace("OLD SW %d ON %X %X",i,pCfg->tSwAbnormol[i].swdata,_Swstatus(yxstatus,ykstatus));
+						if ((datas & (1 << i)))
+							mpCSGWriteAlmARD73(TRUE,0,0x73,(uint8)(i+1),(uint16)dualchan_getMpno(i),pCfg->tSwAbnormol[i].swdata,_Swstatus(yxstatus,ykstatus));
+						else
+							mpCSGWriteAlmARD73(TRUE,0,0x73,(uint8)(i+1),0,pCfg->tSwAbnormol[i].swdata,_Swstatus(yxstatus,ykstatus));
+						pCfg->tSwAbnormol[i].swdata = _Swstatus(yxstatus,ykstatus);
+					}
+				}
+			}
+			else
+			{
+				if (pCfg->tSwAbnormol[i].byStatus == 0x5A)
+				{
+					if (pCfg->tSwAbnormol[i].dwTime == 0)
+						pCfg->tSwAbnormol[i].dwTime = GetSec();
+					if ((uint32)(GetSec() - pCfg->tSwAbnormol[i].dwTime) > 60)
+					{
+						pCfg->tSwAbnormol[i].byStatus = 0xA5;
+						pCfg->tSwAbnormol[i].dwTime = 0;
+						Trace("OLD SW %d OFF %X %X",i,pCfg->tSwAbnormol[i].swdata,_Swstatus(yxstatus,ykstatus));
+						if ((datas & (1 << i)))
+							mpCSGWriteAlmARD73(FALSE,0,0x73,(uint8)(i+1),(uint16)dualchan_getMpno(i),pCfg->tSwAbnormol[i].swdata,_Swstatus(yxstatus,ykstatus));
+						else
+							mpCSGWriteAlmARD73(FALSE,0,0x73,(uint8)(i+1),0,pCfg->tSwAbnormol[i].swdata,_Swstatus(yxstatus,ykstatus));
+						pCfg->tSwAbnormol[i].swdata = _Swstatus(yxstatus,ykstatus);
+					}
+				}
+				else
+				{
+					pCfg->tSwAbnormol[i].swdata = _Swstatus(yxstatus,ykstatus);
+					pCfg->tSwAbnormol[i].dwTime = 0;
+				}
+			}
+		}
+#else
+		Trace("cur status %X",pCfg->tSwAbnormol.byStatus);
+		for (i = 0;i < MAX_DUALCHAN_NUM;i++)
+		{
+			if (!(pCfg->wSwValid & (1 << i)))
+				continue;
+			if((ykstatus & (1 << i)) != (yxstatus & (1 << i)))
+			{
+				if (pCfg->tSwAbnormol.byStatus != 0x5A)
+				{
+					if (pCfg->tSwAbnormol.dwTime == 0)
+						pCfg->tSwAbnormol.dwTime = GetSec();
+					if ((uint32)(GetSec() - pCfg->tSwAbnormol.dwTime) > 60)
+					{
+						pCfg->tSwAbnormol.byStatus = 0x5A;
+						pCfg->tSwAbnormol.dwTime = 0;
+						Trace("SW ON %X %X",pCfg->tSwAbnormol.swdata,_Swstatus(yxstatus,ykstatus));
+						mpCSGWriteAlmARD73(TRUE,0,0x73,datas,pCfg->tSwAbnormol.swdata,_Swstatus(yxstatus,ykstatus));
+						pCfg->tSwAbnormol.swdata = _Swstatus(yxstatus,ykstatus);
+					}
+				}
+				break;
+			}
+		}
+		
+		if (i == MAX_DUALCHAN_NUM)
+		{
+			if (pCfg->tSwAbnormol.byStatus == 0x5A)
+			{
+				if (pCfg->tSwAbnormol.dwTime == 0)
+					pCfg->tSwAbnormol.dwTime = GetSec();
+				if ((uint32)(GetSec() - pCfg->tSwAbnormol.dwTime) > 60)
+				{
+					pCfg->tSwAbnormol.byStatus = 0xA5;
+					pCfg->tSwAbnormol.dwTime = 0;
+					Trace("SW OFF %X %X",pCfg->tSwAbnormol.swdata,_Swstatus(yxstatus,ykstatus));
+					mpCSGWriteAlmARD73(FALSE,0,0x73,datas,pCfg->tSwAbnormol.swdata,_Swstatus(yxstatus,ykstatus));
+					pCfg->tSwAbnormol.swdata = _Swstatus(yxstatus,ykstatus);
+				}
+			}
+			else
+			{
+				pCfg->tSwAbnormol.swdata = _Swstatus(yxstatus,ykstatus);
+				pCfg->tSwAbnormol.dwTime = 0;
+			}
+		}
+#endif
+	}
+}
+#endif
+
 static BOOL GetEkAlmSw(TfkDaemon *pfkDaemon,uint8 byEKType,uint8 byMaskLC,uint8 *pbyAlmSwNo)
 {
 	uint8 byNo;
@@ -283,7 +511,7 @@ static void _mEkDaemon(TfkDaemon *pfkDaemon)
 	uint32 nowTime = GetMSecs();
 	uint8 i,lcNo=0;
 	uint32 delay=60;//缺省1分钟
-	uint32 para[4];
+	uint32 para[5];
 
 	if((pCtrl->ekParam.byFlag_EK&BIT0) == 0)
 		p->ekSta.monStatus = 0xFF;
@@ -439,6 +667,8 @@ static void _pkDaemon(TfkDaemon *pfkDaemon)
 			}
 			p->pkSta.status = 0xFF;
 			p->pkSta.type = 0xFF;
+			p->pkSta.almStatus	= 0;
+			return;
 		}
 		else if(pkType != p->pkSta.type)//功控类型变化
 		{
@@ -972,7 +1202,11 @@ static void _fkDaemon(uint32 dwTimeID)
 
 	if(dwTimeID == TIMER_USER)
 	{//1秒定时任务（处理控制相关）
+		#ifdef FUNC_NEW_BD
+		_checkDaemon();
+		#else
 		_bdDaemon();
+		#endif
 		_ctrlDaemon();
 	}
 	else
@@ -1143,7 +1377,9 @@ static BOOL _CtrlInit(HPARA hArg)
 		else
 			pfkDaemon->lastCtrlData[i] = 0xA5;
 	}
+	#ifndef FUNC_NEW_BD
 	_bdDaemon();
+	#endif
 	return TRUE;
 }
 

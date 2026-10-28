@@ -90,9 +90,9 @@ typedef struct _TMDLT645 {
 
 uint8 Tx_M645_07_Read(BOOL bAddPrefix,uint32 dwDI,uint8 *pData,uint8 byDataLen,uint8 *pAddr,uint8 *pOutBuf);
 uint32 Search645_07Frame(uint8 byDirect,BOOL bForce,HPARA hBuf,uint32 dwLen,uint32 *pdwOffset);
-BOOL GetUpMeterEventDI(uint16 wMPNo,uint8 byMaxDINum,uint8 *pbyNum,uint8 *pDIBuf);
+//BOOL GetUpMeterEventDI(uint16 wMPNo,uint8 byMaxDINum,uint8 *pbyNum,uint8 *pDIBuf);
 uint8 MDlt645_07_RxDeal(uint8 *pBuf,uint32 *pdwRxDI,uint8 *pbyErr);
-uint8 GetMeterEventTypeNum(void);
+//uint8 GetMeterEventTypeNum(void);
 uint8 Tx_M645_07_Write(BOOL bAddPrefix,uint8 byCtrl,uint32 dwDI,uint8 *pData,uint8 byDataLen,uint8 *pAddr,uint8 *pOutBuf);
 void Rx_MonVolRate(TMasterFramePara *pPara,uint16 wMPNo,uint32 oad,uint8 *pBuf,uint8 byLen);
 #endif

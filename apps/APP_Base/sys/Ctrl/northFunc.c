@@ -13,6 +13,7 @@
 #include "transproxy.h"
 #include "dualChannel.h"
 #include "flexible.h"
+#include "vppCtrl.h"
 
 //检查64507报文
 static BOOL _check_frame_07(uint8 *buf,uint16 len,uint16 *dataOffset)
@@ -49,6 +50,42 @@ static BOOL _check_frame_07(uint8 *buf,uint16 len,uint16 *dataOffset)
 	}
 }
 
+#ifdef FUNC_VPP
+static BOOL _check_frame_vpp(uint8 *buf,uint16 len,uint16 *dataOffset)
+{
+	TNorth_vppHead *pHead;
+	uint8 *pBuf=(uint8 *)buf;
+	uint32 fmLen,nRc,offset=0,dataLen=len;
+	
+	while(1)
+	{
+		dataLen	= len-offset;
+		nRc = SearchHead2(&pBuf[offset],dataLen,0,0x68,7,0x68);
+		if(nRc)
+		{
+			offset	+= nRc;
+			continue;
+		}
+		pHead	= (TNorth_vppHead *)&pBuf[offset];
+		fmLen = pHead->len + sizeof(TNorth_vppHead) + sizeof(TNorth_07Tail);
+		if(fmLen > 242)
+		{
+			offset++;
+			continue;
+		}
+		if(fmLen > dataLen)
+			return FALSE;
+		//检验校验是否合格
+		if(pBuf[pHead->len+offset+sizeof(TNorth_vppHead)] != CheckSum(&pBuf[offset],pHead->len + sizeof(TNorth_vppHead)))
+			return FALSE;
+		if(pBuf[pHead->len+offset+sizeof(TNorth_vppHead)+1] != 0x16 )
+			return FALSE;
+		*dataOffset	= offset;
+		return TRUE;
+	}
+}
+#endif
+
 //检查报文
 static BOOL _check_frame(uint8 protocol,uint8 *buf,uint16 len,uint16 *dataOffset)
 {
@@ -57,6 +94,10 @@ static BOOL _check_frame(uint8 protocol,uint8 *buf,uint16 len,uint16 *dataOffset
 	case 0x01:
 	case 0x0D:
 		return _check_frame_07(buf,len,dataOffset);
+#ifdef FUNC_VPP
+	case 203:
+		return _check_frame_vpp(buf,len,dataOffset);
+#endif
 	default:
 		return FALSE;
 	}
@@ -82,13 +123,14 @@ static uint8 _make_64507_frame(uint8 *addr,uint8 ctrl,uint8 *apdu,uint8 apduLen,
 	return sizeof(TNorth_07Head)+apduLen+sizeof(TNorth_07Tail);
 }
 
+
 //生成645 apdu 数据内容
 static BOOL _north_64507_frame(uint8 *addr,uint32 dataId,uint8 *data,uint16 dataLen,uint8 *buf,uint16 *len)
 {
 	uint8 apdu[128];
 	uint8 apduLen = 0;
 	uint8 ctrl;
-
+	
 	memset(apdu,0,sizeof(apdu));
 	switch(dataId)
 	{
@@ -130,24 +172,72 @@ static BOOL _north_64507_frame(uint8 *addr,uint32 dataId,uint8 *data,uint16 data
 	return TRUE;
 }
 
+#ifdef FUNC_VPP
+static uint16 _make_vpp_frame(uint8 *addr,uint8 ctrl,uint32 dataId,uint8 *apdu,uint16 apduLen,uint8 *outBuf)
+{
+	TNorth_vppHead *pHead = (TNorth_vppHead *)outBuf;
+	TNorth_07Tail *ptail = NULL;
+	uint8 *pBuf = (uint8 *)(pHead+1);
+	uint16 i,len=0;
+	
+	pHead->s68 = pHead->e68 = 0x68;
+	memcpy(pHead->addr,addr,6);
+	pHead->ctrl = ctrl;
+	pHead->len = apduLen;
+	if(ctrl == 0x1F)
+	{
+		pBuf[len++] = LLBYTE(dataId);
+		pBuf[len++] = LHBYTE(dataId);
+		pBuf[len++] = HLBYTE(dataId);
+		pBuf[len++] = HHBYTE(dataId);
+	}
+	for (i=0;i<apduLen;i++)
+		pBuf[len++] = apdu[i]+0x33;
+	ptail = (TNorth_07Tail *)&pBuf[len];
+	ptail->crc = CheckSum(pHead,sizeof(TNorth_vppHead)+len);
+	ptail->e16 = 0x16;
+	return sizeof(TNorth_vppHead)+len+sizeof(TNorth_07Tail);
+}
+
+static BOOL _north_vpp_frame(uint8 *addr,uint32 dataId,uint8 *data,uint16 dataLen,uint8 *buf,uint16 *len)
+{
+	uint8 ctrl = 0x1C;
+
+	if(dataId == 0xFFFFFFFF)
+		ctrl = 0x1C;
+	else 
+		ctrl = 0x1F;
+	*len = _make_vpp_frame(addr,ctrl,dataId,data,dataLen,buf);
+	return TRUE;
+}
+#endif
+
 //组南向报文
-static BOOL _make_northFrame(uint8 protocol,uint8 *addr,uint32 dataId,uint8 *data,uint16 dataLen,uint8 *buf,uint16 *len)
+BOOL make_northFrame(uint8 protocol,uint8 *addr,uint32 dataId,uint8 *data,uint16 dataLen,uint8 *buf,uint16 *len)
 {
 	switch(protocol)
 	{
 	case 0x01: //DL/T645-2007
 	case 0x0D: //量测开关及分支装置
 		return _north_64507_frame(addr,dataId,data,dataLen,buf,len);
+#ifdef FUNC_VPP
+	case 203: 
+		return _north_vpp_frame(addr,dataId,data,dataLen,buf,len);
+#endif
 	default:
 		return FALSE;
 	}
 }
 
 //南向发送
-int north_send(uint16 mpno,uint32 dataId,uint8 timeOut,uint8 *data,uint8 dataLen,uint32 *hash)
+int north_send(uint16 mpno,uint32 dataId,uint8 timeOut,uint8 *data,uint16 dataLen,uint32 *hash)
 {
 	TProxyInfo proxy;
+#ifdef FUNC_VPP
+	uint8 buf[1024];		
+#else
 	uint8 buf[256];
+#endif
 	uint8 nRc;
 
 	memset(&proxy,0,sizeof(TProxyInfo));
@@ -156,7 +246,11 @@ int north_send(uint16 mpno,uint32 dataId,uint8 timeOut,uint8 *data,uint8 dataLen
 		return -1; //设备不存在
 	if(!proxy_mpParam(mpno,&proxy,timeOut,200))//超时时间暂定为5秒
 		return -2;
-	if(!_make_northFrame(proxy.protocol,proxy.addr,dataId,data,dataLen,(uint8 *)proxy.hData,&proxy.len))
+#ifdef FUNC_VPP
+	if((proxy.protocol == 1)&&(csg_mp_checkCategory(mpno,VPP_CATEFORY_VPP)))
+		proxy.protocol = 203;
+#endif
+	if(!make_northFrame(proxy.protocol,proxy.addr,dataId,data,dataLen,(uint8 *)proxy.hData,&proxy.len))
 		return -2;
 	nRc = proxy_send(&proxy,hash);
 	if(PROXY_ERR_SUCCESS != nRc)
@@ -165,7 +259,7 @@ int north_send(uint16 mpno,uint32 dataId,uint8 timeOut,uint8 *data,uint8 dataLen
 }
 
 //解析645-07报文
-static BOOL _pasre_data_07(TNorthInfo *pInfo,uint32 dataId,uint8 *buf,HPARA hData)
+static BOOL _pasre_data_07(TNorthInfo *pInfo,uint32 dataId,uint8 *buf,uint8 len,HPARA hData)
 {
 	switch(dataId)
 	{
@@ -271,6 +365,18 @@ static BOOL _pasre_data_07(TNorthInfo *pInfo,uint32 dataId,uint8 *buf,HPARA hDat
 			}
 		}
 		break;
+	case 0x0201FF00:
+		{//电压
+			uint16 *value = (uint16 *)hData;
+			uint8 i;
+
+			for (i=0;i<(len/2);i++)
+			{
+				value[i] = WBcd2Bin(MW(buf[1],buf[0]));
+				buf+=2;
+			}
+		}
+		break;
 	default:
 		return FALSE;
 	}
@@ -295,11 +401,22 @@ static BOOL _parse_frame_07(TNorthInfo *pInfo,uint8 *buf,uint16 len,HPARA hData)
 		{
 			dataId= MDW(pBuf[3],pBuf[2],pBuf[1],pBuf[0]);
 			pBuf+=4;
-			return _pasre_data_07(pInfo,dataId,pBuf,hData);
+			return _pasre_data_07(pInfo,dataId,pBuf,(uint8)(pHead->len-4),hData);
 		}
 	}
 	return TRUE;
 }
+
+#ifdef FUNC_VPP
+static BOOL _parse_vpp_frame(TNorthInfo *pInfo,uint8 *buf,uint16 len,HPARA hData)
+{
+	TNorth_vppHead *pHead = (TNorth_vppHead *)buf;
+	
+	if(pHead->ctrl&BIT6)
+		return FALSE;
+	return TRUE;
+}
+#endif
 
 //南向解析
 static BOOL _north_parse(TNorthInfo *pInfo,uint8 protocol,uint8 *buf,uint16 len,HPARA hData)
@@ -309,6 +426,10 @@ static BOOL _north_parse(TNorthInfo *pInfo,uint8 protocol,uint8 *buf,uint16 len,
 	case 0x01:
 	case 0x0D:
 		return _parse_frame_07(pInfo,buf,len,hData);
+#ifdef FUNC_VPP
+	case 203:
+		return _parse_vpp_frame(pInfo,buf,len,hData);
+#endif
 	default:
 		return FALSE;
 	}
@@ -334,6 +455,10 @@ int north_revc(TNorthInfo *pInfo,uint32 hash,uint32 timeOut,HPARA hData)
 	{
 		if(csg_mp_info(pInfo->mpno,NULL,&protocol,NULL))
 		{
+#ifdef FUNC_VPP
+			if((protocol == 1)&&(csg_mp_checkCategory(pInfo->mpno,VPP_CATEFORY_VPP)))
+				protocol = 203;
+#endif
 			if(_check_frame(protocol,hCache,len,&offset))
 			{
 				pBuf = (uint8 *)hCache;

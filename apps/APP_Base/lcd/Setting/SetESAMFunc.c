@@ -28,8 +28,8 @@ static const WIN_STRUCT g_wsESAMFunc[] =
 	{CT_STATIC, 8|PS_ROW_CENT,0,0, "本地开关:", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,8,9,10, NULL,	NULL, OnESAMSet, NULL, 0},
 	
-	{CT_BTN_OK,	12,PS_WIN_LEFT|4,6, "设置", NULL, OnBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,	12,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN_OK,	12,PS_WIN_LEFT|6,6, "设置", NULL, OnBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,	12,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static void OnESAMSet(HPARA hObj)

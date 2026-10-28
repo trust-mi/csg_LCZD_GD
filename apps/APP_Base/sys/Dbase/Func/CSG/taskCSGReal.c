@@ -305,108 +305,116 @@ uint32 getCommTaskUpTime(uint8 byTaskNo,uint8 portIndex)
 	return 0;
 }
 
-void TimeInOrder(uint8 byTaskNo,uint8 byType,TTime *pSTime,TTime *pETime,TTime *pUpTime)
+void TimeInOrder(TTask_Para *pTaskPara,uint8 byTaskNo,uint8 byTaskType,TTime *pSTime,TTime *pETime,TTime *pUpTime)
 {
-TTask_Para TaskPara;
+TCSGUpTimeCalc UpCalc;
 uint32 dwNowMin = GetSec()/60;
-uint32 dwUpTime,dwInterval,dwDataTime,dwCjInterval;
-uint32 dwMon,dwUpBaseTime;
+uint32 dwInterval,dwCjInterval;
+uint32 dwUpBaseTime;
 uint16 wUpInterval,wCjInterval;
-uint8 byUpUnit,byCjUnit;
-BOOL bRc = FALSE;
-TTime Time,Time1;
-
-	if(byType == 0)
-	{//普通任务
-		if(csgtask_get_info(COMMTASK,byTaskNo,TaskPara.TaskBuf,sizeof(TaskPara.TaskBuf)))
-		{
-			byUpUnit = TaskPara.CommTaskPara.byUpPeriodUnit;
-			wUpInterval  = TaskPara.CommTaskPara.byUpPeriod;
-			byCjUnit = TaskPara.CommTaskPara.bySamplePeriodUnit;
-			wCjInterval = TaskPara.CommTaskPara.bySamplePeriod;
-			CSG_DTToTimeYDMHm(&TaskPara.CommTaskPara.upBaseTime,&Time,TD12);
-			dwUpBaseTime = Time2Min(&Time);
-			bRc = TRUE;
-		}
-	}
-	else if(byType == 1)
-	{//中继任务
-		if(csgtask_get_info(RELAYTASK,byTaskNo,TaskPara.TaskBuf,sizeof(TaskPara.TaskBuf)))
-		{
-			byUpUnit = TaskPara.RealyTaskPara.byUpPeriodUnit;
-			wUpInterval  = TaskPara.RealyTaskPara.byUpPeriod;
-			byCjUnit = TaskPara.RealyTaskPara.bySamplePeriodUnit;
-			wCjInterval = TaskPara.RealyTaskPara.bySamplePeriod;
-			CSG_DTToTimeYDMHm(&TaskPara.RealyTaskPara.upBaseTime,&Time,TD12);
-			dwUpBaseTime = Time2Min(&Time);
-			bRc = TRUE;
-		}
-	}
-	else if(byType == 2)
-	{//表端任务
-        if(csgtask_get_info(MPTASK,byTaskNo,TaskPara.TaskBuf,sizeof(TaskPara.TaskBuf)))
-		{
-			byUpUnit = TaskPara.MpTaskPara.byUpPeriodUnit;
-			wUpInterval  = TaskPara.MpTaskPara.byUpPeriod;
-			byCjUnit = TaskPara.MpTaskPara.bySamplePeriodUnit;
-			wCjInterval = TaskPara.MpTaskPara.bySamplePeriod;
-			CSG_DTToTimeYDMHm(&TaskPara.MpTaskPara.upBaseTime,&Time,TD12);
-			dwUpBaseTime = Time2Min(&Time);
-			bRc = TRUE;
-		}
-	}
-	if(bRc)
+uint8 byUpUnit,byCjUnit,bySampleRatio;
+TTime Time;
+	if(!pTaskPara || !pSTime || !pETime || !pUpTime)
 	{
-		switch(byUpUnit)
-		{
-		case 0:	dwInterval = wUpInterval;	break;	//分钟
-		case 1:	dwInterval = 60*wUpInterval;break;	//小时
-		case 2:	dwInterval = 1440*wUpInterval;break;//日
-		case 3:	dwInterval = wUpInterval;	break;	//月
-		}
-		switch(byCjUnit)
-		{
-		case 0:	dwCjInterval = wCjInterval;	break;	//分钟
-		case 1:	dwCjInterval = 60*wCjInterval;break;	//小时
-		case 2:	dwCjInterval = 1440*wCjInterval;break;//日
-		case 3:	dwCjInterval = wCjInterval;	break;	//月
-		}
-		taskCSGReadUpTime(byTaskNo,byType,&dwUpTime);
+		return;
+	}
+
+	switch(byTaskType)
+	{
+	case 0: /* COMMTASK */
+		byUpUnit    = pTaskPara->CommTaskPara.byUpPeriodUnit;
+		wUpInterval = pTaskPara->CommTaskPara.byUpPeriod;
+		byCjUnit    = pTaskPara->CommTaskPara.bySamplePeriodUnit;
+		wCjInterval = pTaskPara->CommTaskPara.bySamplePeriod;
+		bySampleRatio = pTaskPara->CommTaskPara.bySampleRatio;
+		CSG_DTToTimeYDMHm(&pTaskPara->CommTaskPara.upBaseTime, &Time, TD12);
+		break;
+	case 1: /* RELAYTASK */
+		byUpUnit    = pTaskPara->RealyTaskPara.byUpPeriodUnit;
+		wUpInterval = pTaskPara->RealyTaskPara.byUpPeriod;
+		byCjUnit    = pTaskPara->RealyTaskPara.bySamplePeriodUnit;
+		wCjInterval = pTaskPara->RealyTaskPara.bySamplePeriod;
+		bySampleRatio = pTaskPara->RealyTaskPara.bySampleRatio;
+		CSG_DTToTimeYDMHm(&pTaskPara->RealyTaskPara.upBaseTime, &Time, TD12);
+		break;
+	case 2: /* MPTASK */
+		byUpUnit    = pTaskPara->MpTaskPara.byUpPeriodUnit;
+		wUpInterval = pTaskPara->MpTaskPara.byUpPeriod;
+		byCjUnit    = pTaskPara->MpTaskPara.bySamplePeriodUnit;
+		wCjInterval = pTaskPara->MpTaskPara.bySamplePeriod;
+		bySampleRatio = pTaskPara->MpTaskPara.bySampleRatio;
+		CSG_DTToTimeYDMHm(&pTaskPara->MpTaskPara.upBaseTime, &Time, TD12);
+		break;
+	default:
+		return;
+	}
+	dwUpBaseTime     = Time2Min(&Time);			//上报基准时间
+
+	csgUpTimeCalcInit(&UpCalc,byUpUnit,wUpInterval,byCjUnit,wCjInterval,dwUpBaseTime);
+	dwInterval   = UpCalc.dwUpIntervalMin;
+	dwCjInterval = UpCalc.dwCjIntervalMin;
+
+	if((dwCjInterval > 0) && (byUpUnit <= 2) && ((dwInterval / dwCjInterval) > 1))
+	{
+		uint16 wPointNum = (uint16)(dwInterval / dwCjInterval);//上报数据点数
+		uint32 dwWindowEnd, dwUpTime;
+		uint16 wDecimatedNum;
+		uint8  byRatio;
+
+		byRatio = (bySampleRatio > 0) ? bySampleRatio : 1;	//抽取倍率
+		wDecimatedNum = (wPointNum + byRatio - 1) / byRatio;
+		if(wDecimatedNum > wPointNum)
+			wDecimatedNum = wPointNum;
+
+		taskCSGReadUpTime(byTaskNo, byTaskType, &dwUpTime);
 		dwUpTime /= 60;
+		if(dwUpTime == 0)
+			dwUpTime = dwUpBaseTime;
+		if((uint32)(dwNowMin - dwUpTime) > dwInterval)
+			dwUpTime = dwNowMin - dwInterval;
+		dwUpTime = csgTimeAlignDown(dwUpTime,dwUpBaseTime,dwInterval);
+		//计算上报时间窗口的结束时间，确保数据点在上报周期内，去掉秒偏移
+		dwWindowEnd = csgTimeAlignDown(dwUpTime+dwInterval, dwUpBaseTime-dwUpBaseTime%60, dwInterval);
+
+		Min2Time(dwWindowEnd - (wDecimatedNum - 1) * dwCjInterval * byRatio, pSTime);
+		Min2Time(dwWindowEnd + 1, pETime);
+		Min2Time((uint32)(dwUpTime + dwInterval), pUpTime);
+		return;
+	}
+
+	else
+	{
+		uint32 dwUpTime, dwDataTime, dwMon;
+		TTime Time1,tTime;
+
+		if(dwInterval == 0)
+			dwInterval = 60;
+		taskCSGReadUpTime(byTaskNo, byTaskType, &dwUpTime);
+		dwUpTime /= 60;
+
 		if(byUpUnit <= 2)
 		{
-			if(dwInterval == 0)
-				dwInterval	= 60;
 			if(dwUpTime == 0)											//上1个理论上报时间
 			{
 				dwUpTime = dwUpBaseTime;
 				Min2Time(dwUpTime,pUpTime);
 				Min2Time(dwUpTime,pETime);
 				Min2Time((uint32)(dwUpTime-dwInterval),pSTime);
-
 			}
 			else
 			{
-				if((uint32)(dwNowMin-dwUpTime) > (uint32)(dwInterval))	//最大补报间隔为3个周期
-					dwUpTime = (uint32)(dwNowMin-dwInterval);
-
-				dwUpTime = (uint32)(dwUpTime - dwUpBaseTime);			//当前上报时间的下1个理论上报时间
-				dwUpTime /= dwInterval;
-				dwUpTime *= dwInterval;
-				dwUpTime += dwUpBaseTime;
+				if((uint32)(dwNowMin - dwUpTime) > (uint32)(dwInterval))
+					dwUpTime = dwNowMin - dwInterval;
+				dwUpTime = (dwUpTime - dwUpBaseTime) / dwInterval * dwInterval + dwUpBaseTime;
 
 				dwDataTime = dwUpTime;
-				if(dwUpBaseTime%dwInterval)
-				{//非整点上报
-					dwDataTime+=dwCjInterval;
-				}
+				if(dwUpBaseTime % dwInterval)
+					dwDataTime += dwCjInterval;
 				else
 				{
 #ifdef FUNC_MINUTE_CJ
-					if((dwInterval == 1) && (byType == 2))
-					{//分钟任务&&表端任务
+					if((dwInterval == 1) && (byTaskType == 2))
 						dwDataTime += dwCjInterval;
-					}
 #endif
 				}
 				Min2Time(dwDataTime,pSTime);
@@ -417,7 +425,6 @@ TTime Time,Time1;
 		}
 		else
 		{
-			TTime tTime;
 
 			Min2Time(dwUpBaseTime,&tTime);
 			Min2Time(dwNowMin,&Time);
@@ -468,6 +475,24 @@ BOOL IsAreaTask(uint32 DIArray[],uint8 DICnt)
 	}
 	return FALSE;
 }
+
+#ifdef FUNC_VPP
+BOOL IsVppTask(uint32 DIArray[],uint8 DICnt)
+{
+	uint8 byI;
+	
+	for (byI=0;byI<DICnt;byI++)											
+	{
+		if ((DIArray[byI] == 0x022502FF)
+			||(DIArray[byI] == 0x022503FF)
+			||(DIArray[byI] == 0x022507FF))	
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+#endif
 
 void taskCSGFwdCjDaemon(void)
 {

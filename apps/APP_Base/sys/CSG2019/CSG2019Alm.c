@@ -38,6 +38,7 @@ TCsgAlmCtrl	*gpCsgAlmCtrl;
 extern void InitEvent(void);
 extern void ClearCSGEvent(void);
 extern void EventSave(void);
+extern void InitMpUpEventStatus(void);
 #define MAX_LP_MESSAGELEN					20				//掉电后上报条数
 #define MAX_SAMETYPEALMCNT					10
 
@@ -78,13 +79,23 @@ uint32 GetAlmSize(TCsgAlm *pAlm)
 	case 28: dwSize += sizeof(TCsgArd28); break;
 	case 29: dwSize += sizeof(TCsgArd29); break;
 	case 30: dwSize += sizeof(TCsgArd30); break;
+	case 33: dwSize += sizeof(TCsgArd33); break;
 	case 34: dwSize += sizeof(TCsgArd34); break;
 	case 36: dwSize += sizeof(TCsgArd36); break;
 	case 37: dwSize += sizeof(TCsgArd37); break;
 	case 38: dwSize += sizeof(TCsgArd38); break;
 	case 39: dwSize += sizeof(TCsgArd39); break;
 	case 40: dwSize += sizeof(TCsgArd40); break;
+	case 42: 
+		if(pAlm->Ard.Ard42.wFrameLen > 1800)
+			pAlm->Ard.Ard42.wFrameLen = 1800;
+		dwSize += pAlm->Ard.Ard42.wFrameLen+2; 
+		break;
 	case 43: dwSize += sizeof(TCsgArd43); break;
+	#ifdef FUNC_NEW_BD
+	case 73: dwSize += sizeof(TCsgArd73); break;
+	#endif
+	case 97: dwSize += sizeof(TCsgArd97); break;
 	case 99: dwSize += sizeof(TCsgArd99); break;
 	case 0x9A:dwSize+= sizeof(TCsgArd9A); break;
 	}
@@ -188,15 +199,15 @@ void csgWriteAlm(uint16 wMPNo,TCsgAlm *pAlm)
 	{//告警没有屏蔽
 		DBC_INSERTRECORD_T dbIns;
 		uint8 addr[6] = {0};
-		uint16 len = GetAlmSize(pAlm);
+		uint32 len = (uint32)GetAlmSize(pAlm);
 		csg_mp_info(wMPNo,addr,NULL,NULL);
 		if((pAlm->Head.byType == 20)||(pAlm->Head.byType == 43))
 		{
-			SET_DBC_InsertRecord_T(&dbIns,wMPNo,0x13,0xE2000000+pAlm->Head.byAlmNo,pAlm->Head.nTimeMs/1000,addr,len,(uint8*)pAlm);
+			SET_DBC_InsertRecord_T(&dbIns,wMPNo,0x13,(uint32)(0xE2000000+pAlm->Head.byAlmNo),(uint32)(pAlm->Head.nTimeMs/1000),addr,len,(uint8*)pAlm);
 		}
 		else
 		{
-			SET_DBC_InsertRecord_T(&dbIns,wMPNo,0x13,0xE2000000+pAlm->Head.byAlmNo,pAlm->Head.dwTime,addr,len,(uint8*)pAlm);
+			SET_DBC_InsertRecord_T(&dbIns,wMPNo,0x13,(uint32)(0xE2000000+pAlm->Head.byAlmNo),pAlm->Head.dwTime,addr,len,(uint8*)pAlm);
 		}
 		dataCenter_InsertRecord(&dbIns,NULL,0);
 		if(AlmUpMask[(pAlm->Head.byAlmNo-1)/8] & (1<<((pAlm->Head.byAlmNo-1)&0x07)))
@@ -425,19 +436,17 @@ static uint32 _kvarToBuf(uint32 data)
 {
 	int32 lTmp = (int32)data;
 	uint32 dwTmp;
-
-	dwTmp = data;
-	if(dwTmp != 0xFFFFFFFF)
+	
+	dwTmp = data;	
+	if (lTmp < 0)
 	{
-		if (lTmp < 0)
-		{
-			dwTmp = (uint32)(0 - lTmp);
-			dwTmp	= DWBin2Bcd(dwTmp);
-			dwTmp |= BIT31;
-		}
-		else
-			dwTmp = DWBin2Bcd(dwTmp);
+		dwTmp = (uint32)(0 - lTmp);
+		dwTmp	= DWBin2Bcd(dwTmp);
+		dwTmp |= BIT31;
 	}
+	else
+		dwTmp = DWBin2Bcd(dwTmp);
+	
 	return dwTmp;
 }
 
@@ -481,7 +490,7 @@ uint32 dwTmp;
 		}
 		almPoit.pAlmARD2->ard2.YC_V[byI] = (uint16)dwTmp;
 		//电流
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard2.YC[byI+3],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard2.YC[byI+3],3,1,TRUE);
 		almPoit.pAlmARD2->ard2.YC_C[byI] = Dword2T3Byte(dwTmp);
 	}
 	for (byI = 3; byI < 9; byI++)
@@ -495,13 +504,13 @@ uint32 dwTmp;
 	for (byI = 0; byI < 4; byI++)
 	{
 		//有功功率
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard2.YC[byI+6],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard2.YC[byI+6],3,1,TRUE);
 		almPoit.pAlmARD2->ard2.YC_ACPW[byI] = Dword2T3Byte(dwTmp);
 		//无功功率
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard2.YC[byI+10],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard2.YC[byI+10],3,1,TRUE);
 		almPoit.pAlmARD2->ard2.YC_NGPW[byI] = Dword2T3Byte(dwTmp);
 		//功率因数
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard2.YC[byI+14],2,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard2.YC[byI+14],2,1,TRUE);
 		almPoit.pAlmARD2->ard2.YC_PF[byI] =	(uint16)dwTmp;
 	}
 }
@@ -614,7 +623,7 @@ uint8 byI;
 		}
 		almPoit.pAlmARD3->ard3.YC_V[byI] = (uint16)dwTmp;
 		//告警前电流
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCbef[byI+3],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCbef[byI+3],3,1,TRUE);
 		almPoit.pAlmARD3->ard3.YC_C[byI] = Dword2T3Byte(dwTmp);
 		//告警后电压
 		dwTmp	= pAlm->Ard.Ard3.YCaft[byI];
@@ -624,22 +633,22 @@ uint8 byI;
 		}
 		almPoit.pAlmARD3->ard3._YC_V[byI] = (uint16)dwTmp;
 		//告警后电流
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCaft[byI+3],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCaft[byI+3],3,1,TRUE);
 		almPoit.pAlmARD3->ard3._YC_C[byI] = Dword2T3Byte(dwTmp);
 	}
 	for (byI = 0; byI < 4; byI++)
 	{
 		//告警前有功功率
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCbef[byI+6],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCbef[byI+6],3,1,TRUE);
 		almPoit.pAlmARD3->ard3.YC_ACPW[byI] = Dword2T3Byte(dwTmp);
 		//告警前无功功率
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCbef[byI+10],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCbef[byI+10],3,1,TRUE);
 		almPoit.pAlmARD3->ard3.YC_NGPW[byI] = Dword2T3Byte(dwTmp);
 		//告警后有功功率
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCaft[byI+6],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCaft[byI+6],3,1,TRUE);
 		almPoit.pAlmARD3->ard3._YC_ACPW[byI] = Dword2T3Byte(dwTmp);
 		//告警后无功功率
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCaft[byI+10],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard3.YCaft[byI+10],3,1,TRUE);
 		almPoit.pAlmARD3->ard3._YC_NGPW[byI] = Dword2T3Byte(dwTmp);
 	}
 }
@@ -1067,6 +1076,46 @@ void ARD30ToBuf (TCsgAlm *pAlm,uint8 *pBuf)
 	memcpy(almPoit.pAlmARD30->almBuf,pAlm->Ard.Ard30.moduleInfo[0].szFac,sizeof(almPoit.pAlmARD30->almBuf));
 }
 
+#ifdef FUNC_CURDROP
+void ARD33ToBuf(TCsgAlm *pAlm,uint8 *pBuf)
+{
+	TCSG_POINT almPoit;
+	TTime tUp;
+	uint8 byI;
+	uint32 dwTmp;
+	
+	almPoit.pAlmARD33 = (TCSG_ARD33*)pBuf;
+	Sec2Time(pAlm->Head.dwTime,&tUp);
+	CSG_DTToTimeSmHDMY(&almPoit.pAlmARD33->almHead.aTime,&tUp,TD21);
+	almPoit.pAlmARD33->almHead.byAlmStatus = pAlm->Head.byStatus;
+	almPoit.pAlmARD33->flag =  pAlm->Ard.Ard33.flag;
+
+	for (byI = 0; byI < 12; byI++)
+	{
+		dwTmp	= (uint32)pAlm->Ard.Ard33.data[byI];
+		if (byI < 3)
+		{
+			dwTmp	= DWBin2Bcd(dwTmp);
+			almPoit.pAlmARD33->lastV[byI] = (uint16)dwTmp;
+		}
+		else if (byI < 6)
+		{
+			dwTmp = Long2CSGSignBcd(dwTmp,3,1,TRUE);
+			almPoit.pAlmARD33->lastI[byI-3] = Dword2T3Byte(dwTmp);
+		}
+		else if (byI < 9)
+		{
+			dwTmp	= DWBin2Bcd(dwTmp);
+			almPoit.pAlmARD33->V[byI-6] = (uint16)dwTmp;
+		}
+		else
+		{
+			dwTmp = Long2CSGSignBcd(dwTmp,3,1,TRUE);
+			almPoit.pAlmARD33->I[byI-9] = Dword2T3Byte(dwTmp);
+		}
+	}
+}
+#else
 void ARD33ToBuf(TCsgAlm *pAlm,uint8 *pBuf)
 {
 	TCSG_POINT almPoit;
@@ -1079,6 +1128,7 @@ void ARD33ToBuf(TCsgAlm *pAlm,uint8 *pBuf)
 	almPoit.pAlmARD33->install =  pAlm->Ard.Ard33.byInstall;
 	almPoit.pAlmARD33->value =  WBin2Bcd(pAlm->Ard.Ard33.wVal);
 }
+#endif
 
 void ARD34ToBuf (TCsgAlm *pAlm,uint8 *pBuf)
 {
@@ -1152,10 +1202,10 @@ void ARD38ToBuf (TCsgAlm *pAlm,uint8 *pBuf)
 	for(i=0;i<4;i++)
 	{
 
-		tmp = Long2CSGSignBcd(pAlm->Ard.Ard38.YCbef[i],3,1);
+		tmp = Long2CSGSignBcd(pAlm->Ard.Ard38.YCbef[i],3,1,TRUE);
 		almPoit.pAlmARD38->beP[i] = Dword2T3Byte(tmp);
 
-		tmp = Long2CSGSignBcd(pAlm->Ard.Ard38.YCaft[i],3,1);
+		tmp = Long2CSGSignBcd(pAlm->Ard.Ard38.YCaft[i],3,1,TRUE);
 		almPoit.pAlmARD38->afP[i] = Dword2T3Byte(tmp);
 	}
 }
@@ -1198,6 +1248,22 @@ void ARD40ToBuf(TCsgAlm *pAlm,uint8 *pBuf)
 	almPoit.pAlmARD40->status = pAlm->Ard.Ard40.status;
 }
 
+void ARD42ToBuf(TCsgAlm *pAlm,uint8 *pBuf)
+{
+	TCSG_POINT almPoit;
+	TTime Time;
+	uint8 *pdata;
+
+	almPoit.pAlmARD42 = (TCSG_ARD42*)pBuf;
+	almPoit.pAlmARD42->almHead.byAlmStatus = pAlm->Head.byStatus;
+	Sec2Time(pAlm->Head.dwTime,&Time);
+	CSG_DTToTimeSmHDMY(&almPoit.pAlmARD42->almHead.aTime,&Time,TD21);
+	almPoit.pAlmARD42->framelen = min(pAlm->Ard.Ard42.wFrameLen,1800);
+	pdata = (uint8*)&almPoit.pAlmARD42->framelen;
+	pdata += 2;
+	memcpy(pdata,pAlm->Ard.Ard42.Buf,almPoit.pAlmARD42->framelen);
+}
+
 void ARD43ToBuf(TCsgAlm *pAlm,uint8 *pBuf)
 {
 TCSG_POINT almPoit;
@@ -1220,19 +1286,19 @@ uint32 dwTmp;
 	for (byI=0;byI<3;byI++)
 	{
 		almPoit.pAlmARD43->OccData.U[byI] = WBin2Bcd(pAlm->Ard.Ard43.OccData.U[byI]);
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.OccData.I[byI],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.OccData.I[byI],3,1,FALSE);
 		almPoit.pAlmARD43->OccData.I[byI]  = Dword2T3Byte(dwTmp);
 	}
-	dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.OccData.P,3,1);
+	dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.OccData.P,3,1,FALSE);
 	almPoit.pAlmARD43->OccData.P  = Dword2T3Byte(dwTmp);
 
 	for (byI=0;byI<3;byI++)
 	{
 		almPoit.pAlmARD43->RecData.U[byI] = WBin2Bcd(pAlm->Ard.Ard43.RecData.U[byI]);
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.RecData.I[byI],3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.RecData.I[byI],3,1,FALSE);
 		almPoit.pAlmARD43->RecData.I[byI]  = Dword2T3Byte(dwTmp);
 	}
-	dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.RecData.P,3,1);
+	dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.RecData.P,3,1,FALSE);
 	almPoit.pAlmARD43->RecData.P  = Dword2T3Byte(dwTmp);
 
 	for (byJ=0;byJ<20;byJ++)
@@ -1240,10 +1306,10 @@ uint32 dwTmp;
 		for (byI=0;byI<3;byI++)
 		{
 			almPoit.pAlmARD43->OccWave[byJ].U[byI] = WBin2Bcd(pAlm->Ard.Ard43.OccWave[byJ].U[byI]);
-			dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.OccWave[byJ].I[byI],3,1);
+			dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.OccWave[byJ].I[byI],3,1,FALSE);
 			almPoit.pAlmARD43->OccWave[byJ].I[byI]  = Dword2T3Byte(dwTmp);
 		}
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.OccWave[byJ].P,3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.OccWave[byJ].P,3,1,FALSE);
 		almPoit.pAlmARD43->OccWave[byJ].P  = Dword2T3Byte(dwTmp);
 	}
 
@@ -1252,12 +1318,67 @@ uint32 dwTmp;
 		for (byI=0;byI<3;byI++)
 		{
 			almPoit.pAlmARD43->RecWave[byJ].U[byI] = WBin2Bcd(pAlm->Ard.Ard43.RecWave[byJ].U[byI]);
-			dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.RecWave[byJ].I[byI],3,1);
+			dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.RecWave[byJ].I[byI],3,1,FALSE);
 			almPoit.pAlmARD43->RecWave[byJ].I[byI]  = Dword2T3Byte(dwTmp);
 		}
-		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.RecWave[byJ].P,3,1);
+		dwTmp = Long2CSGSignBcd(pAlm->Ard.Ard43.RecWave[byJ].P,3,1,FALSE);
 		almPoit.pAlmARD43->RecWave[byJ].P  = Dword2T3Byte(dwTmp);
 	}
+}
+
+#ifdef FUNC_NEW_BD
+#if (1) //固定使用老保电结构
+void ARD73ToBuf(TCsgAlm *pAlm,uint8 *pBuf)
+{
+	TCSG_POINT almPoit;
+	TTime Time;
+	
+	almPoit.pAlmARD73 = (TCSG_ARD73*)pBuf;
+	
+	almPoit.pAlmARD73->almHead.byAlmStatus = pAlm->Head.byStatus;
+	Sec2Time(pAlm->Head.dwTime,&Time);
+	CSG_DTToTimeSmHDMY(&almPoit.pAlmARD73->almHead.aTime,&Time,TD21);
+	
+	almPoit.pAlmARD73->byNum = pAlm->Ard.Ard73.byNum;
+	almPoit.pAlmARD73->wMpNo = pAlm->Ard.Ard73.wMpNo;
+	almPoit.pAlmARD73->dwDatabef = pAlm->Ard.Ard73.dwDatabef;
+	almPoit.pAlmARD73->dwDataaft = pAlm->Ard.Ard73.dwDataaft;
+}
+#else
+void ARD73ToBuf(TCsgAlm *pAlm,uint8 *pBuf)
+{
+	TCSG_POINT almPoit;
+	TTime Time;
+	
+	almPoit.pAlmARD73 = (TCSG_ARD73*)pBuf;
+	
+	almPoit.pAlmARD73->almHead.byAlmStatus = pAlm->Head.byStatus;
+	Sec2Time(pAlm->Head.dwTime,&Time);
+	CSG_DTToTimeSmHDMY(&almPoit.pAlmARD73->almHead.aTime,&Time,TD21);
+	
+	almPoit.pAlmARD73->wYxData = pAlm->Ard.Ard73.wYxData;
+	almPoit.pAlmARD73->dwDatabef = pAlm->Ard.Ard73.dwDatabef;
+	almPoit.pAlmARD73->dwDataaft = pAlm->Ard.Ard73.dwDataaft;
+}
+#endif
+#endif
+
+void ARD97ToBuf(TCsgAlm *pAlm,uint8 *pBuf)
+{
+	TCSG_POINT almPoit;
+	TTime Time;
+	uint8 *pdata;
+
+	almPoit.pAlmARD97 = (TCSG_ARD97*)pBuf;
+	
+	almPoit.pAlmARD97->almHead.byAlmStatus = pAlm->Head.byStatus;
+	Sec2Time(pAlm->Head.dwTime,&Time);
+	CSG_DTToTimeSmHDMY(&almPoit.pAlmARD97->almHead.aTime,&Time,TD21);
+	
+	almPoit.pAlmARD97->wNum = pAlm->Ard.Ard97.wNum;
+	pdata = (uint8*)&almPoit.pAlmARD97->wNum;
+	pdata += 2;
+	memcpy(pdata,pAlm->Ard.Ard97.Data,sizeof(TTdInfo)*pAlm->Ard.Ard97.wNum);
 }
 
 void ARD9AToBuf(TCsgAlm *pAlm,uint8 *pBuf)
@@ -1316,7 +1437,12 @@ BOOL Alm2Buf(TCsgAlm *pAlm,uint8 *pBuf)
 	case 38:	ARD38ToBuf(pAlm,pBuf);	return TRUE;
 	case 39:	ARD39ToBuf(pAlm,pBuf);	return TRUE;
 	case 40:	ARD40ToBuf(pAlm,pBuf);	return TRUE;
+	case 42:    ARD42ToBuf(pAlm,pBuf);  return TRUE;
 	case 43:	ARD43ToBuf(pAlm,pBuf);	return TRUE;
+	#ifdef FUNC_NEW_BD
+	case 73:	ARD73ToBuf(pAlm,pBuf);	return TRUE;
+	#endif
+	case 97:	ARD97ToBuf(pAlm,pBuf);	return TRUE;
 	case 0x9A:	ARD9AToBuf(pAlm,pBuf);	return TRUE;
 	}
 	return FALSE;
@@ -1358,6 +1484,10 @@ void InitAlm(void)
 	_InitAlm();
 	//初始化事件数据
 	InitEvent();
+#ifdef FUNC_TWOWAY_INTERACTION
+	//初始化主动上报状态字
+	InitMpUpEventStatus();
+#endif
 }
 
 void almSave(void)

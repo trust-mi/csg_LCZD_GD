@@ -191,6 +191,12 @@ typedef struct _DATA_XB21_T{
 	uint16  xbdata[21];
 }DATA_XB21_T;
 
+/** @brief 谐波功率统计数据定义	 */
+typedef struct _DATA_XBP_T{
+	uint32	validflag;
+	int32   xbpdata[21];
+}DATA_XBP_T;
+
 /** @brief 电流、功率极值统计数据定义	 */
 typedef struct _DATA_CUR_MM_T{
 	uint8   validflag;
@@ -255,7 +261,7 @@ typedef struct _DATA_TMP32_T{
 typedef struct _DATA_COMMON_T{
 	uint8	valid;
 	uint8   len;
-	uint8	data[64];
+	uint8	data[1200];
 }DATA_COMMON_T;
 
 typedef struct _DATA_METSTATUS_T{
@@ -335,6 +341,23 @@ typedef struct _DATA_QUALITY_T{
 	uint32	Freq;						//频次
 }DATA_QUALITY_T;
 
+//断相
+typedef struct _DATA_DX_T{
+	uint8   validflag;					//数据有效标志
+	uint32	count[4];					//次数
+	uint32	accTime[4];					//累计时间
+	uint32	sTime[4];					//发生时间
+	uint32	eTime[4];					//结束时间
+}DATA_DX_T;
+
+//失压失流
+typedef struct _DATA_SYL_T{
+	uint8   validflag;					//数据有效标志
+	uint32	count[4];					//次数
+	uint32	accTime[4];					//累计时间
+	uint32	accEnergy[4];				//正反有功、组合12无功电能
+}DATA_SYL_T;
+
 //云南光伏
 #ifdef	PV_CTRL
 /** @brief 逆变器电压数据块定义	 */
@@ -363,6 +386,39 @@ typedef struct _DATA_FACTOR_PV_T{
 
 #endif
 
+/** @brief 分钟级采集统计数据	 */
+typedef struct _DATA_MIN_STAT_T{
+	uint8   validflag;
+	uint32  timestamp;
+    uint16  cycle_duration;
+    uint16  avg_point_time;
+    uint16  total_points;
+    uint16  valid_points;
+}DATA_MIN_STAT_T;
+
+/** @brief 日冻结电碳增量数据定义	 */
+typedef struct _DATA_EC_DAY_DD {
+	uint16  validflag;
+	uint8	byLen;
+	uint32	dwTime;
+	uint64	EC_Quantity;
+	uint32	EC_Factor;
+	uint64	EC_DD;
+}DATA_EC_DAY_DD;
+
+/** @brief 负荷辨识数据定义	 */
+typedef struct _load_data {
+	uint8 byType;
+	uint32 dwLoadData;
+	uint16 wLoadTime;
+}load_data;
+typedef struct _DATA_LOADIDF {
+	uint16  validflag;
+	uint8	byLen;
+	uint32	dwTime;
+	load_data data[6];
+}DATA_LOADIDF;
+
 typedef union
 {
 	uint8             buff[128];
@@ -379,6 +435,7 @@ typedef union
 	DATA_HP_CURV_N4_T dhn4t;
 	DATA_VOL_STA_T	  dvolsta;
 	DATA_XB21_T       dxbt;
+	DATA_XBP_T		  dxbp;
 	DATA_CUR_MM_T     dcmmt;
 	DATA_UNBAL_STA_T  dunsta;
 	DATA_DUB_CUR_T    ddubcur;
@@ -393,12 +450,17 @@ typedef union
 	DATA_FLICK_VOL_T  dfvt;
 	DATA_FLUC_VOL_T   dfluc;
 	DATA_QUALITY_T	  dquality;
+	DATA_DX_T		  ddx;
+	DATA_SYL_T		  dsyl;
 #ifdef	PV_CTRL
 	DATA_VOL_PV_T     dvt_gf;
 	DATA_CURR_PV_T	  dct_gf;
 	DATA_PWR_PV_T	  dpt_gf;
 	DATA_FACTOR_PV_T  dft_gf;
 #endif
+	DATA_MIN_STAT_T   dmst;
+	DATA_EC_DAY_DD    dECdd;
+	DATA_LOADIDF      dLoadIDF;
 }DATA_SET_UNION;
 
 typedef struct _TPrepaid{
@@ -436,7 +498,7 @@ typedef struct _TMPYC2{//公变计量点遥测数据
 	uint32 last_freshtime;							//最后一次刷新的时间(相对于20001/1/的秒数)
 	uint32 ai_validflag;							//遥测数据有效标识
 	uint32 ai_dbaseflag;                            //需要更新到数据库标识
-	int32  YC[34];									//0~2A~C电压、3~5A~C电流、6~9总及A~C有、10~13无功率、14~17总及A~C功率因素、18零序电流、19~21A~C电压相位角、22~24A~C电流相位角、25~28视在功率、29-电网频率,30~33, 15分钟平均功率
+	int32  YC[34];									//0~2A~C电压、3~5A~C电流、6~9总及A~C有、10~13无功率、14~17总及A~C功率因素、18零序电流、19~21A~C电压相位角、22~24A~C电流相位角、25~28视在功率、29-电网频率,30-零线电流
 	uint32 xb_validflag[8];							//谐波数据有效标识	
 	uint16  XB[6*21];							    //A~C总谐波电压含有率、A~C总谐波电流含有率、/*A~C2次谐波电压、A~C2次谐波电流*/、A~C2次谐波电压含有率、A~C2次谐波电流含有率~19次
 	//南网扩充
@@ -717,8 +779,8 @@ typedef struct _TMPSData { //测量点所有数据集合
 	uint8	CsgCtrlType[CSG_MAX_MP_NUM];				//控制类型(BIT3~BIT0- 控制类型/(BIT7 为该控制有效，BIT6已下发控制命令  BIT5-已采集到状态字))
 	uint32	CtrlPass[CSG_MAX_MP_NUM];
 	uint32	OpCode[CSG_MAX_MP_NUM];
-	uint8	CallMeterSucc[3][100];					//抄表成功
-	uint8	CallMeterErr[3][100];					//前面为判断的天数,后为测量点标识
+	uint8	CallMeterSucc[3][100];						//抄表成功
+	uint8	CallMeterErr[3][100];						//前面为判断的天数,后为测量点标识
 	uint32	dwLastDays;	
 		
 	uint32	dwDiffCI[MAX_DIFF_NUM][2];					//计量差异电度0-交采 1-测量点
@@ -736,6 +798,7 @@ typedef struct _TMPSData { //测量点所有数据集合
     uint8    commfail_count[CSG_MAX_MP_NUM];           //测量点通讯失败累计次数
 	
 	TMPOverLoad mpOverloadData[MAX_OVERLOAD_NUM];      //负荷过载
+	uint8   BrdaTdFlag[20];
 }TMPSData;
 
 typedef struct tsgERD3_info
@@ -845,15 +908,11 @@ typedef struct _kzappList{
 typedef struct
 {
 	int16			Vol_Diff[3];										//A/B/C 相电压偏差
-	int16			Freq_Diff;											//频率偏差
+	uint16			Freq_Diff;											//频率偏差
 	uint16			U_Unbalance;										//电压不平衡度
-	uint16			U_Pos;												//正序电压
-	uint16			U_Neg;												//负序电压
-	uint16			U_Zero;												//零序电压
+	uint16			U_Seq[3];											//正/负/零序电压
 	uint16			I_Unbalance;										//电流不平衡度
-	uint16			I_Pos;												//正序电流
-	uint16			I_Neg;												//负序电流
-	uint16			I_Zero;												//零序电流	
+	uint16			I_Seq[3];											//正/负/零序电流	
 	uint32			Flicker_Short;										//短时闪变
 	uint32			Flicker_Long;										//长时闪变
 	uint16			Vol_Aber[3];										//A/B/C 相电压总畸变率
@@ -884,6 +943,10 @@ void mpCSGWriteERD10(uint8 byEventNo,uint16 wMPNo,uint32 *pData);
 void mpCSGWriteERD13(uint8 byEventNo,uint16 wMPNo,uint32 dwData);
 void mpCSGWriteERD14(uint8 byEventNo,uint8 type);
 void mpCSGWriteERD15(uint8 byEventNo,uint8 slot,HPARA hBefore,HPARA hAfter);
+#ifdef FUNC_NEW_BD
+void mpCSGWriteERD16(uint8 byEventNo,uint16 wMPNo);
+void mpCSGWriteERD17(uint8 byEventNo,uint16 wMPNo,uint32 dwStime,uint32 dwEtime);
+#endif
 void mpCSGWriteERD4(uint8 byEventNo,uint16 wMPNo,uint32 dwstoptime, uint32 dwuptime);
 
 void mpCSGWriteAlmARD1(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus);
@@ -895,6 +958,7 @@ void mpCSGWriteAlmARD3Ex(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus);
 void mpCSGWriteAlmARD5(uint16 wMPNo,uint8 byAlmNo,uint16 *pwData);
 void mpCSGWriteAlmARD6(uint16 wMPNo,uint8 byAlmNo,uint32 *pdwData);
 void mpCSGWriteAlmARD7(uint16 wMPNo,uint8 byAlmNo);
+void mpCSGWriteAlmARD9(uint8 status,uint8 almNo,uint32 almTime,uint32 valid,uint32 oldStatus,uint32 nowStatus);
 void mpCSGWriteAlmARD10(uint16 wMPNo,uint8 byAlmNo,uint32 dwData);
 void mpCSGWriteAlmARD11(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint8 byFlag,uint32 dwNum,uint32 *pData);
 void mpCSGWriteAlmARD12(uint16 wMPNo,uint8 byAlmNo);
@@ -905,12 +969,24 @@ void mpCSGWriteAlmARD27(uint16 wMPNo,uint8 byAlmNo,const char *szIMEI,uint8 imei
 void mpCSGWriteAlmARD28(uint16 wMPNo,uint8 byAlmNo,const char *szMD5,uint8 byStatus);
 void mpCSGWriteAlmARD29(uint16 wMPNo,uint8 byAlmNo,uint8 ErrNo,uint8 byStatus);
 void mpCSGWriteAlmARD30(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint8 *pInfo);
+#ifdef FUNC_CURDROP
+void mpCSGWriteAlmARD33(uint16 wMPNo,uint8 byAlmNo,uint8 flag, int32 lastdata[6],int32 data[6]);
+#else
 void mpCSGWriteAlmARD33(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint16 wVal,uint8 install);
+#endif
 void mpCSGWriteAlmARD36(uint16 wMPNo,uint8 byAlmNo,uint8 *byMAC);
 void mpCSGWriteAlmARD37(uint8 byAlmNo);
 void mpCSGWriteAlmARD38(uint16 mpno,uint8 byAlmNo,int32 *value);
 void mpCSGWriteAlmARD39(uint8 byAlmNo,BOOL bOn,uint16 tem,uint16 cpuRate,uint16 mem,uint16 flash,uint32 memUse,uint32 flashUse);
 void mpCSGWriteAlmARD40(uint8 byAlmNo,BOOL bOn,char *name,char *version,char *fatCode,uint8 status,uint16 cpuRate,uint32 mem);
+#ifdef FUNC_NEW_BD
+#if (1) //固定使用老保电结构
+void mpCSGWriteAlmARD73(BOOL bOn,uint16 wMPNo,uint8 byAlmNo,uint8 byNum,uint16 wMpNo,uint32 dwBef,uint32 dwAft);
+#else
+void mpCSGWriteAlmARD73(BOOL bOn,uint16 wMPNo,uint8 byAlmNo,uint16 wYxData,uint32 dwBef,uint32 dwAft);
+#endif
+#endif
+void mpCSGWriteAlmARD97(uint8 byAlmNo,uint16 wmpno,uint8 *addr,uint8 type);
 void mpCSGWriteAlmARD9A(uint8 byAlmNo,uint8 *addr,uint16 phase,uint8 result,uint8 *father,uint32 longitude,uint32 latitude,uint32 high);
 void mpCSGTimeErrDaemon(uint16 wMPNo,uint32 dwTime);
 void mpCSGBatErrDaemon(uint16 wMPNo,uint32 dwData);

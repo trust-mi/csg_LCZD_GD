@@ -22,12 +22,14 @@ BOOL mpReadHPCI(uint16 wMPNo,uint32 dwNo,uint32 *pCI,uint8 *pllCI);
 BOOL mpReadCI(uint16 wMPNo,uint32 dwNo,uint32 *pCI);
 void DiffAlarmProc(uint16 wMPNo,uint32 dwNo,uint32 dwCI);
 void OverLoadAlarmProc(uint16 wMPNo,uint32 dwNo,int32 dwAI);
+static void _brDataTDAlarm(uint16 wMpNo);
 extern BOOL JC_GetDD(uint8 byType,uint32 *pDD);
 extern BOOL JC_GetYC(uint8 byType,int32 *pYC);
 extern BOOL JC_GetXL(uint8 byType,TXLDBase *pXL);
 extern BOOL JC_GetAngUI(uint16 *pYC);
 extern BOOL JC_GetHarm(uint8 byType,uint8 byPh,uint16 byNo,uint16 *pHarm);
 extern BOOL JC_GetHarmP(uint8 byType,uint8 byPh,uint16 byNo,int32 *pHarm);
+extern BOOL JC_GetHarmAng(uint8 byType,uint8 byPh,uint16 byNo,uint16 *pHarm);
 extern BOOL JC_GetOtherValue(uint32 oad,HPARA hData,uint8 num);
 extern BOOL JC_GetOther(uint16 wNo,HPARA hData);
 extern BOOL JC_GetVol_Aux(uint16 *pVol);
@@ -244,7 +246,7 @@ static void _IMaxMinDaemon(uint16 wMPNo,uint32 dwNo,int32 nAI)
 	dwStartI	= rated_cur/20;//(5% 额定电电流)
 	if(nAI < 0)
 	{
-		dwAI	= (uint32)(0-nAI);
+		dwAI = (uint32)(0 - nAI);
 	}
 	if(dwAI > pAIDaySta->MM[dwNo+3].dwVal || pAIDaySta->MM[dwNo+3].dwTime==0 )
 	{//日最大电流
@@ -331,10 +333,12 @@ static void _I0MaxMinDaemon(uint16 wMPNo,int32 nAI)
 {
 	TMPSData *p=gMPSData;
 	TMPAIDaySta *pAIDaySta;
+	TMPAIMonSta* pAIMonSta;
 	uint32 dwAI=(uint32)nAI;
 	uint16 wNo=wMPNo;
 
 	pAIDaySta	= &p->mpData1[wNo].AIDaySta;
+	pAIMonSta = &p->mpData1[wNo].AIMonSta;
 	if(nAI < 0)
 	{
 		dwAI	= (uint32)(0-nAI);
@@ -343,6 +347,21 @@ static void _I0MaxMinDaemon(uint16 wMPNo,int32 nAI)
 	{//日最大电流
 		pAIDaySta->MM[9].dwVal	= dwAI;
 		pAIDaySta->MM[9].dwTime = GetSec();
+	}
+	if (dwAI > pAIMonSta->MM[9].dwVal || pAIMonSta->MM[9].dwTime == 0)
+	{//月最大电流
+		pAIMonSta->MM[9].dwVal = dwAI;
+		pAIMonSta->MM[9].dwTime = GetSec();
+	}
+	if ((dwAI < pAIDaySta->MM[35].dwVal) || (pAIDaySta->MM[35].dwTime == 0))
+	{//日最小电流
+		pAIDaySta->MM[35].dwVal = dwAI;
+		pAIDaySta->MM[35].dwTime = GetSec();
+	}
+	if ((dwAI < pAIMonSta->MM[35].dwVal) || (pAIMonSta->MM[35].dwTime == 0))
+	{//月最小电流
+		pAIMonSta->MM[35].dwVal = dwAI;
+		pAIMonSta->MM[35].dwTime = GetSec();
 	}
 }
 
@@ -466,7 +485,7 @@ BOOL bRc;
 						if(dwNo == 35)//全失压
 							mpCSGWriteAlmARD2(wMPNo,0x19,GetSec(),1);
 						else if ((dwNo>=30)&&(dwNo<=32))//断相
-							mpCSGWriteAlmARD2(wMPNo,0x1d+dwNo-30,GetSec(),1);
+							mpCSGWriteAlmARD2(wMPNo,(uint8)(0x1d+dwNo-30),GetSec(),1);
 						else if(dwNo == 33)//逆相序
 							mpCSGWriteAlmARD2(wMPNo,0x03,GetSec(),1);
 						else if(dwNo/2 < ArraySize(byALM))
@@ -595,6 +614,8 @@ void mpResetData(void)
 	//清除事件过程数据
 	memset(pMPSData->CSGDDErr,0,sizeof(pMPSData->CSGDDErr));
 	
+	//电表数据
+	memset(pMPSData->MetPara,0,sizeof(pMPSData->MetPara));
 	InitCCOInfo();
 	
 }
@@ -691,7 +712,9 @@ void mpWriteCI(uint16 wMPNo,uint32 dwNo,uint32 dwCI)
 	TMPCIXL2 *pCIXL=&p->mpData1[wMPNo].RCIXL;
 	uint32 dwOldCI=dwCI;
 	BOOL bRc;
+	BOOL bStop;
 
+	bStop = FALSE;
 	if ((dwNo==0) || (dwNo==5))	//生成电能表停走事件、示度下降事件
 	{
 		if (mpReadCI(wMPNo,dwNo,&dwOldCI))
@@ -714,7 +737,7 @@ void mpWriteCI(uint16 wMPNo,uint32 dwNo,uint32 dwCI)
 				if(p->abyStop[(wMPNo)/8] & (1<<((wMPNo)&0x07)))
 				{
 					p->abyStop[(wMPNo)/8] &= ~(1<<((wMPNo)&0x07));
-					mpCSGWriteAlmARD2(wMPNo,0x2E,GetSec(),0);
+					bStop = TRUE;
 				}
 			}
 
@@ -748,10 +771,13 @@ void mpWriteCI(uint16 wMPNo,uint32 dwNo,uint32 dwCI)
 			}
 		}
 	}
-
+	
+	_mpWriteCI2(wMPNo,dwNo,dwCI);
 	if (dwNo == 0)
 		DiffAlarmProc(wMPNo,dwNo,dwCI);
-	_mpWriteCI2(wMPNo,dwNo,dwCI);
+	
+	if (bStop)
+		mpCSGWriteAlmARD2(wMPNo,0x2E,GetSec(),0);
 }
 
 ///////////////////////////////////////////////////////////////
@@ -772,6 +798,8 @@ void mpWriteAI(uint16 wMPNo,uint32 dwNo,int32 nAI)
 	if (dwNo == 25)
 		OverLoadAlarmProc(wMPNo,dwNo,nAI);
 	_mpWriteAI2(wMPNo,dwNo,nAI);
+	if (dwNo == 5)
+		_brDataTDAlarm(wMPNo);
 }
 
 ///////////////////////////////////////////////////////////////
@@ -947,7 +975,7 @@ BOOL mpReadAI(uint16 wMPNo,uint32 dwNo,int32 *pAI)
 			idx = 3;
 		else if(dwNo < 17)												//功率因数
 			idx = 4;
-		else if (dwNo == 18)											//零序电流
+		else if (dwNo == 18)											//零线电流
 			idx = 8;
 		else if((dwNo>=19) && (dwNo<25))								//电压相位角
 			idx = 5;
@@ -1121,6 +1149,14 @@ BOOL mpReadHarmP(uint16 wMPNo,uint32 dwDI,int32 *pHarm)
 		return FALSE;
 }
 
+BOOL mpReadHarmAng(uint16 wMPNo,uint32 dwDI,uint16 *pHarm)
+{
+	if (wMPNo == 0)
+		return JC_GetHarmAng((uint8)(HLBYTE(dwDI)-0x0D),(uint8)(LHBYTE(dwDI)-1),LLBYTE(dwDI),pHarm);
+	else
+		return FALSE;
+}
+
 BOOL mpReadDMXB(uint16 wMPNo,uint8 byType,uint32 dwNo,int32 *pnAI)
 {//byType : 0 当日数据  1：当月数据
 
@@ -1264,6 +1300,11 @@ void mpWriteMetCfg(uint16 wMPNo,uint32 dwNo,uint32 dwPara)
 
 BOOL mpReadMetCfg(uint16 wMPNo,uint32 dwNo,uint32 *pdwPara)
 {
+	if(wMPNo == 0)
+	{
+		*pdwPara = gVars.ACSCfg.wConst;
+		return TRUE;
+	}
 	switch(dwNo)
 	{
 	case 1: *pdwPara = 5000; return TRUE;
@@ -1338,7 +1379,6 @@ BOOL mpReadCJTime(uint16 wMPNo,uint32 dwNo,uint32 *pdwTime)
 	return FALSE;
 }
 
-//#if(MUSER == MAR_GUI_ZHOU)
 //刷新时间
 void mpTime_fresh(uint16 mpno,uint32 secs)
 {
@@ -1398,7 +1438,6 @@ void mpTime_setTime(int32 diffTime)
 	}
 }
 
-#if(MUSER == MAR_GUI_ZHOU)
 static void _save_diffTime(uint16 mpno,uint32 sendTime,uint32 revTime,uint32 metTime,uint32 saveTime)
 {
 	uint32 diffTime,tmp;
@@ -1437,7 +1476,6 @@ static void _save_diffTime(uint16 mpno,uint32 sendTime,uint32 revTime,uint32 met
 	}
 	db_WriteRecordData(mpno,0xE1009D00,saveTime,data,(uint16)len);
 }
-#endif
 
 static void _mpWritePubMeterData(uint16 wMPNo,uint32 dwNo,uint32 dwData)
 {
@@ -1546,7 +1584,6 @@ static void _mpWritePubMeterData(uint16 wMPNo,uint32 dwNo,uint32 dwData)
 			}
 		}
 	}
-#if(MUSER == MAR_GUI_ZHOU)
 	if(dwNo == 6)
 	{//时间
 		mpTime_fresh(wMPNo,dwData);
@@ -1555,7 +1592,6 @@ static void _mpWritePubMeterData(uint16 wMPNo,uint32 dwNo,uint32 dwData)
 	{
 		_save_diffTime(wMPNo,p->mpData1[wNo].MetData[29],p->mpData1[wNo].MetData[30],p->mpData1[wNo].MetData[6],dwData);
 	}
-#endif
 
 	p->mpData1[wNo].MetData[dwNo]	= dwData;
 	p->mpData1[wNo].ValidMetData[dwNo/8]	|= (1<<(dwNo&0x07));
@@ -1846,16 +1882,22 @@ BOOL mpReadAIEx(uint16 wMPNo,uint32 dwNo,uint32 *pdwAI)
 	return ((p->mpData2[wNo].AI.aiex_validflags[dwNo/8]	& (1<<(dwNo&0x07))) != 0);
 }
 
+#if(MUSER == MAR_GUI_ZHOU)
 void CSGDDErrDaemon(uint16 wMPNo)
 {//1分钟进来一次
 	TMPSData *p=gMPSData;
 	uint16 wNo=wMPNo;
 	uint32 dwFlyErr;
 	uint32 dwTmp;
-	uint32 dwTmp2;
+	uint32 dwTmp2 = 0;
+	uint32 dwTmp1 = 0;
+	uint32 dwPow = 0;
+	uint32 speed[2] = {0};
 	uint8 byI;
 	uint8 byMask;
 	CSG_THRESHOLD_T thr;
+	if (wMPNo == 0)
+		return;
 
 	if (NULL == p)
 		return;
@@ -1890,9 +1932,115 @@ void CSGDDErrDaemon(uint16 wMPNo)
 	//开始判断前正常更新之前的电量p->CSGDDErr[wNo].OldDD[byI]
 	if(p->mpData2[wNo].AI.ai_validflag & BIT6)
 	{
-		p->CSGDDErr[wNo].dwIncDD		+= abs(p->mpData2[wNo].AI.YC[6]);			//应该累加实时值
+		dwPow = abs(p->mpData2[wNo].AI.YC[6]);
+		p->CSGDDErr[wNo].dwIncDD		+= dwPow;			//应该累加实时值
 		dwTmp	= (uint32)(p->CSGDDErr[wNo].dwIncDD/60);							//每分钟+1次然后(单位:0.1Wh)
 
+		byMask = 0;
+		for(byI=0;byI<2;byI++)
+		{
+			if (p->CSGDDErr[wNo].dwLastTime[byI] != p->mpData1[wNo].RCIXL.ci_freshtimes[byI])
+			{
+				speed[byI] = (p->CSGDDErr[wNo].dwLastDD[byI]*3600) / (p->mpData1[wNo].RCIXL.ci_freshtimes[byI] - p->CSGDDErr[wNo].dwLastTime[byI]);
+				p->CSGDDErr[wNo].dwLastTime[byI] = p->mpData1[wNo].RCIXL.ci_freshtimes[byI];
+				byMask |= (uint8)(1<<byI);
+			}
+		}
+
+		if (byMask)
+		{
+//			if (wMPNo == 2)
+//				Trace("速度1:%d 速度2:%d 功率增量:%d 当前功率:%d",speed[0],speed[1],dwTmp,p->mpData2[wNo].AI.YC[6]);
+//			if (wMPNo == 1)
+//				Trace("正有电量:%u",p->CSGDDErr[wNo].adwIncDD[0]);
+			if (dwPow != 0)
+			{
+				dwTmp1	= (speed[0]*100)/dwPow;					//单位:0.1Wh
+				dwTmp2	= (speed[1]*100)/dwPow;
+			}
+			
+//			if (wMPNo == 2)
+//				Trace("飞走阈值:%u 正有增量:%d 反有增量:%d",dwFlyErr,dwTmp1,dwTmp2);
+			if(dwTmp1 < dwTmp2)
+				dwTmp1 = dwTmp2;
+				
+			if (dwTmp1 >= dwFlyErr)
+			{
+				if(dwTmp > 1000 || dwTmp1 >= 18)
+				{
+					if((p->abyFlyErr[wNo/8] & (1<<(wNo&0x07))) == 0)
+					{
+						p->abyFlyErr[wNo/8] |= (1<<(wNo&0x07));
+						if (CSGAlmIsCheck(0x2D))
+						{
+							mpCSGWriteAlmARD3Ex(wNo,0x2D,1);
+						}
+					}
+				}
+				else														//飞走恢复
+				{
+					if((p->abyFlyErr[wNo/8] & (1<<(wNo&0x07))))
+					{
+						p->abyFlyErr[wNo/8] &= ~(1<<(wNo&0x07));
+						if (CSGAlmIsCheck(0x2D))
+						{
+							mpCSGWriteAlmARD3Ex(wNo,0x2D,0);
+						}
+					}
+				}
+				p->CSGDDErr[wNo].adwIncDD[0]= 0;
+				p->CSGDDErr[wNo].adwIncDD[1]= 0;
+				p->CSGDDErr[wNo].dwLastDD[0] = 0;
+				p->CSGDDErr[wNo].dwLastDD[1] = 0;
+				p->CSGDDErr[wNo].dwIncDD = 0;
+			}
+		}
+	}
+}
+#else
+void CSGDDErrDaemon(uint16 wMPNo)
+{//1分钟进来一次
+	TMPSData *p=gMPSData;
+	uint16 wNo=wMPNo;
+	uint32 dwFlyErr;
+	uint32 dwTmp;
+	uint32 dwTmp2;
+	uint8 byI;
+	uint8 byMask;
+	CSG_THRESHOLD_T thr;
+	if (NULL == p)
+		return;
+	sys_CSGGetThreshold(&thr);
+	dwFlyErr = thr.th_flyErr;
+	if(dwFlyErr == 0)
+		dwFlyErr = 10;
+	for(byI=0;byI<2;byI++)
+	{
+		if((p->CSGDDErr[wNo].byFlag & (1<<byI)) == 0)
+		{
+			p->CSGDDErr[wNo].adwIncDD[byI] = 0;
+			p->CSGDDErr[wNo].dwLastDD[byI] = 0;
+			if(p->mpData1[wNo].RCIXL.ci_validflags[0] & (1<<byI*5))
+			{
+				p->CSGDDErr[wNo].OldDD[byI]	= p->mpData1[wNo].RCIXL.CI[byI*5].uhp.energy.dataval;
+				p->CSGDDErr[wNo].byFlag |= (1<<byI);
+			}
+		}
+		else if(p->mpData1[wNo].RCIXL.ci_validflags[0] & (1<<byI*5))
+		{
+			if(p->mpData1[wNo].RCIXL.CI[byI*5].uhp.energy.dataval > p->CSGDDErr[wNo].OldDD[byI])
+			{
+				p->CSGDDErr[wNo].adwIncDD[byI]	+= (uint32)(p->mpData1[wNo].RCIXL.CI[byI*5].uhp.energy.dataval - p->CSGDDErr[wNo].OldDD[byI]);
+				p->CSGDDErr[wNo].dwLastDD[byI] = p->mpData1[wNo].RCIXL.CI[byI*5].uhp.energy.dataval - p->CSGDDErr[wNo].OldDD[byI];
+			}
+			p->CSGDDErr[wNo].OldDD[byI]	= p->mpData1[wNo].RCIXL.CI[byI*5].uhp.energy.dataval;
+		}
+	}
+	//开始判断前正常更新之前的电量p->CSGDDErr[wNo].OldDD[byI]
+	if(p->mpData2[wNo].AI.ai_validflag & BIT6)
+	{
+		p->CSGDDErr[wNo].dwIncDD += abs(p->mpData2[wNo].AI.YC[6]);			//应该累加实时值
+		dwTmp	= (uint32)(p->CSGDDErr[wNo].dwIncDD/60);							//每分钟+1次然后(单位:0.1Wh)
 		byMask = 0;
 		for(byI=0;byI<2;byI++)
 		{
@@ -1918,7 +2066,6 @@ void CSGDDErrDaemon(uint16 wMPNo)
 //					Trace("飞走阈值:%u 正有增量:%d 反有增量:%d",dwFlyErr,dwTmp2,dwTmp);
 				if(dwTmp < dwTmp2)
 					dwTmp = dwTmp2;
-				
 				if(dwTmp >= dwFlyErr)
 				{
 					if((p->abyFlyErr[wNo/8] & (1<<(wNo&0x07))) == 0)
@@ -1927,7 +2074,6 @@ void CSGDDErrDaemon(uint16 wMPNo)
 						if (CSGAlmIsCheck(0x2D))
 						{
 							mpCSGWriteAlmARD3Ex(wNo,0x2D,1);
-//							mpCSGWriteAlmARD3Ex(wNo,0x30,1);
 						}
 					}
 				}
@@ -1939,7 +2085,6 @@ void CSGDDErrDaemon(uint16 wMPNo)
 						if (CSGAlmIsCheck(0x2D))
 						{
 							mpCSGWriteAlmARD3Ex(wNo,0x2D,0);
-//							mpCSGWriteAlmARD3Ex(wNo,0x30,0);
 						}
 					}
 				}
@@ -1952,6 +2097,7 @@ void CSGDDErrDaemon(uint16 wMPNo)
 		}
 	}
 }
+#endif
 
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : mpFreshDataDaemon
@@ -2429,6 +2575,83 @@ void DiffAlarmProc(uint16 wMPNo,uint32 dwNo,uint32 dwCI)
 						pMPSData->byDiffSta[byI] = 0;
 					}
 				}
+			}
+		}
+	}
+}
+
+//获取电压电流最大值
+static BOOL _get_maxUI(uint16 mpno,uint32 *vol,uint32 *cul)
+{
+	uint32 volMax=0,curMax=0;
+	int32 value;
+	uint8 i,flag=0;
+
+	if(!csg_mp_IsValid(mpno))
+		return FALSE;
+	for (i=0;i<3;i++)
+	{
+		if(mpReadAI(mpno,i,&value))
+		{
+			volMax = max(volMax,(uint32)value);
+			flag|=BIT0;
+		}
+		if(mpReadAI(mpno,i+3,&value))
+		{
+			curMax = max(curMax,(uint32)abs(value));
+			flag|=BIT1;
+		}
+	}
+	if(flag == 0x03)
+	{
+		if(vol)
+			*vol = volMax;
+		if(cul)
+			*cul = curMax;
+		return TRUE;
+	}
+	return FALSE;
+}
+
+//分支数据监测单元停电告警
+void _brDataTDAlarm(uint16 wMpNo)
+{
+	TMPSData *pMPSData;
+	CSG_METER_T *p_mp = pGetMeter(wMpNo);
+	uint32 maxv = 0,maxi = 0;
+
+	pMPSData = gMPSData;
+
+	if (wMpNo < 1500 || wMpNo > 1519)
+		return;
+	
+	if ((p_mp->cfg.basic.ncategory != 0x20) || (p_mp->cfg.basic.ntype != 0x20))
+		return;
+
+	if(!_get_maxUI(wMpNo,&maxv,&maxi))
+		return;
+	
+//	Trace("mp %d maxv %d maxi %d %d %d",wMpNo,maxv,maxi,csg_mp_GetRatedVol(wMpNo),csg_mp_GetRatedCurrent(wMpNo));
+
+	if (pMPSData->BrdaTdFlag[wMpNo-1500] != 0x5A)
+	{
+		if (((uint32)(maxv*100) < (uint32)(csg_mp_GetRatedVol(wMpNo)*60)) 
+			&& ((uint32)(maxi*100) < (uint32)(csg_mp_GetRatedCurrent(wMpNo)*50)))
+		{
+			Trace("BrData ON");
+			pMPSData->BrdaTdFlag[wMpNo-1500] = 0x5A;
+			mpCSGWriteAlmARD97(0xFC,wMpNo,p_mp->cfg.basic.addr.szaddr,1);
+		}
+	}
+	else
+	{
+		if ((uint32)(maxv*100) > (uint32)(csg_mp_GetRatedVol(wMpNo)*80))
+		{
+			if (pMPSData->BrdaTdFlag[wMpNo-1500] == 0x5A)
+			{
+				Trace("BrData OFF");
+				pMPSData->BrdaTdFlag[wMpNo-1500] = 0xA5;
+				mpCSGWriteAlmARD97(0xFC,wMpNo,p_mp->cfg.basic.addr.szaddr,2);
 			}
 		}
 	}

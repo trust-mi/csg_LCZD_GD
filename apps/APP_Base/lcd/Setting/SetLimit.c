@@ -191,8 +191,8 @@ static const WIN_STRUCT g_wsLmt[] =
 	{(CTRL_TYPE)(CT_EDIT|CT_E_FLT),8,19,10, NULL,NULL, NULL, NULL,5},
 
 /*	{CT_PAGE,0,0,0,NULL,NULL,NULL,NULL,0},
-	{CT_BTN,	10,PS_WIN_LEFT|4,6, "设置", NULL, OnBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,	10,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},*/
+	{CT_BTN,	10,PS_WIN_LEFT|6,6, "设置", NULL, OnBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,	10,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},*/
 };
 void OnFTimeLType(HPARA hObj)
 {

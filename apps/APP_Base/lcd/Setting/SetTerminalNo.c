@@ -55,8 +55,8 @@ static const WIN_STRUCT g_wsBH[] =
 	{CT_STATIC, 8|PS_ROW_CENT,1,0, "终端地址", NULL, NULL, NULL, 0},
 	{CT_EDIT|CT_E_HEX,	8,9,7, NULL,	NULL, NULL, NULL, 6},
 
-	{CT_BTN,	12,PS_WIN_LEFT|4,6, "确定", NULL, OnBtnAsk, NULL, BTN_MOD_ADDR},
-	{CT_BTN_CANCEL,	12,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	12,PS_WIN_LEFT|6,6, "确定", NULL, OnBtnAsk, NULL, BTN_MOD_ADDR},
+	{CT_BTN_CANCEL,	12,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 void TerminalNo(HPARA hUser)

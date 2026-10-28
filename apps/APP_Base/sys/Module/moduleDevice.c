@@ -119,14 +119,16 @@ static void _switchTostatus(uint8 status)
 	pMod->proc_Step = 0;
 	pMod->proc = status;
 	pMod->lastOperTime = 0;
+	if(status == MDEVIC_PROC_INIT)
+		pMod->ctrlFunTh = 0xFF;
 }
 
-static uint8 *deal_frameInfo(uint8 *pBuf,uint8 *afn,uint32 *di,uint8 *rxCtrl,uint8 *segRxNo)
+static uint8 *deal_frameInfo(uint8 *pBuf,uint8 *afn,uint32 *di,uint8 *rxCtrl,uint8 *segRxNo,uint8 *dataLen)
 {
 	TFrame_Head *pHead = NULL;
 	TFrame_Data *pInfo = NULL;
 
-	CHECKPTR(pBuf,FALSE);
+	CHECKPTR(pBuf,NULL);
 	pHead = (TFrame_Head *)pBuf;
 	pInfo = (TFrame_Data *)(pHead+1);
 
@@ -138,6 +140,8 @@ static uint8 *deal_frameInfo(uint8 *pBuf,uint8 *afn,uint32 *di,uint8 *rxCtrl,uin
 		*rxCtrl = pHead->ctrl;
 	if(segRxNo)
 		*segRxNo = pInfo->seq;
+	if(dataLen)
+		*dataLen = pHead->len-6-sizeof(TFrame_Data);
 	return (uint8 *)(pInfo+1);
 }
 
@@ -265,7 +269,7 @@ static void _parse_yxPulse_notify(uint32 fn,uint8 *pBuf)
 }
 
 //遥控输出管理
-static void _parse_ctrl_manage(uint32 fn,uint8 *pBuf)
+static void _parse_ctrl_manage(uint32 fn,uint8 *pBuf,uint8 dataLen)
 {
 	TMDevice *pMod = (TMDevice *)GethGy();
 
@@ -281,18 +285,25 @@ static void _parse_ctrl_manage(uint32 fn,uint8 *pBuf)
 			
 			if(sys_GetCtrlWith(&model,&with))
 			{
+				if(model)
+					model = 0x07;
 				if(p->model!=model)
 					bSet = TRUE;
-				for (i=0;i<8;i++)
+				if(model == 0)
 				{
-					if(p->with[i]!=with)
-						break;
+					for (i=0;i<3;i++)
+					{
+						if(p->with[i]!=with)
+							break;
+					}
+					if(i != 3)
+						bSet = TRUE;
 				}
-				if(i != 8)
-					bSet = TRUE;
 			}
 			if(!bSet)
+			{
 				pMod->proc_Step++;
+			}
 		}
 		break;
 	case 0xEC004303:
@@ -304,18 +315,30 @@ static void _parse_ctrl_manage(uint32 fn,uint8 *pBuf)
 		break;
 	case 0xEC004305:
 		{
-			TMDEC004305 *p = (TMDEC004305 *)pBuf;
 			TMYkSta status;
 
-			status.led = p->led;
-			status.yk = p->yk;
-
+//			app_Trace("------data len %d------",dataLen);
+			if(dataLen==4)
+			{
+				status.yk = MW(pBuf[1],pBuf[0]);
+				status.led = MW(pBuf[3],pBuf[2]);
+				pMod->ctrlFrame = 0;
+			}
+			else
+			{
+				status.yk = pBuf[0];
+				status.led = MW(pBuf[2],pBuf[1]);
+				pMod->ctrlFrame = 1;
+			}
 			module_freshData(pMod->slot,0,0,(HPARA)&status);
 			pMod->nextFlag = 0;
 		}
 		break;
 	}
-	pMod->proc_Step++;
+	if(pMod->step_ignore==0)
+		pMod->proc_Step++;
+	else
+		pMod->step_ignore=0;
 }
 
 //模拟量采集管理
@@ -436,7 +459,9 @@ static void _parse_battery_notify(uint32 fn,uint8 *pBuf)
 		status.flag = p->flag;
 		status.word = p->word;
 		module_getData(pMod->slot,1,(HPARA)&now);
+#ifndef FUNC_CURDROP
 		mpCSGWriteAlmARD33(0,0x56,1,(uint16)(now.capacity*10),1);
+#endif
 		module_freshData(pMod->slot,2,0,(HPARA)&status);
 	}
 	else
@@ -459,14 +484,14 @@ static void _parse_ack(uint32 fn,uint8 *pBuf)
 	}
 }
 
-static void _parse_data_proc(uint8 afn,uint32 fn,uint8 *pBuf)
+static void _parse_data_proc(uint8 afn,uint32 fn,uint8 *pBuf,uint8 dataLen)
 {
 	switch(afn)
 	{
 	case 0x00: _parse_ack(fn,pBuf);break;
 	case 0x41: _parse_yxPulse_manage(fn,pBuf);break;
 	case 0x42: _parse_yxPulse_notify(fn,pBuf);break;
-	case 0x43: _parse_ctrl_manage(fn,pBuf);break;
+	case 0x43: _parse_ctrl_manage(fn,pBuf,dataLen);break;
 	case 0x44: _parse_analog_manage(fn,pBuf);break;
 	case 0x45: _parse_battery_manage(fn,pBuf);break;
 	case 0x46: _parse_battery_notify(fn,pBuf);break;
@@ -478,11 +503,11 @@ static void module_RxMonitor(void)
 	TMDevice *pMod = (TMDevice *)GethGy();
 	TCommIO *pRx=GetRx();
 	uint32 di;
-	uint8 afn,rxCtrl,segRxNo;
+	uint8 afn,rxCtrl,segRxNo,dataLen;
 	uint8 *pBuf = NULL;
 
 	pMod->lastRxTime = GetMSecs();
-	pBuf = deal_frameInfo(&pRx->Buf[pRx->ReadPtr],&afn,&di,&rxCtrl,&segRxNo);
+	pBuf = deal_frameInfo(&pRx->Buf[pRx->ReadPtr],&afn,&di,&rxCtrl,&segRxNo,&dataLen);
 	CHECKPTR0(pBuf);
 	pMod->rxCtrl = rxCtrl;
 	pMod->segRxNo = segRxNo;
@@ -492,7 +517,7 @@ static void module_RxMonitor(void)
 	if(pMod->lastRxAfn != 0)//非确认帧
 		pMod->segTxNo = pMod->segRxNo;
 //	Trace("Rx: AFN %02X Fn %08X seg %03d",pMod->lastRxAfn,pMod->lastRxFn,pMod->segRxNo);
-	_parse_data_proc(pMod->lastRxAfn,pMod->lastRxFn,pBuf);
+	_parse_data_proc(pMod->lastRxAfn,pMod->lastRxFn,pBuf,dataLen);
 }
 
 static uint8 _yx_init(void)
@@ -632,9 +657,12 @@ static uint8 _ctrl_paraSync(void)
 	default:
 		pMod->proc_Step = 0;
 	case 0: //查询遥控开关输出模式
-		make_frame(0x43,0xEC004302,NULL,0);
-		//控制模组返回数据有问题
-		pMod->proc_Step++;
+		{
+			make_frame(0x43,0xEC004302,NULL,0);
+			//控制模组返回数据有问题
+			pMod->proc_Step++;
+			pMod->step_ignore=1;
+		}
 		break;
 	case 1: //设置遥控开关输出模式
 		{
@@ -645,19 +673,28 @@ static uint8 _ctrl_paraSync(void)
 
 			sys_GetCtrlWith(&model,&with);
 			//当前上行不支持通道配置，暂时默认遥信
+			memset(&data,0,sizeof(TMDEC024301));
 			if(model)
-				data.model = 0xFF;
+			{
+				data.model = 0x07;
+			}
 			else
+			{
 				data.model = 0;
-			for (i=0;i<8;i++)
-				data.with[i] = with;
+				for (i=0;i<8;i++)
+					data.with[i] = with;
+			}
 			make_frame(0x43,0xEC024301,(uint8 *)&data,sizeof(TMDEC024301));
 		}
 		break;
 	case 2://查询查询控制回路状态
 		make_frame(0x43,0xEC004303,NULL,0);
 		break;
-	case 3:
+	case 3: //查询控制输出状态
+		make_frame(0x43,0xEC004305,NULL,0);
+		break;
+	case 4:
+		pMod->step_ignore=0;
 		pMod->lastOperTime = 0;
 		return 0;
 	}
@@ -667,23 +704,33 @@ static uint8 _ctrl_paraSync(void)
 static void _ctrl_idle(void)
 {
 	TMDevice *pMod = (TMDevice *)GethGy();
-	TMDEC004305 data;
 	TMYkSta status;
 	uint32 nowTime = GetMSecs();
 	uint8 flag,funTh=0,i=0,index;
-	BOOL bCtrl = FALSE;
+	BOOL bCtrl = FALSE,bModuleChange=FALSE;
+	uint8 ykStatus = 0,sysModel;
+	uint16 sysWith=300;
 
 	funTh = module_getFunTh(MODULE_TYPE_CTRL,pMod->slot);
+	if(pMod->ctrlFunTh != funTh)
+		bModuleChange = TRUE;
+//	app_Trace("change %d %d ",pMod->ctrlFunTh,funTh);
+	pMod->ctrlFunTh = funTh;
 	if(funTh == 0xFF)
 		return;
 	index = funTh*MAX_MODULEYK_NUM;
+	if(!sys_GetCtrlWith(&sysModel,&sysWith))
+	{
+		sysModel = 0;
+		sysWith = 300;
+	}
 	//1.更改输出模式
 	if(module_checkCtrlWith(index,MAX_MODULEYK_NUM))
 	{
 		TMDEC024301 data;
 		uint16 with;
 		uint8 i,model;
-
+		
 		memset(&data,0,sizeof(TMDEC024301));
 		for (i=0;i<3;i++)
 		{
@@ -693,11 +740,11 @@ static void _ctrl_idle(void)
 					data.model |= (1<<i);
 				data.with[i] = with;
 			}
-			else if(sys_GetCtrlWith(&model,&with))
+			else
 			{
-				if(model)
+				if(sysModel)
 					data.model |= (1<<i);
-				data.with[i] = with;
+				data.with[i] = sysWith;
 			}
 		}
 		make_frame(0x43,0xEC024301,(uint8 *)&data,sizeof(TMDEC024301));
@@ -706,17 +753,17 @@ static void _ctrl_idle(void)
 	//2.遥控输出
 	memset(&status,0,sizeof(status));
 	module_getData(pMod->slot,1,(HPARA)&status);
-//	Trace("module ctrl yk %04X led %04X",status.yk,status.led);
+//	Trace("module ctrl yk %04X led %04X %d",status.yk,status.led,bModuleChange);
 	for (i=0;i<MAX_MODULEYK_NUM;i++)
 	{
 		//获取遥控状态
 		if(module_getCtrlOut((uint8)(index+i),&flag))
 		{
-//			Trace("module ctrl index %d flag %d",index+i,flag);
 			if(flag)
 			{
 				status.yk |= (1<<i);
 				status.led |= (1<<(i*2));
+				ykStatus |= (1<<i);
 			}
 			else
 			{
@@ -726,12 +773,27 @@ static void _ctrl_idle(void)
 			bCtrl  = TRUE;
 		}
 	}
-	if(bCtrl)
+	if((bCtrl)||(bModuleChange))
 	{
-		data.led = status.led;
-		data.yk = status.yk;
-//		Trace("module ctrl set yk %04X led %04X",status.yk,status.led);
-		make_frame(0x43,0xEC024304,(HPARA)&data,sizeof(TMYkSta));
+		uint8 buf[4];
+		uint8 len = 0;
+		uint16 useStatus = ykStatus;
+
+		if(sysModel)//电平
+			useStatus = status.yk;
+		if(pMod->ctrlFrame)
+		{
+			buf[len++] = (uint8)useStatus;
+		}
+		else
+		{
+			buf[len++] = LOBYTE(useStatus);
+			buf[len++] = HIBYTE(useStatus);
+		}
+		buf[len++] = LOBYTE(status.led);
+		buf[len++] = HIBYTE(status.led);
+		Trace("module ctrl set yk %04X(%04X) led %04X model %d",status.yk,ykStatus,status.led,sysModel);
+		make_frame(0x43,0xEC024304,(HPARA)buf,len);
 		module_freshData(pMod->slot,1,0,(HPARA)&status);
 		pMod->lastOperTime = nowTime;
 		pMod->nextFlag = 1;
@@ -905,6 +967,7 @@ static BOOL module_TxMonitor(void)
 		_deal_analog();
 		break;
 	default:
+		pMod->ctrlFunTh = 0xFF;
 		return FALSE;
 	}
 	return TRUE;
@@ -922,6 +985,7 @@ static BOOL module_Init(HPARA hArg)
 	pMod->shakeTime = 10;
 	pMod->idleInter = 1000*60;
 	pMod->yxFunc = 0;
+	pMod->ctrlFunTh = 0xFF;
 #ifdef FUNC_DATASHARE
 	yx_funcGet((uint8)(pMod->slot+1),&pMod->yxFunc,NULL);
 #endif

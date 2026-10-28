@@ -6,8 +6,12 @@
 #include "Sdnlink.h"
 #include "Smeter.h"
 #include "SdataCenter.h"
+#include "../../protocol/MDLT645/MCSG645.h"
 //-------------------------------------------------------------------------
 extern void check_unknown_meter(void);
+extern void _Save_MinCurv_Stats(uint32 dwTime,CycleData_t *pData);
+extern void WriteMPUpStatus(uint16 wMPNo, uint8* pBuf, uint8 byRxLen);
+extern BOOL _proxyevent_UpDaemon(void);
 //-------------------------------------------------------------------------
 static uint8 router_tx_seq = 0;
 static TPhaseInfoCtrl PhaseDataCtrl;  //节点相位信息
@@ -369,7 +373,10 @@ BOOL getAreaDiscernSta(uint8 *pData)
 	uint16 remain_time;
 	
 	clldnlink_GetIdaState(NULL,0);
-	remain_time = WBin2Bcd(pIda->remain_time);
+	if(pIda->remain_time==0xFFFF)
+		remain_time = 0;
+	else
+		remain_time = WBin2Bcd(pIda->remain_time);
 	pData[0] = pIda->ida_state;
     pData[1] = LOBYTE(remain_time);
 	pData[2] = HIBYTE(remain_time);
@@ -855,7 +862,7 @@ BOOL cco_precisetime_enable(uint8 *pFrame,uint16 datalen,TTime *tTime)
 //	返 回 值 :
 //	参数说明 : mNo-测量点 dataid -数据标识 pData-规约数据
 ///////////////////////////////////////////////////////////////
-BOOL ondeal_CSGRouterCtrl(uint16 mNo,uint32 dataid,uint8 *pData)
+BOOL ondeal_CSGRouterCtrl(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 {
 uint8 llid = LLBYTE(dataid);
 TVars *pVar = &gVars;
@@ -944,38 +951,56 @@ void ondeal_cco_event(uint16 datalen,uint8 *pBuf)
 	uint8 pwr_type;
 	uint8 *pdata = NULL;
 	uint8 mp_addr[6] = {0};
+	uint8 byDataLen = 0, byErr = 0;
+	uint32 dwRc, dwOffset,dwDI;
 	PWROFF_T pwr_t;
 
 	if(datalen < 8)
 		return;
-    if(pBuf[0] == 0x81)
-	{//停电
-		pwr_type = 0x33;
-	}
-	else if(pBuf[0] == 0x82)
-	{//上电
-		pwr_type = 0x34;
-	}
-	else return;
+    if((pBuf[0] == 0x81)||(pBuf[0] == 0x82))
+	{//停复电处理
+		pwr_type = 0x33 + (pBuf[0] - 0x81);
 
-	mp_num = (datalen-1)/7;
-	pdata  = &pBuf[1];
-    for(i=0; i<mp_num; i++)
-	{
-		mp_type = pdata[0];
-        memcpy(mp_addr,&pdata[1],6);
-		if(mp_type == 0)
-		{//电表
-			if( csg_MPAddr2No(mp_addr,&mp_no) )
+		mp_num = (datalen - 1) / 7;
+		pdata = &pBuf[1];
+		for (i = 0; i < mp_num; i++)
+		{
+			mp_type = pdata[0];
+			memcpy(mp_addr, &pdata[1], 6);
+			if (mp_type == 0)
+			{//电表
+				if (csg_MPAddr2No(mp_addr, &mp_no))
+				{
+					pwr_t.event_type = pwr_type;
+					pwr_t.meter_type = mp_type;
+					pwr_t.occur_time = GetSec();
+					pwr_t.meter_no = mp_no;
+					UpdatePwrInfo(&pwr_t, NULL);
+				}
+			}
+			pdata += 7;
+		}
+	}
+	else
+	{//04001501处理
+		dwRc = Search645_07Frame(FALSE, TRUE, pBuf, (uint32)datalen, &dwOffset);
+		if ((dwRc & FM_SHIELD) == FM_OK)
+		{
+			pBuf += dwOffset;
+
+			memcpy(mp_addr, &pBuf[1], 6);
+
+			byDataLen = MDlt645_07_RxDeal(pBuf, &dwDI, &byErr);
+			if ((byErr == 0) && (dwDI == 0x04001501))
 			{
-				pwr_t.event_type = pwr_type;
-				pwr_t.meter_type = mp_type;
-				pwr_t.occur_time = GetSec();
-				pwr_t.meter_no   = mp_no;
-				UpdatePwrInfo(&pwr_t,NULL);
+#ifdef FUNC_TWOWAY_INTERACTION
+				if (csg_MPAddr2No(mp_addr, &mp_no))
+				{
+					WriteMPUpStatus(mp_no, &pBuf[14], byDataLen);
+				}
+#endif
 			}
 		}
-		pdata += 7;
 	}
 }
 
@@ -1055,7 +1080,19 @@ BOOL IsMinuteDataInCache(uint16 mpno,uint32 frztime,uint32 dataId)
 	}
 	return FALSE;
 }
+uint16 _GetMinuteNumofFrztime(uint32 frztime)
+{//在内存中查询指定冻结时标数据数量
+	MINUTE_BLOCK_T *pblock = NULL;
+	uint16 i,j=0;
 
+	for(i=0; i<MAX_MINUTE_DATA_NUM; i++)
+	{
+		pblock = &minuteData[i];
+		if(pblock->frztime == frztime)
+			j++;
+	}
+	return j;
+}
 //简易锁
 static uint16 _pv_minute_saveindex = MAX_MINUTE_DATA_NUM;
 
@@ -1650,9 +1687,32 @@ void ondeal_cco_minutedata(uint16 InLen,uint8 *pBuf)
 	}
 }
 
-void ondeal_cco_minutefinish(void)
+void ondeal_cco_minutefinish(void) 
 {//本周期主动上报结束
-	Trace("----rx e80505f2-------");
+	CycleData_t last_data;
+	TTime tTime;
+	uint32 dwEndTime,dwFrzTime;
+	uint16 valid_points,total_points;
+	uint16 cycle_duration_sec,avg_time_sec;
+	uint8 type = 1;//任务周期类型
+
+	GetTime(&tTime);
+	dwFrzTime = Time2Min(&tTime);
+	dwEndTime = Time2Sec(&tTime);
+	total_points = GetMPNum(0,NULL);
+	valid_points = _GetMinuteNumofFrztime(dwFrzTime);
+	if (valid_points == 0)
+		return;
+	cycle_duration_sec = (uint16)(dwEndTime%(60*type));
+	avg_time_sec = (uint16)cycle_duration_sec*10/valid_points;
+
+    last_data.timestamp = dwFrzTime*60;
+    last_data.cycle_duration = cycle_duration_sec;
+    last_data.avg_point_time = avg_time_sec;//x10传入
+    last_data.total_points = total_points;
+    last_data.valid_points = valid_points;
+
+	_Save_MinCurv_Stats(dwFrzTime,&last_data);
 }
 
 static void _router_MinuteDataDaemon(void)
@@ -1663,7 +1723,7 @@ static void _router_MinuteDataDaemon(void)
 	
 	if( sys_IsMinuteDataEnable() )
 	{//开启了分钟数据功能
-		if(pVar->deepenapp.minute_sta == 0)
+		if(pVar->deepenapp.minute_CCO == 0)
 		{
 			if((uint32)(dwTime - pVar->deepenapp.minute_lasttime) >= 1)
 			{//每分钟检查一次
@@ -1677,7 +1737,7 @@ static void _router_MinuteDataDaemon(void)
 						{
 							clldnlink_SetRepInterv(1,NULL,0);
 							clldnlink_SetRepSwitch(1,NULL,0);
-							pVar->deepenapp.minute_sta = 1;
+							pVar->deepenapp.minute_CCO = 1;
 						}
 						clldnlink_GetRepInterv(NULL,0);
 						clldnlink_GetRepSwitch(NULL,0);		
@@ -1698,11 +1758,11 @@ static void _router_MinuteDataDaemon(void)
 	}
 	else
 	{//关闭分钟数据
-		if(pVar->deepenapp.minute_sta == 1)
+		if(pVar->deepenapp.minute_CCO == 1)
 		{
 			clldnlink_SetRepSwitch(0,NULL,0);
 			clldnlink_GetRepSwitch(NULL,0);
-			pVar->deepenapp.minute_sta = 0;
+			pVar->deepenapp.minute_CCO = 0;
 		}
 	}
 }
@@ -1815,7 +1875,7 @@ TTime ttime;
 					GetTime(&ttime);
 					ttime.Hour = fun_hour;
 					ttime.Min  = fun_min;
-					clldnlink_ActIda(1,fun_duration,NULL,0);
+					clldnlink_ActIda(1,(uint16)(fun_duration*60),NULL,0);
 					pVar->deepenapp.ida_lasttime  = Time2Min(&ttime);
 					pVar->deepenapp.ida_stime	  = dwtime;
 					pVar->deepenapp.ida_freshtime = dwtime;
@@ -2121,6 +2181,9 @@ void RouterDaemon(void)
 	_router_MinuteDataDaemon();
 	
 #endif	
-    
+#ifdef FUNC_TWOWAY_INTERACTION
+	//8、上报04001501事件
+	_proxyevent_UpDaemon();
+#endif
 }
 

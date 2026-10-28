@@ -100,7 +100,7 @@ BOOL GetTaskData(uint16 wPn,uint32 dwDI,TTime *pTime,TCSG_DATA_SHELL_BASE *pShBa
 void mpReadAreaResult(uint32 dwDI,uint8 byFrameNo,TCSG_DATA_SHELL_BASE *pShBaseUp);
 T3Bytes Dword2T3Byte(uint32 dwSrc);
 void DataofDB2CSGBCD(uint8 byType, void * pOut,const void * pIn);
-uint32 Long2CSGSignBcd(long nData,uint8 bySize,uint8 byUnit);
+uint32 Long2CSGSignBcd(long nData,uint8 bySize,uint8 byUnit,BOOL bCheck);
 //CSG2019TaskFunc.c
 BOOL TaskInfoGet(uint32 dwDI,void* pPara ,TASK_PARA_TYPE tpType,uint32 size);
 BOOL GetTaskDIPNByTaskID(uint32 dwTaskId,uint32 DIArray[],uint16 diMax,uint8 *pDICnt,uint16 pnArray[],uint16 pnMax,uint8 *pPnCnt);
@@ -112,6 +112,7 @@ BOOL AlignTimeByDDE(TTime * pTime,uint32 dwStartMins,uint32 dwEndMins,uint8 byDD
 void AddMeterCtrlTask(uint16 wMPNo,BOOL bTaskValid);
 //CSG2019Event.c
 void csgWriteEvent(uint16 wMPNo,TCsgEvent *pEvent);
+void csgWriteEvent_Update(uint16 wMPNo,TCsgEvent *pEvent);
 uint32 csgGetEventNum(uint16 wType,TTime *pSTime,TTime *pETime);
 #if(TRUE)
 uint16 csgReadEvent(uint16 wMPNo,uint32 dwDI,TTime *pSTime,TTime *pETime,uint8 *pBuf,uint16 wMaxLen,uint8 *next);
@@ -157,10 +158,27 @@ uint16 GetMeterNumOfTask_ByType(uint16 wDA,uint16 *wArry);
 uint32 GetEventSize(TCsgEvent *pEvent);
 uint32 GetAlmSize(TCsgAlm *pAlm);
 
+typedef struct _TCSGUpTimeCalc {
+	uint32 dwUpBaseMin;      /* 上报基准（分） */
+	uint32 dwUpIntervalMin;  /* 上报周期（分），月任务保留原值但不做网格运算 */
+	uint32 dwCjIntervalMin;  /* 采集周期（分） */
+	uint8  byUpUnit;         /* 0分 1时 2日 3月 */
+	uint8  byCjUnit;         /* 0分 1时 2日 3月 */
+}TCSGUpTimeCalc;
+
+void   csgUpTimeCalcInit(TCSGUpTimeCalc *pCalc,uint8 byUpUnit,uint16 wUpPeriod,uint8 byCjUnit,uint16 wCjPeriod,uint32 dwUpBaseMin);
+uint32 csgTimeAlignDown(uint32 dwTimeMin,uint32 dwBaseMin,uint32 dwIntervalMin);
+uint32 csgUpTimeData2Report(uint32 dwDataMin,const TCSGUpTimeCalc *pCalc);
+uint32 csgUpTimeReportDataStart(uint32 dwReportMin,const TCSGUpTimeCalc *pCalc);
+
 BOOL csgtask_get_info(TASK_PARA_TYPE tpType,uint8 byTaskNo,uint8* pPara,uint32 size);
 uint8 csgtask_getType(uint32 dataId);
 void InitTaskParas(BOOL bClear);
 
 BOOL GetReUpData(TCSG_DATA_SHELL_BASE *pShBaseUp,uint16 wMPNo,uint32 dwDI,uint32 dwTime);
+
+#ifdef FUNC_VPP
+uint16 GetVppNumOfTASK(uint8 taskId,uint16 wDA,uint16 *wArry);
+#endif
 
 #endif

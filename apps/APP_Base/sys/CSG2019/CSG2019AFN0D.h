@@ -243,6 +243,18 @@ typedef struct _E1008072{
 	uint16 MaxVol;				//电压极大值
 }PACK TCSG_E1008072;
 
+//日电碳计量统计数据
+typedef struct _E1008080 {
+#if(MUSER != MAR_GUANG_DONG)
+	uint8 byLen;
+#endif
+	TCSG_DateTimeYMDHM_Positive time;
+	uint8 EC_Quantity[5];
+	T3Bytes EC_Factor;
+	uint8 EC_DD[5];
+}PACK TCSG_E1008080;
+typedef TCSG_E1008080 TCSG_05E10401;
+
 typedef TCSG_E1008072 TCSG_E100C072;
 typedef TCSG_E1008072 TCSG_E1008073;
 typedef TCSG_E1008072 TCSG_E100C073;

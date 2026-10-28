@@ -272,6 +272,18 @@ SOURCE=.\MDLT645_97\MDLT645_97.c
 SOURCE=.\MDLT645_97\MDLT645_97.h
 # End Source File
 # End Group
+# Begin Group "VPP645"
+
+# PROP Default_Filter ""
+# Begin Source File
+
+SOURCE=.\VPP645\VPP645.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\VPP645\VPP645.h
+# End Source File
+# End Group
 # Begin Source File
 
 SOURCE=.\proTab.c

@@ -108,6 +108,7 @@ TLcdPassCfg *pCfg=(TLcdPassCfg *)(((size_t)pWin->hWinVar)+ArraySize(g_wsCP)*size
 	else
 	{
 		PassErroNum = 0;
+		pCfg->bySelType = 1;
 		pCfg->szDesc[0] = '\0';
 		WinClose();
 		if ( s_fvh != NULL )

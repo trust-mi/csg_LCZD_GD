@@ -344,6 +344,14 @@ SOURCE=.\sys\Dbase\dbf.c
 # PROP Default_Filter ""
 # Begin Source File
 
+SOURCE=.\sys\CSGRouter\meterUpStatus.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\sys\CSGRouter\meterUpStatus.h
+# End Source File
+# Begin Source File
+
 SOURCE=.\sys\CSGRouter\router.c
 # End Source File
 # Begin Source File
@@ -385,6 +393,14 @@ SOURCE=.\sys\Ctrl\northFunc.c
 # Begin Source File
 
 SOURCE=.\sys\Ctrl\northFunc.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\sys\Ctrl\vppCtrl.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\sys\Ctrl\vppCtrl.h
 # End Source File
 # Begin Source File
 
@@ -733,6 +749,10 @@ SOURCE=.\lcd\View\ViewReadingSta.c
 # Begin Source File
 
 SOURCE=.\lcd\View\ViewSigBat.c
+# End Source File
+# Begin Source File
+
+SOURCE=.\lcd\View\ViewStats.c
 # End Source File
 # Begin Source File
 

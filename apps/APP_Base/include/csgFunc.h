@@ -38,4 +38,5 @@ void show_xlInfo(char *showInfo,uint8 infoSize,char *pHead,uint32 dwValue,TTime 
 HPARA pGet_json_file(char *patch);
 BOOL check_file_back(BOOL IsSet,char *name);
 char *get_terCfg_patch(BOOL bMain);
+void get_terminalVer(uint32 *ver,TTime *dateTime);
 #endif //_CSGFUNC_H_

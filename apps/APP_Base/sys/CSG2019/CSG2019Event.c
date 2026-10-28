@@ -80,6 +80,10 @@ uint32 GetEventSize(TCsgEvent *pEvent)
 	case 13: dwSize += sizeof(TCsgERD13); break;
 	case 14: dwSize += sizeof(TCsgERD14); break;
 	case 15: dwSize += sizeof(TCsgERD15); break;
+	#ifdef FUNC_NEW_BD
+	case 16: dwSize += sizeof(TCsgERD16); break;
+	case 17: dwSize += sizeof(TCsgERD17); break;
+	#endif
 	case 99: dwSize += sizeof(TCsgERD99); break;
 	}
 	return dwSize;
@@ -107,6 +111,29 @@ void csgWriteEvent(uint16 wMPNo,TCsgEvent *pEvent)
 	} 
 	os_SEM_V(_PV_csgEvent);
 }
+
+void csgWriteEvent_Update(uint16 wMPNo,TCsgEvent *pEvent)
+{//更新事件数据
+	uint8 EventMask[33]={0};
+	
+	if(NULL == gpCsgEventCtrl)
+		return;
+	sys_CSGGetAlmMask(BIT2,EventMask,sizeof(EventMask));
+	os_SEM_P(_PV_csgEvent);
+	if(EventMask[(pEvent->byEventNo-1)/8] & (1<<((pEvent->byEventNo-1)&0x07)))
+	{
+		DBC_UPDATERECORD_T dbIns;
+		uint8 addr[6] = {0};
+		uint32 dwSize = GetEventSize(pEvent);
+		if (csg_mp_info(wMPNo,addr,NULL,NULL))
+		{
+			SET_DBC_UpdateRecord_T(&dbIns,wMPNo,0x0E,0xE2010000+pEvent->byEventNo,1,pEvent->dwTime,addr,dwSize,(uint8*)pEvent);
+			dataCenter_UpdateRecord(&dbIns,NULL,0);	
+		}
+	} 
+	os_SEM_V(_PV_csgEvent);
+}
+
 #else	
 void csgWriteEvent(uint16 wMPNo,TCsgEvent *pEvent)
 {//更新事件数据
@@ -509,7 +536,7 @@ TTime			 tUp;
 
 	afn0EPoint.pEventERD7 = (TCSG_ERD7*)pBuf;
 	Sec2Time(pEvent->ERD.ERD7.dwTime,&tUp);
-	CSG_DTToTimeSmHDMY(&afn0EPoint.pEventERD8->eTime,&tUp,TD21);
+	CSG_DTToTimeSmHDMY(&afn0EPoint.pEventERD7->eTime,&tUp,TD21);
 	memcpy(afn0EPoint.pEventERD7->byPw,pEvent->ERD.ERD7.pw,16);
 	afn0EPoint.pEventERD7->byMAddr = pEvent->ERD.ERD7.msa;
 }
@@ -695,6 +722,43 @@ static void ERD15ToBuf(TCsgEvent *pEvent,uint8 *pBuf)
 	memcpy(afn0EPoint.pEventERD15->before,&pEvent->ERD.ERD15.before,sizeof(afn0EPoint.pEventERD15->before));
 }
 
+#ifdef FUNC_NEW_BD
+static void ERD16ToBuf(TCsgEvent *pEvent,uint8 *pBuf)
+{
+	TCSG_POINT	afn0EPoint;
+	TTime		tUp;
+	
+	CHECKPTR0(pEvent);
+	CHECKPTR0(pBuf);
+	
+	afn0EPoint.pEventERD16 = (TCSG_ERD16*)pBuf;
+	Sec2Time(pEvent->ERD.ERD16.dwTime,&tUp);								
+	CSG_DTToTimeSmHDMY(&afn0EPoint.pEventERD16->eTime,&tUp,TD21);
+}
+
+static void ERD17ToBuf(TCsgEvent *pEvent,uint8 *pBuf)
+{
+	TCSG_POINT	afn0EPoint;
+	TTime		tUp;
+	
+	CHECKPTR0(pEvent);
+	CHECKPTR0(pBuf);
+	
+	afn0EPoint.pEventERD17 = (TCSG_ERD17*)pBuf;
+	Sec2Time(pEvent->ERD.ERD17.dwSTime,&tUp);				
+	CSG_DTToTimeSmHDMY(&afn0EPoint.pEventERD17->stTime,&tUp,TD21);
+	if(pEvent->ERD.ERD17.dwETime != 0xFFFFFFFF)
+	{
+		Sec2Time(pEvent->ERD.ERD17.dwETime,&tUp);								
+		CSG_DTToTimeSmHDMY(&afn0EPoint.pEventERD17->edTime,&tUp,TD21);
+	}
+	else
+	{
+		memset(&afn0EPoint.pEventERD17->edTime,0xFF,sizeof(TCSG_DateTimeSmHDMY));
+	}
+}
+#endif
+
  BOOL Event2Buf(TCsgEvent *pEvent,uint8 *pBuf)
 {
 	if(pEvent->byType == 1)
@@ -753,6 +817,16 @@ static void ERD15ToBuf(TCsgEvent *pEvent,uint8 *pBuf)
 	{//ERD15
 		ERD15ToBuf(pEvent,pBuf);
 	}
+	#ifdef FUNC_NEW_BD
+	else if(pEvent->byType == 16)
+	{//ERD16
+		ERD16ToBuf(pEvent,pBuf);
+	}
+	else if(pEvent->byType == 17)
+	{//ERD17
+		ERD17ToBuf(pEvent,pBuf);
+	}
+	#endif
 	else return FALSE;
 	return TRUE;
 }

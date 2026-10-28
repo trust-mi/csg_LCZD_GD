@@ -51,8 +51,8 @@ static const WIN_STRUCT g_ws485Channel[] =
 	{CT_STATIC,  8|PS_ROW_CENT,0,0, "停止位", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,8,9,10, NULL,	NULL, OnStopSel, NULL, 0},
 
-	{CT_BTN,	11,PS_WIN_LEFT|4,6, "确定", NULL, _OnBtnSet485, NULL, 0},
-	{CT_BTN_CANCEL, 11,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	11,PS_WIN_LEFT|6,6, "确定", NULL, _OnBtnSet485, NULL, 0},
+	{CT_BTN_CANCEL, 11,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static void _On485PortFunc(HPARA hPara)
@@ -193,8 +193,8 @@ static const WIN_STRUCT g_wsCcoChannel[] =
 	{CT_STATIC,  8|PS_ROW_CENT,0,0, "宽带频段", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,8,11,12, NULL,	NULL, _OnBandFreq, NULL, 0},
 
-	{CT_BTN,	11,PS_WIN_LEFT|4,6, "确定", NULL, _OnBtnSetCco, NULL, 0},
-	{CT_BTN_CANCEL, 11,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	11,PS_WIN_LEFT|6,6, "确定", NULL, _OnBtnSetCco, NULL, 0},
+	{CT_BTN_CANCEL, 11,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static void _OnCcoChannel(HPARA hPara)

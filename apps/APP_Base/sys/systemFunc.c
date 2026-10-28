@@ -7,7 +7,8 @@
 //	操作系统 : CSG
 //	备    注 :
 ///////////////////////////////////////////////////////////////
-#if(MOS_LINUX)
+#include "app_base.h"
+#if(!MOS_MSVC)
 #include <sys/types.h>  // 定义 pid_t、uid_t 等类型（waitpid 依赖）
 #include <sys/wait.h>   // for waitpid
 #include <ctype.h>      // for isdigit
@@ -15,7 +16,6 @@
 #include <fcntl.h>
 #include <unistd.h>   // 用于文件路径操作
 #endif
-#include "app_base.h"
 #include "cJSON.h"
 #include "ttuBase.h"
 #include "csgFunc.h"
@@ -606,7 +606,7 @@ BOOL get_app_sysInfo(char *name,uint16 *cpu,uint32 *mem)
 		*cpu = get_appCpu_usage(pid);
 		*mem = get_appMemory_usage(pid);
 
-//        printf("app %s pid %d cpu rate: %d mem use: %d\n",name,pid,*cpu, *mem);
+//		printf("app %s pid %d cpu rate: %d mem use: %d\n",name,pid,*cpu, *mem);
 		return TRUE;
 	}
 #endif
@@ -965,6 +965,7 @@ BOOL check_usb_mount(void)
 
 static int execute_iptables_cmd(const char *cmd) 
 {
+#if(MOS_LINUX)
     int ret = system(cmd);
     // system返回值是waitpid的状态，需要解析出命令的实际退出码
     if (ret == -1) 
@@ -978,6 +979,9 @@ static int execute_iptables_cmd(const char *cmd)
         return WEXITSTATUS(ret); // 返回命令的实际退出码（0=成功，非0=失败）
     }
     return -2; // 子进程异常退出（如被信号终止）
+#else
+	return 0;
+#endif
 }
 
 //确保本地回环(lo)的1883端口流量始终被允许，且规则位于链首 这是保证本地连接不断开的关键
@@ -1209,7 +1213,7 @@ static void _set_netMac(uint8 eth,uint8 *macAddr)
 		char *newLine = NULL;
 
 		_get_mac_now(eth,mac,sizeof(mac));
-		newLine = strstr(mac,'\n');
+		newLine = strstr(mac,"\n");
 		if(newLine)
 			*newLine='\0';
 	}
@@ -1265,7 +1269,7 @@ static void _set_netMac(uint8 eth,uint8 *macAddr)
 	app_Trace("set eth%d mac %s",eth,mac);
 }
 
-BOOL ondeal_netMac(uint16 mNo,uint32 dataid,uint8 *pData)
+BOOL ondeal_netMac(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 {
 	uint8 i,macAddr[6];
 

@@ -1,23 +1,23 @@
 ///////////////////////////////////////////////////////////////
-//	文 件 名 : ViewStats.c
-//	文件功能 : 查看任务数据统计
+//	文 件 名 : HPLCMinCurvCfg.c
+//	文件功能 : 分钟采集调试
 //	作    者 : 终端软件
 //	创建时间 : 2025年10月05日
 //	项目名称 : 南网基础应用
-//	操作系统 :
-//	备    注 :
-//	历史记录 :
+//	操作系统 : 
+//	备    注 : 
+//	历史记录 : 
 ///////////////////////////////////////////////////////////////
 #include "app_base.h"
 #include "lcd.h"
 #include "module.h"
 extern const WIN_STRUCT g_wsTxt[WS_TXT_SIZE];
-//static int nFuncType;
 
-void MinTaskStats(HPARA hPara);
-void MinCurvUpSta(HPARA hUser);
+extern void MinTaskStats(HPARA hPara);
+extern void MinCurvUpSta(HPARA hUser);
 void StartReportLoadData(HPARA hPara);
 void StopReportLoadData(HPARA hPara);
+void GetModUpSta(HPARA hPara);
 
 typedef struct _TLcdMinCurv{
 	char Buf[WS_TXT_SIZE][31];
@@ -25,8 +25,9 @@ typedef struct _TLcdMinCurv{
 
 const WIN_STRUCT g_wsMinCurv[]=
 {
-	{CT_FIXED_MENU, 0,0,0, "分钟采集开关设置",		NULL, MinCurvUpSta, NULL, 0},
-//	{CT_FIXED_MENU, 2,0,0, "分钟采集任务数据统计",	NULL, MinTaskStats, NULL, 0},
+	{CT_FIXED_MENU, 0,0,0, "查询分钟采集开关",		NULL, GetModUpSta,	NULL, 0},
+	{CT_FIXED_MENU, 2,0,0, "设置分钟采集开关",		NULL, MinCurvUpSta, NULL, 0},
+	{CT_FIXED_MENU, 4,0,0, "分钟采集任务数据统计",	NULL, MinTaskStats,	NULL, 0},
 };
 const WIN_STRUCT g_wsMODUPSET[] =
 {
@@ -71,56 +72,30 @@ void MinCurvUpSta(HPARA hPara)
 	SetWinStruct( p, g_wsMODUPSET, ArraySize(g_wsMODUPSET), 1 );
 	WinOnActive(pWin);
 }
-/*void MinCurvUpSta(HPARA hUser)
-{
-	TWin *pWin = WinOpenOnDesk();
-	TLcdMinCurv *pCfgPara;
-	PARA_WIN_STRUCT *pWinPara;
-	TDCCfg *p;
-	uint8 byI;
-
-	CHECKPTR0(pWin);
-	p=&pWin->iCfg;
-	nFuncType = (int)(size_t)hUser;
-	p->fOnTimeOut = StdTimeOut;
-	pWin->hWinVar = MemAlloc(sizeof(TLcdMinCurv) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
-	pCfgPara	= (TLcdMinCurv *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
-	pWinPara	= (PARA_WIN_STRUCT *)pWin->hWinVar;
-	for(byI=0;byI<WS_TXT_SIZE;byI++)
-	{
-		pWinPara[byI].adwPara[2] = (size_t)pCfgPara->Buf[byI];
-	}
-	SetWinStruct( p,g_wsTxt, ArraySize(g_wsTxt), 1 );
-	WinOnActive(pWin);
-}*/
 
 void GetModUpSta(HPARA hPara)
 {
 	uint8 buf;
-
-	if(sys_CSGxxParaRead(0,0xE000120B,&buf,1)==CSG_PARAM_SUCCESS)
+	
+	if(CSG_PARAM_SUCCESS == sys_CSGxxParaRead(0,0xE000120B,&buf,1))
 	{
 		switch(buf)
 		{
 		case 0:
-			MsgBox(NULL,"上报关闭");
+			MsgBoxAutoClose("提示", "上报关闭!", 2);
 			break;
 		case 1:
-			MsgBox(NULL,"上报开启");
+			MsgBoxAutoClose("提示", "上报开启!", 2);
 			break;
 		default:
-			MsgBox(NULL,"查询失败!");
+			MsgBoxAutoClose("提示", "查询失败!", 2);
 			break;
 		}
-		os_Sleep(3000);
-		WinClose();
 		return;
 	}
 	else
 	{
-		MsgBox(NULL,"查询失败!");
-		os_Sleep(2000);
-		WinClose();
+		MsgBoxAutoClose("提示", "查询失败!", 2);
 		return;
 	}
 }
@@ -139,26 +114,24 @@ void SetModUpSta(HPARA hPara)
 
 void StartReportLoadData(HPARA hPara)
 {
-	uint8 buf;
-
-	if(sys_CSGxxParaWrite(0,0xE000120B,&buf,1))
-		MsgBox(NULL, "启动成功!");
+	uint8 buf[1];
+	
+	buf[0] = 1;
+	if(0 == sys_CSGxxParaWrite(0,0xE000120B,buf,1))
+		MsgBoxAutoClose("提示", "启动成功!", 2);
 	else
-		MsgBox(NULL, "启动失败!");
-	os_Sleep(2000);
-	WinClose();
+		MsgBoxAutoClose("提示", "启动失败!", 2);
 	return;
 }
 
 void StopReportLoadData(HPARA hPara)
 {
-	uint8 buf;
-
-	if(sys_CSGxxParaWrite(0,0xE000120B,&buf,1))
-		MsgBox(NULL, "关闭成功!");
+	uint8 buf[1];
+	
+	buf[0] = 0;
+	if(0 == sys_CSGxxParaWrite(0,0xE000120B,buf,1))
+		MsgBoxAutoClose("提示", "关闭成功!", 2);
 	else
-		MsgBox(NULL, "关闭失败!");
-	os_Sleep(2000);
-	WinClose();
+		MsgBoxAutoClose("提示", "关闭失败!", 2);
 	return;
 }

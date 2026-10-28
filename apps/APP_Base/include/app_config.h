@@ -17,8 +17,11 @@
 #define PORT_BT2_NO             (10)   //第二路蓝牙
 #define PORT_N01_NO             (11)   //第一路上行通道
 #define PORT_N02_NO             (12)   //第二路上行通道
+#define PORT_FZ1_NO             (22)   //本体分支
+#define PORT_FZ2_NO             (23)   //扩展槽分支1
+#define PORT_FZ3_NO             (24)   //扩展槽分支2
 
-#define PORT_DWN_MAX_NUM        (10)   //最大下行端口数量
+#define PORT_DWN_MAX_NUM        (13)   //最大下行端口数量
 //-----------------------------------------------------------
 //-APP类型定义
 //-----------------------------------------------------------
@@ -50,9 +53,9 @@
 //	宏 名 称 : APP_SEL
 //	功    能 : 选择用户类型
 ///////////////////////////////////////////////////////////////
-#define MUSER                   MAR_YUN_NAN
+#define MUSER                   MAR_GUANG_DONG
 
-#define	APP_SEL					APP_STTU //.APP_FK//.     /* !!! must choose !!! */
+#define	APP_SEL					APP_FK //APP_JZQ //APP_STTU //..     /* !!! must choose !!! */
 
 //现阶段同一款产品不涉及两个平台，此处暂时使用产品型号，强制规整以下类型
 #if(APP_SEL == APP_STTU)		//台区终端
@@ -72,51 +75,66 @@
 //-----------------------------------------------------------
 //-功能选择
 //-----------------------------------------------------------
-#define FUNC_FLEXIBLE_CTRL		//柔性控制
+#define FUNC_FLEXIBLE_CTRL			//柔性控制
+
+//#define FUNC_NEW_BD				//26版本保电
+
+//#define FUNC_NEW_REPORT			//新主动上报模式
+#if(APP_SEL == APP_STTU)
+	#define FUNC_DATASHARE			//数据共享
+	//#define PEE_DEEP_APP			//电鸿深化应用
+	#define FUNC_TWOWAY_INTERACTION //电鸿--居民双向互动
+#endif
 
 /********* 深圳 *********/
 #if(MUSER == MAR_SHEN_ZHEN)
-#define FUNC_ALLEVENT_CJ        //全事件采集
-#define FUNC_CURVE_REPORT       //曲线补上送
+	#define FUNC_ALLEVENT_CJ		//全事件采集
+	#define FUNC_CURVE_REPORT		//曲线补上送
 #endif
 /********* 广东 *********/
 #if(MUSER == MAR_GUANG_DONG)
 	#define FUNC_CURVE_REPORT       //曲线补上送
+//	#define FUNC_VPP				//虚拟
+	#define PV_CTRL					//光伏调控
+	#define	FUNC_NEW_BD			
 #endif
+
 /********* 广州 *********/
 #if(MUSER == MAR_GUANG_ZHOU)
 	#define FUNC_CURVE_REPORT       //曲线补上送
 	#define FUNC_MINUTE_CJ          //分钟采集
-#endif
+	#define FUNC_CURDROP		    //电流骤降
 
-#if(APP_SEL == APP_STTU)
-#define FUNC_DATASHARE			//数据共享
-//#define PEE_DEEP_APP			//电鸿深化应用
+#if(APP_SEL == APP_JZQ)
+	#define FUNC_LVTS				//低压透明化场景
+ #endif
 #endif
 
 #if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_STTU))
-#define PV_CTRL					//云南光伏
+	#define PV_CTRL					//云南光伏
 #endif
 //-----------------------------------------------------------
 //-厂商编码
 //-----------------------------------------------------------
 #if(MUSER == MAR_SHEN_ZHEN)
  #if(FACTORY_NAME_CODE == FACTORY_NAME_JH)
-	#define	FACTORY_CODE			(0x4A48)
+	#define	FACTORY_CODE		(0x4A48)
  #else
-	#define	FACTORY_CODE			(0x5745)
+	#define	FACTORY_CODE		(0x5745)
  #endif
+#elif(MUSER == MAR_GUI_ZHOU)
+	#define	FACTORY_CODE		(0x6115)
 #else
-	#define	FACTORY_CODE			(0xDF00)
+	#define	FACTORY_CODE		(0xDF00)
 #endif
 
 //-----------------------------------------------------------
 //-设备厂商代号(4字节)
 //-----------------------------------------------------------
 #if(FACTORY_NAME_CODE == FACTORY_NAME_JH)
-	#define TERMINAL_CODE			"HZJH"
+	#define TERMINAL_CODE		"HZJH"
 #else
-	#define TERMINAL_CODE			"DWSD"
+	#define TERMINAL_CODE		"DWSD"
 #endif
 //-----------------------------------------------------------
 //app名称
@@ -124,7 +142,7 @@
 #define APP_NAME				"sys."APP_BASE
 
 //app内部SV01.000
-#define APP_VERSION				"010040"
+#define APP_VERSION				"010090"
 #define HADVER					"010000"
 #define APP_VERSION_CSG			"V1.0.0"
 //配置文件
@@ -138,6 +156,7 @@
 #define TERMINAL_BASE_NAME		"termConfig"
 #define TERMINAL_USER_NAME		"userConfig"
 #define TERMINAL_MONITOR_NAME	"safeMonitor"
+#define TERMINAL_VERSION_NAME	"verConfig"
 
 //配置文件路径
 #if(MOS_MSVC)
@@ -200,6 +219,7 @@
 #define FILE_UPDATA_MODULE		"_update"
 #define FILE_OTP_CFG			"sysotp.dat"
 #define FILE_ASSET				"asset.dat"
+#define FILE_METER_UP_STATUS	"meterUpStatus.nvm"
 
 //订阅主题
 #define CLIENTIDPUB				APP_NAME "_Pub"
@@ -227,11 +247,6 @@
 #ifndef	MONS_SAVE
 #define	MONS_SAVE				12	//固定
 #endif
-
-#ifndef	HIS_ST_SAVETIME		
-#define HIS_ST_SAVETIME			YES
-#endif
-
 
 #ifndef ACD_0_KELU				//..南网规约里有对ACD的要求，即如果是0则不带告警，1带告警，但附加域里没有事件计数器。但科陆主站如果ACD=1还判断计数器，因此这里ACD=0；
 #define ACD_0_KELU				YES
@@ -289,6 +304,7 @@
 #define		MS_HPLC_CURVE	20		//查询负荷曲线
 #define		MS_HPLC_DYXX	21		//查询电压相序
 #define     MS_HPLC_TIME    22      //查询时间
+#define		MS_MP_PVSET		23		//光伏协议转换器参数设置
 
 //液晶调节功能定义
 #define		BACKLIGHT_PLUS	0		//背光+

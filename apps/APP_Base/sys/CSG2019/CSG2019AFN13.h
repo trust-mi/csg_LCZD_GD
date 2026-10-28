@@ -179,11 +179,22 @@ typedef struct _TCSG_ARD30{
 	uint8       almBuf[63*5];			    //模块更换
 }PACK TCSG_ARD30;
 
+#ifdef FUNC_CURDROP
+typedef struct _TCSG_ARD33{
+	TAlmHead    almHead;
+	uint8   flag;
+	uint16  lastV[3];
+	T3Bytes	lastI[3];		
+	uint16  V[3];		
+	T3Bytes	I[3];			
+}PACK TCSG_ARD33;
+#else
 typedef struct _TCSG_ARD33{
 	TAlmHead    almHead;
 	uint16		value;
 	uint8		install;
 }PACK TCSG_ARD33;
+#endif
 
 typedef struct _TCSG_ARD34{
 	TAlmHead	almHead;
@@ -240,6 +251,11 @@ typedef struct _TCSG_ARD40{
 	uint8 memory[4];
 }PACK TCSG_ARD40;
 
+typedef struct _TCSG_ARD42{
+	TAlmHead	almHead;
+    uint16 framelen;
+}PACK TCSG_ARD42;
+
 typedef struct _TARD43Data{
 	uint16 U[3];
 	T3Bytes I[3];
@@ -258,6 +274,38 @@ typedef struct TCSG_ARD43{
 	TARD43Data OccWave[20];					//事件发生时刻前后各5个周波有效值
 	TARD43Data RecWave[20];					//事件结束时刻前后各5个周波有效值
 }PACK TCSG_ARD43;
+
+#ifdef FUNC_NEW_BD
+#if (1) //固定使用老保电结构
+typedef struct _TCSG_ARD73{
+	TAlmHead	almHead;
+	uint8		byNum;
+	uint16		wMpNo;
+	uint32		dwDatabef;				
+	uint32		dwDataaft;
+}PACK TCSG_ARD73;
+#else
+typedef struct _TCSG_ARD73{
+	TAlmHead	almHead;
+	uint16		wYxData;			//遥信状态数据源
+	uint32		dwDatabef;				
+	uint32		dwDataaft;
+}PACK TCSG_ARD73;
+#endif
+#endif
+
+typedef struct _TCSG_ARD72{
+	TAlmHead	almHead;
+	char appId[128];
+	uint8 signType;
+	uint8 signTime;
+	uint8 errMsg;
+}PACK TCSG_ARD72;
+
+typedef struct _TCSG_ARD97{				
+	TAlmHead	almHead;
+	uint16		wNum;
+}PACK TCSG_ARD97;
 
 typedef struct _TCSG_ARD99{				
 	TAlmHead	almHead;
@@ -359,7 +407,11 @@ ALM_DI_DEClAR(4B,14);					//电压不平衡越限
 ALM_DI_DEClAR(4C,22);					//发现未知电表
 ALM_DI_DEClAR(4D,11);					//表盖扭盒开启告警
 ALM_DI_DEClAR(4E,11);					//表盖开启告警
-ALM_DI_DEClAR(A1,34);					//停电告警
+#ifdef FUNC_TWOWAY_INTERACTION
+ALM_DI_DEClAR(A1,2);                    //电瓶车充电告警
+#else
+ALM_DI_DEClAR(A1, 34);					//停电告警
+#endif // FUNC_TWOWAY_INTERACTION
 ALM_DI_DEClAR(56,33);					//备用电池欠压告警
 ALM_DI_DEClAR(58,36);					//电能表载波模块更换告警
 ALM_DI_DEClAR(60,29);                   //安全监测告警
@@ -369,12 +421,20 @@ ALM_DI_DEClAR(64,2);					//计量芯片故障告警
 ALM_DI_DEClAR(57,27);					//远程模块更换告警
 ALM_DI_DEClAR(70,39);                   //测量点参数变更
 ALM_DI_DEClAR(71,40);                   //测量点参数变更
+#ifdef FUNC_NEW_BD
+ALM_DI_DEClAR(73,73);					//开关状态异常
+#endif
+ALM_DI_DEClAR(7A, 2);					//电流逆相序
+ALM_DI_DEClAR(7B, 2);					//零线电流异常
 ALM_DI_DEClAR(81,20);                   //A相电能质量告警
 ALM_DI_DEClAR(82,20);                   //B相电能质量告警
 ALM_DI_DEClAR(83,20);                   //C相电能质量告警
+ALM_DI_DEClAR(84,42);                   //电表管理单元透传上送告警
 ALM_DI_DEClAR(85,43);                   //A相暂态电压异常告警
 ALM_DI_DEClAR(86,43);                   //B相暂态电压异常告警
 ALM_DI_DEClAR(87,43);                   //C相暂态电压异常告警
+ALM_DI_DEClAR(A2,33);                   //负荷骤降
+ALM_DI_DEClAR(FC,97);					//节点停上电
 ALM_DI_DEClAR(FE,99);
 ALM_DI_DEClAR(9A,9A);
 #if (MOS_MSVC)

@@ -43,7 +43,7 @@ void GetRatedCurVol(uint16 wMPNo,int32 *pNV,uint32 * pNA)
 	if(!csg_mp_IsPublic(wMPNo))
 	{
 		if (pNV)
-			*pNV = gVars.ACSCfg.byStdVolt*10;
+			*pNV = gVars.ACSCfg.wStdVolt;
 		if(pNA)
 		{
 #if((MUSER == MAR_GUI_ZHOU) && (APP_SEL == APP_FK))
@@ -58,7 +58,7 @@ void GetRatedCurVol(uint16 wMPNo,int32 *pNV,uint32 * pNA)
 		if (pNV)
 		{
 			*pNV = csg_mp_GetRatedVol(wMPNo);
-			DEFAULT_VALUE(*pNV,(gVars.ACSCfg.byStdVolt*10));
+			DEFAULT_VALUE(*pNV,(gVars.ACSCfg.wStdVolt));
 		}
 
 		if (pNA)
@@ -290,7 +290,7 @@ CSG_THRESHOLD_T thr;
 	DEFAULT_VALUE(wIDistort,500);						//恢复默认值3%
 	DEFAULT_VALUE(wIDistortOff,300);
 
-	DEFAULT_VALUE(wResumeV,(gVars.ACSCfg.byStdVolt*85));			//85%
+	DEFAULT_VALUE(wResumeV,((gVars.ACSCfg.wStdVolt*85)/10));			//85%
 	DEFAULT_VALUE(wResumeI,250);			//5%
 	DEFAULT_VALUE(byHappenMins,15);
 	DEFAULT_VALUE(byRecvMins,15);
@@ -471,7 +471,8 @@ CSG_THRESHOLD_T thr;
 			pMPStatus->AlmPara[byOffset_ov]++;							//当前过压恢复累计时间
 			if(pMPStatus->AlmPara[byOffset_ov] >= byDwnMins)
 			{//过压恢复告警
-				mpCSGWriteAlmARD2(wMPNo,GY_TAG(byPhase),GetSec(),0x00);
+				if (wMPNo != 0)
+					mpCSGWriteAlmARD2(wMPNo,GY_TAG(byPhase),GetSec(),0x00);
 				pMPStatus->AlmPara[byOffset_ov]	= 0;
 				pMPStatus->dwAlmFlag &= ~(1<<byOffset_ov);
 			}
@@ -491,7 +492,8 @@ CSG_THRESHOLD_T thr;
 			{//过压开始告警
 				pMPStatus->dwAlmFlag |= (1<<byOffset_ov);
 				pMPStatus->AlmPara[byOffset_ov]	= 0;
-				mpCSGWriteAlmARD2(wMPNo,GY_TAG(byPhase),GetSec(),0x01);
+				if (wMPNo != 0)
+					mpCSGWriteAlmARD2(wMPNo,GY_TAG(byPhase),GetSec(),0x01);
 			}
 		}
 		else
@@ -507,7 +509,8 @@ CSG_THRESHOLD_T thr;
 			pMPStatus->AlmPara[byOffset_ol]++;							//当前过流恢复累计时间
 			if(pMPStatus->AlmPara[byOffset_ol] >= byDwnMins)
 			{//过流恢复告警
-				mpCSGWriteAlmARD2(wMPNo,GL_TAG(byPhase),GetSec(),0x00);
+				if (wMPNo != 0)
+					mpCSGWriteAlmARD2(wMPNo,GL_TAG(byPhase),GetSec(),0x00);
 				pMPStatus->AlmPara[byOffset_ol]	= 0;
 				pMPStatus->dwAlmFlag &= ~(1<<byOffset_ol);
 			}
@@ -527,7 +530,8 @@ CSG_THRESHOLD_T thr;
 			{//过流开始告警
 				pMPStatus->dwAlmFlag |= (1<<byOffset_ol);
 				pMPStatus->AlmPara[byOffset_ol]	= 0;
-				mpCSGWriteAlmARD2(wMPNo,GL_TAG(byPhase),GetSec(),0x01);
+				if (wMPNo != 0)
+					mpCSGWriteAlmARD2(wMPNo,GL_TAG(byPhase),GetSec(),0x01);
 			}
 		}
 		else
@@ -738,8 +742,10 @@ void mpCommErrDaemon(uint16 wMPNo)
 	}
 	else
 	{//此处预防一下对时
-		if((p->mpDataEx2[wMPNo].OldTxNum+1) >= p->mpDataEx2[wMPNo].TxNum)
+		if((uint8)(p->mpDataEx2[wMPNo].TxNum - p->mpDataEx2[wMPNo].OldTxNum) <= 1)
+		{
 			return;
+		}
 	}
 	p->mpDataEx2[wMPNo].dwLastOKTime = 0;
 	if(wNo <= MAX_MULTIMETER_NUM)

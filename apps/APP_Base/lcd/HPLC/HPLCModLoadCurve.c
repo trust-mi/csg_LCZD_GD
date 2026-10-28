@@ -62,8 +62,8 @@ const WIN_STRUCT g_wsMODSTA[] =
 	{CT_STATIC, 6|PS_ROW_CENT,0,0, "采集开关:", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,6,9,10, NULL,	NULL, OnSwitchSet, NULL, 0},
 
-	{CT_BTN_OK,		12,PS_WIN_LEFT|4,6, "启动",	NULL, OnBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,	12,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN_OK,		12,PS_WIN_LEFT|6,6, "启动",	NULL, OnBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,	12,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static void OnSwitchSet(HPARA hObj)

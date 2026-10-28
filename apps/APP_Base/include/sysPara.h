@@ -167,8 +167,12 @@ TOTPCfg *pGetOTPCfg(void);
 BOOL csg_mp_IsPublic(uint16 mpno);
 BOOL csg_mp_IsValid(uint16 mpno);
 BOOL csg_mp_IsValid_Ex(uint16 mpno);
+#ifdef FUNC_LVTS
+BOOL csg_mp_NeedTaskReport(uint16 mpno);
+#endif
 BOOL csg_mp_IsZBPort(uint16 mpno);
 BOOL csg_mp_IsGy97(uint16 mpno);
+BOOL csg_mp_IsGy07(uint16 mpno);
 BOOL csg_mp_IsVIP(uint16 mpno);
 CSG_METER_T *pGetMeter(uint16 mNo);
 uint32 csg_mp_GetRatedCurrent(uint16 mpno);
@@ -180,6 +184,7 @@ BOOL csg_mp_IsAddrValid(uint8 *pAddr);
 BOOL csg_mp_IsMulti(uint16 mpno);
 BOOL csg_GetMPAddr(uint16 mpno,TSA *saa);
 uint16 csg_GetMPBaud(uint16 mpno);
+char csg_GetMPParity(uint16 mpno);
 uint16 GetMPNum(uint8 byType,uint8 *pOutFlag);
 void csg_mp_GetVipList(uint16 *plist, uint16 wMaxNum);
 void csg_mp_GetMD5(uint16 mpno,uint8 *pHash, uint8 len);
@@ -199,17 +204,30 @@ uint8 csg_mp_GetDevSta(uint16 mpno);
 BOOL csg_mp_SetDevSta(uint16 mpno,uint8 online);
 uint32 csg_mp_GetPdDevOnline(HPARA hDev);
 
+uint16 csg_mp_getDiffNcategory(uint16 start,uint8 ncategory);
 uint16 csg_mp_getDiffmp(uint16 start);
 BOOL csg_mp_ctpt(uint16 mpno,uint16 *ct,uint16 *pt);
 
+BOOL csg_mp_isHave(uint8 ncategory,uint8 ntype,uint8 istotal,uint8 flag);
+BOOL csg_mp_Cmp(uint16 mpno,uint8 ncategory,uint8 ntype,uint8 istotal,uint8 flag);
+
+BOOL csg_mp_fzAddr(uint16 wmpNo,uint8 *addr);
+
 BOOL csg_mp_info(uint16 mpno,uint8 *addr,uint8 *protocol,uint8 *port);
 BOOL csg_mp_checkAttr(uint16 mpno,uint8 attr);
+BOOL csg_mp_checkCategory(uint16 mpno,uint8 ncategory);
 BOOL sys_broadcastSub(TBTSubsec *p);
 
 void csg_mp_clearAll(void);
 void task_clear_all(void);
 void task_check_clear_startup(void);
 void clear_taskcfg_factory(void);
+
+void set_mp_safemode(uint16 wMPSeqNo,BOOL bUse);
+void set_mp_safemode(uint16 wMPSeqNo,BOOL bUse);
+BOOL SafeModeIsInit(uint16 wMPSeqNo);
+void write_mp_meterno(WORD wMPSeqNo,BYTE *meterno);
+BOOL TSA2MPSeqNo(TSA *sa,uint8 byType,uint16 *pwMPSeqNo);
 
 BOOL sys_GetDxjcCfg(uint8 *valid,uint16 *hhmm,uint8 *inter);
 BOOL sys_GetDxjcTime(uint16 *value);
@@ -222,6 +240,9 @@ BOOL sys_getRecoverTime(uint8 *mins);
 //端口授权监控参数
 BOOL sys_GetPortMonitor(uint8 *rs485,uint8 *bt,uint8 *ssh);
 BOOL sys_dataShare(void);
+#ifdef FUNC_CURDROP
+BOOL sys_curDrop(uint8 *thresHold,uint8 *time,uint32 *lastRange);
+#endif
 #ifdef PEE_DEEP_APP
 BOOL sys_getPlugPlay(uint8 *value);
 #endif

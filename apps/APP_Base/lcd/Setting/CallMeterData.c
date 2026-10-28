@@ -23,6 +23,16 @@ typedef enum CallDataType{
 	CALLDATA_REVACTPOWER,		//反向有功
 	CALLDATA_REACTIVEPOWER,		//正向无功
 	CALLDATEA_REVREACTPOWER,	//反向无功
+#ifdef FUNC_LVTS
+	CALLDATEA_VOLTAGE,			//三相电压
+	CALLDATEA_VOLTAGE_A,		//A相电压
+	CALLDATEA_VOLTAGE_B,		//B相电压
+	CALLDATEA_VOLTAGE_C,		//C相电压
+	CALLDATEA_CURRENT,			//三相电流
+	CALLDATEA_CURRENT_A,		//A相电流
+	CALLDATEA_CURRENT_B,		//B相电流
+	CALLDATEA_CURRENT_C		    //C相电流
+#endif
 }CallDataType;
 
 typedef enum CallWarnType{
@@ -59,11 +69,16 @@ typedef struct _TCallMeterData{
 	BOOL bWarnEvent;
 }TCallMeterData;
 
+#ifdef FUNC_LVTS
+static const char *UDesc[] = {"Ua", "Ub", "Uc"};
+static const char *IDesc[] = {"Ia", "Ib", "Ic"};
+#endif
+
 static void _OnCallType(HPARA hPara);
 static void _OnDataType(HPARA hPara);
 static void _OnBtnCallData(HPARA hPara);
-extern BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 byDINum,uint8 *pOutBuf);
-extern BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,TTime tTime);
+extern BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 byDINum,uint8 *pOutBuf,uint8 *status);
+extern BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,TTime *tTime);
 
 
 extern const WIN_STRUCT g_wsTxt[WS_TXT_SIZE];
@@ -75,11 +90,37 @@ static BOOL _GetDataIdAndRate(CallMeterType meterType, int nData, uint32* pDataI
 	{
 	case CALLTYPE_CURR:		//当前
 		if (nData >= CALLDATA_ACTIVEPOWER && nData <= CALLDATEA_REVREACTPOWER)
-		{
+		{//电能
 			*pDataID = 0x00010000 + (nData*0x00010000);
 			*pRate = 100;
 			return TRUE;
 		}
+#ifdef FUNC_LVTS
+		else if (nData == CALLDATEA_VOLTAGE)
+		{//电压块
+			*pDataID = 0x0201FF00;
+			*pRate = 10;
+			return TRUE;
+		}
+		else if (nData >= CALLDATEA_VOLTAGE_A && nData <= CALLDATEA_VOLTAGE_C)
+		{//电压
+			*pDataID = 0x02010100 + ((nData - CALLDATEA_VOLTAGE_A)*0x00000100);
+			*pRate = 10;
+			return TRUE;
+		}
+		else if (nData == CALLDATEA_CURRENT)
+		{//电流块
+			*pDataID = 0x0202FF00;
+			*pRate = 1000;
+			return TRUE;		
+		}
+		else if (nData >= CALLDATEA_CURRENT_A && nData <= CALLDATEA_CURRENT_C)
+		{//电流
+			*pDataID = 0x02020100 + ((nData - CALLDATEA_CURRENT_A)*0x00000100);
+			*pRate = 1000;
+			return TRUE;		
+		}
+#endif
 		break;
 	case CALLTYPE_CURVE:
 		if (nData >= CALLDATA_ACTIVEPOWER && nData <= CALLDATEA_REVREACTPOWER)
@@ -127,7 +168,18 @@ static const char* _typeToText(int type)
         case CALLDATA_ACTIVEPOWER:    return "正向有功";
         case CALLDATA_REVACTPOWER:    return "反向有功";
         case CALLDATA_REACTIVEPOWER:  return "正向无功";
-        default:                     return "反向无功";
+		case CALLDATEA_REVREACTPOWER: return "反向无功";
+#ifdef FUNC_LVTS
+		case CALLDATEA_VOLTAGE:		  return "电压";
+		case CALLDATEA_VOLTAGE_A:	  return "A相电压";
+		case CALLDATEA_VOLTAGE_B:	  return "B相电压";
+		case CALLDATEA_VOLTAGE_C:	  return "C相电压";
+		case CALLDATEA_CURRENT:		  return "电流";
+		case CALLDATEA_CURRENT_A:	  return "A相电流";
+		case CALLDATEA_CURRENT_B:	  return "B相电流";
+		case CALLDATEA_CURRENT_C:	  return "C相电流";
+#endif
+		default: return "****";
     }
 }
 
@@ -156,7 +208,7 @@ static uint32 _switchDDTypeToId(uint8 type)
 	case CALLDATEA_REVREACTPOWER: return 5 * 3;
 	default:                      return 0;
     }
-} 
+}
 
 static void OnCreate(HPARA hPara)
 {
@@ -212,8 +264,7 @@ uint8 dataType,diffTime;
 	}
 	if(!_GetDataIdAndRate(pCfgPara->dataInfo.callType,dataType , &dwDataID, &dwRate , diffTime))
 	{//获取DATAID，和系数，准备读取表记录
-		
-		DF_sprintf(pCfgPara->szValue, "----------");
+		DF_sprintf(pCfgPara->szValue, "不支持");
 		DF_sprintf(pCfgPara->szTime, "****-**-** **:**:**");
 		//	DF_sprintf(pCfgPara->Buf[byI++], "%04d-%02d-%02d", time.wYear, time.Mon, time.Day );
 		return;
@@ -229,7 +280,7 @@ uint8 dataType,diffTime;
 			DF_sprintf( pCfgPara->szValue, "不支持");
 			DF_sprintf( pCfgPara->szTime, "****-**-** **:**:**");
 		}
-		else if (bDirectGetCurvData(pCfgPara->dataInfo.wMPNo,&dwDataID,1,Data,tTime))
+		else if (bDirectGetCurvData(pCfgPara->dataInfo.wMPNo,&dwDataID,1,Data,&tTime))
 		{
 			if(csg_mp_IsGy97(pCfgPara->dataInfo.wMPNo))
 			{
@@ -255,8 +306,15 @@ uint8 dataType,diffTime;
 	//	GetTime(&tTime);
 		if (pCfgPara->dataInfo.wMPNo == 0)
 		{
-			uint32 id=_switchDDTypeToId(pCfgPara->dataInfo.dataType);
-
+			uint32 id=_switchDDTypeToId((uint8)pCfgPara->dataInfo.dataType);
+#ifdef FUNC_LVTS
+			if(dataType >= CALLDATEA_VOLTAGE && dataType <= CALLDATEA_CURRENT_C)
+			{//交采不读电压电流
+				DF_sprintf( pCfgPara->szValue, "不支持");
+				DF_sprintf( pCfgPara->szTime, "****-**-** **:**:**");
+				return;
+			}
+#endif
 			if (mpReadCI(0,id,&dwValue))
 			{
 				DF_sprintf(pCfgPara->szValue, "%s:%u.%02u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
@@ -268,10 +326,18 @@ uint8 dataType,diffTime;
 				DF_sprintf( pCfgPara->szTime, "****-**-** **:**:**");
 			}
 		}
-		else if(bDirectGetData(pCfgPara->dataInfo.wMPNo,&dwDataID,1,Data))
+		else if(bDirectGetData(pCfgPara->dataInfo.wMPNo,&dwDataID,1,Data,NULL))
 		{
 			if(csg_mp_IsGy97(pCfgPara->dataInfo.wMPNo))
 			{
+#ifdef FUNC_LVTS
+				if(dataType >= CALLDATEA_VOLTAGE && dataType <= CALLDATEA_CURRENT_C)
+				{
+					DF_sprintf( pCfgPara->szValue, "不支持");
+					DF_sprintf( pCfgPara->szTime, "****-**-** **:**:**");
+					return;
+				}
+#endif
 				dwValue = DWBcd2Bin(MDW(Data[3],Data[2],Data[1],Data[0]));
 				DF_sprintf(pCfgPara->szValue, "%s:%u.%02u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
 				if (CALLTYPE_MON ==  pCfgPara->dataInfo.callType)
@@ -281,8 +347,100 @@ uint8 dataType,diffTime;
 			}
 			else
 			{
+#ifdef FUNC_LVTS
+				uint8 i;
+				if(dataType == CALLDATEA_VOLTAGE)
+				{//电压块
+					char oneResult[31] ={0};
+					char tempBuf[256] ={0};
+					uint8 *pData = Data;
+					
+					for(i=0; i<3; i++)
+					{
+						dwValue = MDW(0,0,pData[1],pData[0]);
+						memset(oneResult,0,sizeof(oneResult));
+						if(IsBCD(dwValue))
+						{
+							dwValue = DWBcd2Bin(dwValue);
+							DF_sprintf(oneResult, "%s:%u.%01u",UDesc[i],dwValue/dwRate,dwValue%dwRate);
+						}
+						else
+							DF_sprintf(oneResult, "%s:xxx",UDesc[i]);
+
+						pData += 2;//下一数据块
+						if (i > 0) 
+						{
+							strcat(tempBuf, " ");
+						}
+						strcat(tempBuf, oneResult);
+					}
+					strncpy(pCfgPara->szValue, tempBuf, sizeof(pCfgPara->szValue)-1);
+					pCfgPara->szValue[sizeof(pCfgPara->szValue)-1] = '\0';
+				}
+				else if(dataType == CALLDATEA_CURRENT)
+				{//电流块
+					char oneResult[31] ={0};
+					char tempBuf[256] ={0};
+					uint8 *pData = Data;
+					for(i=0; i<3; i++)
+					{
+						dwValue = MDW(0,(uint8)(pData[2]&0x7f),pData[1],pData[0]);
+						if(IsBCD(dwValue))
+						{
+							dwValue = DWBcd2Bin(dwValue);
+							if(pData[2]&0x80)
+							{//取符号
+								dwValue = (0-dwValue);//负数
+								DF_sprintf(oneResult, "%s:-%u.%03u",IDesc[i],dwValue/dwRate,dwValue%dwRate);
+							}
+							else
+							{
+								DF_sprintf(oneResult, "%s:%u.%03u",IDesc[i],dwValue/dwRate,dwValue%dwRate);
+							}
+						}
+						else
+							DF_sprintf(oneResult, "%s:xxx",UDesc[i]);
+
+						pData += 3;//下一数据块
+						if (i > 0) 
+						{
+							strcat(tempBuf, " ");
+						}
+						strcat(tempBuf, oneResult);
+					}
+					strncpy(pCfgPara->szValue, tempBuf, sizeof(pCfgPara->szValue)-1);
+					pCfgPara->szValue[sizeof(pCfgPara->szValue)-1] = '\0';
+				}
+				else
+				{
+					if(dataType >= CALLDATEA_VOLTAGE_A && dataType <= CALLDATEA_VOLTAGE_C)
+					{//单相电压
+						dwValue = DWBcd2Bin(MDW(0,0,Data[1],Data[0]));
+						DF_sprintf(pCfgPara->szValue, "%s:%u.%01u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);				
+					}
+					else if(dataType >= CALLDATEA_CURRENT_A && dataType <= CALLDATEA_CURRENT_C)
+					{//单相电流
+						dwValue = MDW(0,(uint8)(Data[2]&0x7f),Data[1],Data[0]);
+						if(Data[2]&0x80)
+						{//取符号
+							dwValue = (0-dwValue);//负数
+							DF_sprintf(pCfgPara->szValue, "%s:-%u.%03u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
+						}
+						else
+						{
+							DF_sprintf(pCfgPara->szValue, "%s:%u.%03u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
+						}
+					}
+					else
+					{//电能
+						dwValue = DWBcd2Bin(MDW(Data[3],Data[2],Data[1],Data[0]));
+						DF_sprintf(pCfgPara->szValue, "%s:%u.%02u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
+					}
+				}
+#else
 				dwValue = DWBcd2Bin(MDW(Data[3],Data[2],Data[1],Data[0]));
 				DF_sprintf(pCfgPara->szValue, "%s:%u.%02u",_typeToText(pCfgPara->dataInfo.dataType),dwValue/dwRate,dwValue%dwRate);
+#endif
 				if (CALLTYPE_MON ==  pCfgPara->dataInfo.callType)
 					DF_sprintf( pCfgPara->szTime, "%04d-%02d", tTime.wYear, tTime.Mon);	
 				else if (CALLTYPE_DAY ==  pCfgPara->dataInfo.callType)
@@ -338,8 +496,8 @@ static const WIN_STRUCT g_wsCallData[] =
 	{CT_STATIC, 8|PS_ROW_CENT,0,0, "召读数据", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,8,9,10, NULL,	NULL, _OnDataType, NULL, 0},
 
-	{CT_BTN,	12,PS_WIN_LEFT|4,6, "确定", NULL, _OnBtnCallData, NULL, 0},
-	{CT_BTN_CANCEL, 12,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	12,PS_WIN_LEFT|6,6, "确定", NULL, _OnBtnCallData, NULL, 0},
+	{CT_BTN_CANCEL, 12,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static void _OnCallType(HPARA hPara)
@@ -386,7 +544,18 @@ TCallMeterData *pLcdCfg=(TCallMeterData *)(((size_t)pWin->hWinVar) + ArraySize(g
 		case CALLDATA_ACTIVEPOWER:		p->pszMsg = "正向有功";	break;
 		case CALLDATA_REVACTPOWER:		p->pszMsg = "反向有功";	break;
 		case CALLDATA_REACTIVEPOWER:	p->pszMsg = "正向无功";	break;
-		default:						p->pszMsg = "反向无功";	break;
+		case CALLDATEA_REVREACTPOWER:	p->pszMsg = "反向无功";	break;
+#ifdef FUNC_LVTS
+		case CALLDATEA_VOLTAGE:			p->pszMsg = "电压";		break;
+		case CALLDATEA_VOLTAGE_A:		p->pszMsg = "A相电压";	break;
+		case CALLDATEA_VOLTAGE_B:		p->pszMsg = "B相电压";	break;
+		case CALLDATEA_VOLTAGE_C:		p->pszMsg = "C相电压";	break;
+		case CALLDATEA_CURRENT:			p->pszMsg = "电流";		break;
+		case CALLDATEA_CURRENT_A:		p->pszMsg = "A相电流";	break;
+		case CALLDATEA_CURRENT_B:		p->pszMsg = "B相电流";	break;
+		case CALLDATEA_CURRENT_C:		p->pszMsg = "C相电流";	break;
+#endif
+		default: break;
 		}
 	}
 	else
@@ -457,8 +626,11 @@ TTime tTime = { 0 };
 	pLcdCfg->lsCallType.nSelectID = 0;
 	pLcdCfg->lsCallType.nMaxNum = 5;
 	pLcdCfg->lsDataType.nSelectID = 0;
+#ifdef FUNC_LVTS
+	pLcdCfg->lsDataType.nMaxNum = 12;
+#else
 	pLcdCfg->lsDataType.nMaxNum = 4;
-
+#endif
 	memset(pLcdCfg->szDate,0,sizeof(pLcdCfg->szDate));
 	memset(pLcdCfg->szTime,0,sizeof(pLcdCfg->szTime));
 	GetTime(&tTime);

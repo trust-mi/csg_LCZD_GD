@@ -13,6 +13,8 @@
 #include "usrdos.h"
 #include "app_log.h"
 #include "csgFunc.h"
+#include "stdio.h"
+#include <stdlib.h>
 #include <math.h>
 
 static HPARA _pv_monitor = NULL;
@@ -491,7 +493,7 @@ BOOL get_romateRoute(uint8 type,char *ip,char *maskLen,char *ipType,char *gatewa
 #endif
 
 //获取终端基本配置
-void init_terCfg(uint8 *stdVol,uint16 *stdCur,uint16 *pulse)
+void init_terCfg(uint16 *stdVol,uint16 *stdCur,uint16 *pulse)
 {
 	cJSON *pRoot,*pItem;
 	char path[128];
@@ -512,7 +514,7 @@ void init_terCfg(uint8 *stdVol,uint16 *stdCur,uint16 *pulse)
 		{
 			pItem = cJSON_GetObjectItem(pRoot,"ratedVoltage");
 			if(cJSON_IsString(pItem))
-				*stdVol = (uint8)atoi(pItem->valuestring);
+				*stdVol = (uint16)(atof(pItem->valuestring)*10);
 			else
 				app_Trace("tercfg cfg ratedVoltage error");
 		}
@@ -629,7 +631,7 @@ static void _monitor_parse(cJSON *pRoot)
 		if(cJSON_IsString(pName)&&cJSON_IsNumber(pPort)&&cJSON_IsBool(pSta)
 			&&cJSON_IsNumber(pData)&&cJSON_IsNumber(pTime)&&cJSON_IsBool(pRes))
 		{
-			if(!_monitor_switchName(&type,pName->valuestring,strlen(pName->valuestring),FALSE))
+			if(!_monitor_switchName(&type,pName->valuestring,(uint8)strlen(pName->valuestring),FALSE))
 				continue;
 			if((cJSON_IsFalse(pRes))&&(pData->valueint != 0)&&(pData->valueint != 255))
 			{//需要监视
@@ -689,7 +691,7 @@ static BOOL _monitor_del(cJSON *pRoot,uint8 type,uint16 port)
 		pPort = cJSON_GetObjectItem(pItem,"port");
 		if(cJSON_IsString(pName)&&cJSON_IsNumber(pPort))
 		{
-			if(!_monitor_switchName(&monType,pName->valuestring,strlen(pName->valuestring),FALSE))
+			if(!_monitor_switchName(&monType,pName->valuestring,(uint8)strlen(pName->valuestring),FALSE))
 				continue;
 			if((type == monType)&&(port == (uint16)pPort->valueint))
 				bRc = TRUE;
@@ -725,7 +727,7 @@ static BOOL _monitor_update(cJSON *pRoot,uint8 type,uint16 port,uint8 data,uint3
 		pPort = cJSON_GetObjectItem(pItem,"port");
 		if(cJSON_IsString(pName)&&cJSON_IsNumber(pPort))
 		{
-			if(!_monitor_switchName(&monType,pName->valuestring,strlen(pName->valuestring),FALSE))
+			if(!_monitor_switchName(&monType,pName->valuestring,(uint8)strlen(pName->valuestring),FALSE))
 				continue;
 			if((type == monType)&&(port == (uint16)pPort->valueint))
 			{
@@ -839,5 +841,71 @@ void updata_safeMonitor(uint8 type,uint16 port,uint8 data,uint32 dealTime,BOOL b
 	}
 	cJSON_Delete(pRoot);
 	os_SEM_V(_pv_monitor);
+}
+
+//获取终端软件版本
+void get_terminalVer(uint32 *ver,TTime *dateTime)
+{
+	cJSON *pRoot,*pItem;
+	char path[128];
+	uint8 flag = 0;
+	
+	memset(path,0,sizeof(path));
+	snprintf(path,sizeof(path),"%s%s",FOLDER_CFG_PATH_MAIN,TERMINAL_VERSION_NAME);
+	pRoot = (cJSON *)pGet_json_file(path);
+	if(NULL == pRoot)
+	{//
+		memset(path,0,sizeof(path));
+		snprintf(path,sizeof(path),"%s%s",FOLDER_CFG_PATH_BAK,TERMINAL_VERSION_NAME);
+		pRoot = (cJSON *)pGet_json_file(path);
+	}
+	if(NULL != pRoot)
+	{
+		uint32 value[6];
+
+		if(ver)
+		{
+			pItem = cJSON_GetObjectItem(pRoot,"softver");
+			if(cJSON_IsString(pItem))
+			{
+				if(sscanf(pItem->valuestring,"V%d.%d.%d",&value[0],&value[1],&value[2]) == 3)
+				{
+					*ver = MDW((uint8)value[0],(uint8)value[1],(uint8)value[2],0);
+					flag |= BIT0;
+				}
+			}
+		}
+		if(dateTime)
+		{
+			pItem = cJSON_GetObjectItem(pRoot,"softdate");
+			if(cJSON_IsString(pItem))
+			{
+				if(sscanf(pItem->valuestring,"%d-%d-%d %d:%d:%d",&value[0],&value[1],&value[2],&value[3],&value[4],&value[5]) == 6)
+				{
+					dateTime->wYear = (uint16)value[0];
+					dateTime->Mon = (uint8)value[1];
+					dateTime->Day = (uint8)value[2];
+					dateTime->Hour = (uint8)value[3];
+					dateTime->Min = (uint8)value[4];
+					dateTime->Sec = (uint8)value[5];
+					flag |= BIT1;
+				}
+			}
+		}
+		cJSON_Delete(pRoot);
+	}
+	if((flag&0x03)!=0x03)
+	{
+		if((flag&BIT0) == 0)
+		{
+			if(ver)
+				*ver = (uint32)ASCII2INTEX(APP_VERSION,strlen(APP_VERSION));
+		}
+		if((flag&BIT1) == 0)
+		{
+			if(dateTime)
+				GetSoftBuildTime(dateTime);
+		}
+	}
 }
 

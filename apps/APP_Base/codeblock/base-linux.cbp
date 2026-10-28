@@ -82,6 +82,14 @@
 		<Unit filename="../../../protocol/MDLT645/mdlt645fun.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="../../../protocol/MGDW698/MGDW698.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../protocol/MGDW698/MGDW698.h" />
+		<Unit filename="../../../protocol/VPP645/VPP645.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../../../protocol/VPP645/VPP645.h" />
 		<Unit filename="../../../protocol/proTab.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -295,6 +303,9 @@
 		<Unit filename="../lcd/Setting/SetErcInfo.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="../lcd/Setting/SetGfParam.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="../lcd/Setting/SetHplcCurv.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -398,6 +409,9 @@
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../lcd/View/ViewSigBat.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../lcd/View/ViewStats.c">
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="../lcd/View/ViewSysUsage.c">
@@ -512,6 +526,10 @@
 		<Unit filename="../sys/CSG2019/CSG2019TaskFunc.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="../sys/CSGRouter/meterUpStatus.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/CSGRouter/meterUpstatus.h" />
 		<Unit filename="../sys/CSGRouter/router.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -528,6 +546,10 @@
 		<Unit filename="../sys/Ctrl/northFunc.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="../sys/Ctrl/vppCtrl.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="../sys/Ctrl/vppCtrl.h" />
 		<Unit filename="../sys/Ctrl/ykdaemon.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -650,6 +672,9 @@
 		</Unit>
 		<Extensions>
 			<lib_finder disable_auto="1" />
+			<code_completion />
+			<envvars />
+			<debugger />
 		</Extensions>
 	</Project>
 </CodeBlocks_project_file>

@@ -83,7 +83,7 @@ typedef struct _TCSG2019{
 	uint8 byRxAddrType;		//地址类型，D0=1广播地址；D1=1组地址
 	uint8 byRxSeq;			//接收帧的SEQ
 	TCSG_Ctrl RxCtrl;		//接收帧的控制域
-	TCSG_DATA_Tp RxTp;			//收到的Tp
+	TCSG_DATA_Tp RxTp;		//收到的Tp
 	TCSG_AddrField RxAddr;	//接收帧的地址域
 
 	TAckFMInfo	AckInfo;	//应答信息	
@@ -91,8 +91,9 @@ typedef struct _TCSG2019{
 
 	//上报信息
 	int32	taskUserNo;		//任务用户号
+#ifdef FUNC_NEW_REPORT
 	TCsgUpTaskCtrl	upTask;
-	uint8	upNoAckCount;	//上报无应答次数
+#endif // FUNC_NEW_REPORT
 	uint32	lastUpTime;		//上次应答时间
 
     uint32  rev_data_check; 
@@ -129,6 +130,9 @@ typedef struct _TCSG2019{
 	TTime Time;
 	FatchMPandDI pMPandDI;	//AFN0C解析主站采集信息
 	uint8 byESAMRecv[16];
+#ifdef FUNC_VPP
+	TVPPInfo	vppInfo;	//虚拟电厂信息
+#endif
 }TCSG2019;
 
 typedef struct JLCtrlInfo
@@ -170,9 +174,16 @@ BOOL IsDwnComm(TCSG_FULL_FRAME_AFN_BASE *pAfnBase);
 typedef struct _CSGXTask{
 	uint8  byIsValid;
 	uint16 wTaskId; 
+	BOOL bMulti;
+	TCSG_DateTimeYMDHm upBaseTime;
+	uint8 byUpPeriodUnit;
+	uint8 byUpPeriod;
+	uint32 dwUpIntervalMin;
 	TCSG_DateTimeYMDHm cjBaseTime;
 	uint8 byPeriodUnit;
 	uint8 byPeriod;
+	uint32 dwCjIntervalMin;
+	uint8 bySampleRatio;
 	uint16 wExeCnt;
     uint8 byMeterType;
 	uint8 byVipFlag;
@@ -183,4 +194,5 @@ typedef struct _CSGXTask{
 	uint32 DiArray[64];
 }TCSGXTaskCfg;
 
+BOOL csgtask_is_0612_task(uint16 wTaskNo);
 #endif /*_CSG2019_H*/

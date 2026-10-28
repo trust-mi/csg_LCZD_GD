@@ -20,7 +20,7 @@ extern BOOL load_pd_portCfg(void);
 
 static TSafeMoniotor safeMonitor={0};
 
-BOOL Is_SSH22_Connected(void)
+static BOOL _check_safePort(uint16 port)
 {
 #if(!MOS_MSVC)
     FILE *fp;
@@ -55,7 +55,7 @@ BOOL Is_SSH22_Connected(void)
         port_start++; // 指向端口号起始位置
 
         //检查端口是否为22且状态为ESTABLISHED
-        if (atoi(port_start) == 22 && strcmp(state, "ESTABLISHED") == 0)
+        if (atoi(port_start) == port && strcmp(state, "ESTABLISHED") == 0)
 		{
             connected = TRUE;
             break;
@@ -146,7 +146,7 @@ void del_safeMonitor(uint8 type,uint16 port)
 	}
 }
 
-BOOL ondeal_portMonitor(uint16 mNo,uint32 dataid,uint8 *pData)
+BOOL ondeal_portMonitor(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 {
 	if(dataid == 0xE0001302)
 	{//端口监控
@@ -208,9 +208,10 @@ static void _OnTimeOut(uint32 dwTimerID)
 	}
 	else if(dwTimerID == MTID_SYS_TIMER_30000)
 	{
+		//ssh-22端口
 		if(pSysData->sys_securityflag & BIT4)
 		{
-			if(!Is_SSH22_Connected())
+			if(!_check_safePort(22))
 			{
 				_deal_sysSafeEvent(4,0);
 				pSysData->sys_securityflag &= ~BIT4;
@@ -218,12 +219,30 @@ static void _OnTimeOut(uint32 dwTimerID)
 		}
 		else
 		{
-			if(Is_SSH22_Connected())
+			if(_check_safePort(22))
 			{
 				_deal_sysSafeEvent(4,1);
 				pSysData->sys_securityflag |= BIT4;
 			}
 		}
+		//ssh-35520端口
+		if(pSysData->sys_securityflag & BIT5)
+		{
+			if(!_check_safePort(35520))
+			{
+				_deal_sysSafeEvent(4,0);
+				pSysData->sys_securityflag &= ~BIT5;
+			}
+		}
+		else
+		{
+			if(_check_safePort(35520))
+			{
+				_deal_sysSafeEvent(4,1);
+				pSysData->sys_securityflag |= BIT5;
+			}
+		}
+		//usb检查
 		if(pSysData->sys_securityflag & BIT6)
 		{
 			if(!check_usb_insert())

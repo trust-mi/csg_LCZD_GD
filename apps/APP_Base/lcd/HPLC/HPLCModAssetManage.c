@@ -44,8 +44,8 @@ const WIN_STRUCT g_wsAssetSwitch[] =
 	{CT_STATIC, 2|PS_ROW_CENT,0,0, "执行时长:", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,2,9,8, NULL,	&TimeList, OnTimeType, NULL, 0},
 
-	{CT_BTN,	8,PS_WIN_LEFT|4,6, "启动", NULL, StartAssetRecognize, NULL, 0},
-	{CT_BTN,	8,PS_WIN_RIGT|4,6, "终止",NULL, StopAssetRecognize, NULL, 0},
+	{CT_BTN,	8,PS_WIN_LEFT|6,6, "启动", NULL, StartAssetRecognize, NULL, 0},
+	{CT_BTN,	8,PS_WIN_RIGT|6,6, "终止",NULL, StopAssetRecognize, NULL, 0},
 };
 const WIN_STRUCT g_wsAssetInfo[] = 
 {
@@ -57,8 +57,8 @@ const WIN_STRUCT g_wsAssetInfo[] =
 	{CT_STATIC, 7|PS_ROW_CENT,0,0, "起始时间", NULL, NULL, NULL, 0},
 	{CT_EDIT|CT_E_TIME,7|PS_ROW_CENT,8,6, NULL, NULL, NULL, szTime, 5},
 	
-	{CT_BTN,	11,PS_WIN_LEFT|4,6, "确定", NULL, OnBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,11,PS_WIN_RIGT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	11,PS_WIN_LEFT|6,6, "确定", NULL, OnBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,11,PS_WIN_RIGT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 void ModAssetManage(void)

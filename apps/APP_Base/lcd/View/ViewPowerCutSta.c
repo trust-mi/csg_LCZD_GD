@@ -103,23 +103,11 @@ BOOL nRT;
  		Min2Time(dwTime,&tTime);
  		if(byNo)
  		{
-#if(HIS_ST_SAVETIME == YES)
-			if(tTime.Mon == 12) 
-			{
-				tTime.Mon = 1;
-				tTime.wYear ++ ;
-			}
-			else
-				tTime.Mon ++ ;
-#endif
  			nRT = sys_ReadMStaMM(MTP_STA,&tTime,7,(uint8 *)&pData[0]);
 			nRT = sys_ReadMStaMM(MTP_STA,&tTime,6,(uint8 *)&pData[1]);
  		}
  		else
  		{
-#if(HIS_ST_SAVETIME == YES)
-			Min2Time((dwTime+1440),&tTime);
-#endif
 			nRT = sys_ReadDStaMM(MTP_STA,&tTime,7,(uint8 *)&pData[0]);
  			nRT = sys_ReadDStaMM(MTP_STA,&tTime,6,(uint8 *)&pData[1]);
  		}

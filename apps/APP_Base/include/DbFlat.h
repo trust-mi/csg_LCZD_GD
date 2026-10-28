@@ -8,8 +8,9 @@ extern "C" {
 #include "grp.h"
 #include "sysData.h"
 	
-#define CSG_TKPARA_SIZE_MAX    (512)	
-	
+#define CSG_TKPARA_SIZE_MAX		(512)	
+#define CSG_PARAM_SIZE_MAX		(512)
+
 typedef enum
 {
 	Order_Pos = 0,
@@ -389,6 +390,24 @@ typedef struct _cacheInfo
 	uint8				cache[MAX_DBCCACHE_SIZE];
 }TCacheInfo;
 
+#ifdef FUNC_LVTS
+typedef struct{
+    uint16 Fzmp_valid;				//分支对应测量点有效性BIT0-BIT11--测量点1600-1611
+	uint16 Fzmp_Regisvalid;			//分支测量点注册有效性BIT0-BIT11--测量点1600-1611
+	uint16 Fzsensormp_Regisvalid;	//分支感应模块注册有效性BIT0-BIT11--测量点1640-1651
+	char  appName[30];				//业务APP名称
+	uint32 lasttime;				//上次查询分支模组状态时间
+}FZSta;
+
+typedef struct{
+	char  metid_str[8];				//请求测量点
+	char  DI_str[16];				//请求DI
+	uint8  byRxValid;				//数据有效性
+	uint8  databuff[512];			//向业务APP请求数据
+	uint32 len;						//数据长度
+	uint32 requesttime;				//查询数据时间
+}FZData;
+#endif
 
 BOOL IsACSupply(void);
 uint16 GetJCType(void);
@@ -475,6 +494,7 @@ BOOL mpReadAI(uint16 wMPNo,uint32 dwNo,int32 *pAI);
 
 BOOL mpReadXB(uint16 wMPNo,uint32 dwDI,uint16 *pHarm);
 BOOL mpReadHarmP(uint16 wMPNo,uint32 dwDI,int32 *pHarm);
+BOOL mpReadHarmAng(uint16 wMPNo,uint32 dwDI,uint16 *pHarm);
 BOOL mpReadDMXB(uint16 wMPNo,uint8 byType,uint32 dwNo,int32 *pnAI);
 BOOL mpProxyData(uint16 wMPNo,uint32 oad,HPARA hData,uint8 num);
 
@@ -537,7 +557,6 @@ uint8 mp_get_mpstatus(uint16 mpno,uint8 type);
 //////////////////////////////////////////////////////////////////////////
 void taskCSGReadUpTime(uint8 byTaskNo,uint8 byType,uint32 *pdwTime);
 void taskCSGWriteUpTime(uint8 byTaskNo,uint8 byType,uint32 dwTime);
-void TimeInOrder(uint8 byTaskNo,uint8 byType,TTime *pSTime,TTime *pETime,TTime *pUpTime);
 uint32 getCommTaskUpTime(uint8 byTaskNo,uint8 portIndex);
 //////////////////////////////////////////////////////////////////////////
 void popInfoWrite(uint8 type,uint32 *pData,uint32 almTime);
@@ -668,11 +687,12 @@ extern HPARA _PV_Hisbuf;
 
 #define MTP_RR_VOL              92          //电压（实时）
 #define MTP_RR_CUR              93          //电流（实时）
-#define MTP_RR_I0               94          //零线电流（实时）
+#define MTP_RR_IN               94          //零线电流（实时）
 #define MTP_RR_PWR              95          //功率（实时）
 #define MTP_RR_PF               96          //功率因数（实时）
 #define MTP_RR_ANG              97          //相角（实时）
 #define MTP_RR_HZ				98          //频率（实时）
+#define MTP_RR_I0               99          //零序电流（实时）
 
 #define MTP_AI_VOL             100          //电压（曲线）
 #define MTP_AI_CUR             101          //电流（曲线）
@@ -702,13 +722,22 @@ extern HPARA _PV_Hisbuf;
 #define MTP_ABER_STAT_EX	   125          //日谐波畸变率统计
 #define MTP_QUALITY_STAT	   126          //电能质量统计
 #define	MTP_HOUR_DD			   127			//整点冻结
+#define	MTP_DX_STAT			   128			//断相统计
+#define	MTP_SYL_STAT		   129			//失压失流统计
+#define MTP_XB_ANG			   130			//谐波电压电流相角
+#define MTP_XB_PWR			   131			//谐波功率
+#define MTP_EC_DD			   132			//日电碳计量统计数据
 
 //云南光伏
-#define MTP_RR_VOL_PV		   130			//逆变器电压块
-#define MTP_RR_CUR_PV          131          //逆变器电流块
-#define MTP_RR_PWR_PV		   132			//逆变器功率块
-#define MTP_RR_PF_PV		   133	        //逆变器功率因数块
-#define MTP_RR_YC_PV		   134	        //逆变器遥测数据块
+#define MTP_RR_VOL_PV		   140			//逆变器电压块
+#define MTP_RR_CUR_PV          141          //逆变器电流块
+#define MTP_RR_PWR_PV		   142			//逆变器功率块
+#define MTP_RR_PF_PV		   143	        //逆变器功率因数块
+#define MTP_RR_YC_PV		   144	        //逆变器遥测数据块
+
+#define MTP_MINCUR_STAT		   145			//分钟级数据统计数据
+
+#define MTP_LOADIDF			   150			//负荷辨识数据
 
 #define	MT_MP					1			//模块类型
 #define	MT_GRP					2

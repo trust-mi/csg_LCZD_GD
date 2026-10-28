@@ -11,433 +11,20 @@
 #include "MCSG645.h"
 #include "MCSG645_code.h"
 #include "SdataCenter.h"
+typedef char M645_PrivateSpaceFits[(sizeof(TMDLT645)<=sizeof(((TMasterFramePara *)0)->App)) ? 1 : -1];
 extern void  WriteOpen(uint16 wMPNo,uint32 dwNo,uint8 byNo,uint32 *pdwData,uint32 *pPara);
 extern void AddReUpList(uint16 wTaskNo,uint16 wMPNo,uint32 dwDI,uint32 dwSaveTime);
+extern uint16 sys_afn0d_GetDataIdSize(uint32 dataid);
+extern uint8 LoadGapClassOf(uint32 dwDltid);
 //#ifdef MD_MDLT645
-void mpComResume(uint16 wMPNo);
+extern void mpComResume(uint16 wMPNo);
 extern void fresh_task_fail(uint16 wMPNo,uint16 wTaskNo,uint32 dwTaskTime,uint32 dwID);
+static uint8 _GetCurveDataSize(uint32 dwType);
 typedef struct _T645DI2FLAG {
 	uint16 flag;        //flag
 	uint16 block_flag;  //块flag
 	uint32 id;         //数据标识
 }T645DI2FLAG;
-
-enum DIMSF_FLAG{
-		MSF_DATE=0,			//日期
-		MSF_TIME,			//时间--yymmdd
-		MSF_DATE_TIME,		//时间--yymmddhhmmss
-		MSF_AUTODAY1,		//第1结算日
-		MSF_AUTODAY2,		//第2结算日
-		MSF_AUTODAY3,		//第3结算日
-
-		//块在前，每组数据项不允许中间插入
-		MSF_ARP0,
-		MSF_ARP1,
-		MSF_ARP2,
-		MSF_ARP3,
-		MSF_ARP4,
-		MSF_ARP,			//组合有功
-
-		MSF_AP0,
-		MSF_AP1,
-		MSF_AP2,
-		MSF_AP3,
-		MSF_AP4,
-		MSF_AP,				//正向有功总电能
-
-		MSF_AR0,
-		MSF_AR1,
-		MSF_AR2,
-		MSF_AR3,
-		MSF_AR4,
-		MSF_AR,				//反向有功总电能
-
-		MSF_RP0,
-		MSF_RP1,
-		MSF_RP2,
-		MSF_RP3,
-		MSF_RP4,
-		MSF_RP,				//正向无功总电能
-
-		MSF_RR0,
-		MSF_RR1,
-		MSF_RR2,
-		MSF_RR3,
-		MSF_RR4,
-		MSF_RR,				//反向无功总电能
-
-		MSF_R1,				//第1~4象限无功总电能
-		MSF_R2,
-		MSF_R3,
-		MSF_R4,
-		MSF_SZ_PDD,			//正向视在总电能
-		MSF_SZ_RDD,			//反向视在总电能
-		MSF_A_AP,			//A相正向有功
-		MSF_A_AR,			//A相反向有功
-		MSF_A_RP,			//A相正向无功
-		MSF_A_RR,			//A相反向无功
-		MSF_B_AP,
-		MSF_B_AR,
-		MSF_B_RP,
-		MSF_B_RR,
-		MSF_C_AP,
-		MSF_C_AR,
-		MSF_C_RP,
-		MSF_C_RR,
-		//精准电能
-		MSF_HP_AP,
-		MSF_HP_AR,
-		MSF_HP_RP,
-		MSF_HP_RR,
-		MSF_HP_R1,
-		MSF_HP_R2,
-		MSF_HP_R3,
-		MSF_HP_R4,
-		MSF_HP_ARP,
-		MSF_HP_AP0,
-		MSF_HP_AR0,
-		MSF_HP_R10,
-		MSF_HP_R20,
-		MSF_HP_R30,
-		MSF_HP_R40,
-		MSF_HP_ARP0,
-		//瞬时量
-		MSF_VA,
-		MSF_VB,
-		MSF_VC,
-		MSF_VT,				//电压数据块
-
-		MSF_CA,
-		MSF_CB,
-		MSF_CC,
-		MSF_CT,				//电流数据块
-
-		MSF_I0,				//零线电流
-		MSF_FREQ,			//电网频率
-
-		MSF_PA0,
-		MSF_PAA,
-		MSF_PAB,
-		MSF_PAC,
-		MSF_PA,				//有功功率数据块
-
-		MSF_PR0,
-		MSF_PRA,
-		MSF_PRB,
-		MSF_PRC,
-		MSF_PR,				//无功功率数据块
-
-		MSF_PE0,
-		MSF_PEA,
-		MSF_PEB,
-		MSF_PEC,
-		MSF_PE,				//功率因数数据块
-
-		MSF_SPALL,          //视在功率
-		MSF_SP0,
-		MSF_PHASE_ANGLE,    //相位角
-		MSF_METSTS,			//状态字
-		MSF_METSTS01,
-		MSF_METSTS02,
-		MSF_METSTS03,
-		MSF_METSTS04,
-		MSF_METSTS05,
-		MSF_METSTS06,
-		MSF_METSTS07,
-		MSF_RESTSTS,
-		MSF_APXL,			//正向有功最大需量及发生时间
-		MSF_ARXL,			//反向有功最大需量及发生时间
-		MSF_RPXL,			//组合无功1最大需量及发生时间
-		MSF_RRXL,			//组合无功2最大需量及发生时间
-		MSF_R1XL,			//第1~4象限无功最大需量及发生时间
-		MSF_R2XL,
-		MSF_R3XL,
-		MSF_R4XL,
-		MSF_APXL_LAST01,	//正向有功总最大需量及发生时间
-		MSF_ARXL_LAST01,	//反向有功总最大需量及发生时间
-		MSF_RPXL_LAST01,	//组合无功1总最大需量及发生时间
-		MSF_RRXL_LAST01,	//组合无功2总最大需量及发生时间
-		MSF_R1XL_LAST01,	//第1~4象限无功总最大需量及发生时间
-		MSF_R2XL_LAST01,
-		MSF_R3XL_LAST01,
-		MSF_R4XL_LAST01,
-		MSF_SZPXL_LAST01,
-		MSF_SZRXL_LAST01,	
-		MSF_DAY_TM,			//上次日冻结时间
-		MSF_DAY_FLAG_START,	//日冻结启动
-		MSF_DAY_ARP,
-		MSF_DAY_AP,
-		MSF_DAY_AR,
-		MSF_DAY_RP,
-		MSF_DAY_RR,
-		MSF_DAY_R1,
-		MSF_DAY_R2,
-		MSF_DAY_R3,
-		MSF_DAY_R4,
-		MSF_DAY_APXL,
-		MSF_DAY_ARXL,
-		MSF_DAY_RPXL,
-		MSF_DAY_RRXL,
-		MSF_DAY_APXLEX,		//正向有功日最大需量及发生时间数据块
-		MSF_DAY_ARXLEX,		//反向有功日最大需量及发生时间数据块
-		MSF_DAY_VOLSTA,     //电压合格率统计
-		MSF_DAY_VOLSTA_A,
-		MSF_DAY_VOLSTA_B,
-		MSF_DAY_VOLSTA_C,
-		MSF_DAY_FLAG_END,	//日冻结结束
-		MSF_MON_ARP,		//月冻结组合
-		MSF_MON_AP,
-		MSF_MON_AR,
-		MSF_MON_RP,
-		MSF_MON_RR,
-		MSF_MON_R1,
-		MSF_MON_R2,
-		MSF_MON_R3,
-		MSF_MON_R4,
-		MSF_MON_SZ_PDD,
-		MSF_MON_SZ_RDD,
-		MSF_MON_AP_A,
-		MSF_MON_AR_A,
-		MSF_MON_RP_A,
-		MSF_MON_RR_A,
-		MSF_MON_R1_A,
-		MSF_MON_R2_A,
-		MSF_MON_R3_A,
-		MSF_MON_R4_A,
-		MSF_MON_AP_B,
-		MSF_MON_AR_B,
-		MSF_MON_RP_B,
-		MSF_MON_RR_B,
-		MSF_MON_R1_B,
-		MSF_MON_R2_B,
-		MSF_MON_R3_B,
-		MSF_MON_R4_B,
-		MSF_MON_AP_C,
-		MSF_MON_AR_C,
-		MSF_MON_RP_C,
-		MSF_MON_RR_C,
-		MSF_MON_R1_C,
-		MSF_MON_R2_C,
-		MSF_MON_R3_C,
-		MSF_MON_R4_C,
-		//云南精确电能
-		MSF_HP_DAY_ARP,
-		MSF_HP_DAY_AP,
-		MSF_HP_DAY_AR,
-		MSF_HP_DAY_RP,
-		MSF_HP_DAY_RR,
-		MSF_HP_DAY_R1,
-		MSF_HP_DAY_R2,
-		MSF_HP_DAY_R3,
-		MSF_HP_DAY_R4,
-        MSF_HP_MON_ARP,		//月冻结组合
-		MSF_HP_MON_AP,
-		MSF_HP_MON_AR,
-		MSF_HP_MON_RP,
-		MSF_HP_MON_RR,
-		MSF_HP_MON_R1,
-		MSF_HP_MON_R2,
-		MSF_HP_MON_R3,
-		MSF_HP_MON_R4,
-		//负荷记录
-		MSF_LOAD_START,
-		MSF_LOAD_VA,
-		MSF_LOAD_CA,
-		MSF_LOAD_PA0,
-		MSF_LOAD_PE0,
-		MSF_LOAD_DD_AP,
-		MSF_LOAD_DD_AR,
-
-		MSF_LOAD_VT,
-		MSF_LOAD_CT,
-		MSF_LOAD_PA,
-		MSF_LOAD_PR,
-		MSF_LOAD_PE,
-		MSF_LOAD_DD,
-		MSF_LOAD_DD_R,
-		MSF_LOAD_XL,
-
-		MSF_LOAD_VT_EX,		//0611
-		MSF_LOAD_CT_EX,
-		MSF_LOAD_PA_EX,
-		MSF_LOAD_PR_EX,
-		MSF_LOAD_PE_EX,
-
-		MSF_LOAD_HARP_4,	//高精度
-		MSF_LOAD_HARP_8,
-		MSF_LOAD_HARP_12,
-		MSF_LOAD_HARP_R,
-		MSF_LOAD_HDD,
-		MSF_LOAD_HDD_R,
-		MSF_LOAD_HXB,
-		MSF_LOAD_HJB,
-		MSF_LOAD_HARP_4_EX,	//高精度
-		MSF_LOAD_HARP_8_EX,
-		MSF_LOAD_HARP_12_EX,
-		MSF_LOAD_USER,
-		MSF_LOAD_HA_HR,
-		MSF_LOAD_END,
-		MSF_HOUR_DD,		//整点冻结数据
-		//CCO负荷记录
-		MSF_CCO_START,
-		MSF_CCO_VT,
-		MSF_CCO_CT,
-		MSF_CCO_PA,
-		MSF_CCO_PR,
-		MSF_CCO_PE,
-		MSF_CCO_DD,
-		MSF_CCO_DD_R,
-		MSF_CCO_XL,
-		MSF_CCO_I0,
-		MSF_CCO_END,
-
-		//事件相关标识-----------------------------
-		MSF_PROGNUM,		//编程总次数
-		MSF_PROGTIME,		//编程记录内容
-		MSF_LEFTMONEY,		//剩余金额
-		MSF_TIMESEG,		//第一套第1日时段表数据
-
-		MSF_OPEN_NUM,		//开表盖
-		MSF_OPEN_LAST,		//开表盖记录
-		MSF_OPENBOX_NUM,	//开端钮盒
-		MSF_OPENBOX_INFO,	//开端钮盒记录
-		MSF_XLCLR_NUM,		//需量清零总次数
-		MSF_XLCLR_INFO,		//需量清零记录
-		MSF_CONSTANTA,		//电表有功常数
-		MSF_CLEAR_NUM,		//电表清零总次数
-		MSF_CLEAR_INFO,     //电表清零记录
-		MSF_PWROFF_COUNT,   //掉电总次数
-		MSF_PWROFF_INFO,    //掉电记录
-
-		MSF_TM_PRO,			//时段表编程总次数
-		MSF_FL_PRO,			//费率参数编程总次数
-		MSF_FL_PROINFO,
-
-		MSF_BROAD_NUM,      //广播校时次数
-		MSF_BROAD_INFO,
-		MSF_CORTTM_COUNT,   //校时总次数
-		MSF_CORTTM_INFO,    //校时记录
-
-		MSF_GL_COUNTA,      //A相过流总次数
-		MSF_GL_INFOA,       //A相过流记录
-		MSF_GL_COUNTB,
-		MSF_GL_INFOB,
-		MSF_GL_COUNTC,
-		MSF_GL_INFOC,
-
-		MSF_SY_COUNTA,		//A相失压总次数
-		MSF_SY_TIMEA,		//A相失压累计时间
-		MSF_SY_INFOA,       //A相失压记录
-		MSF_SY_COUNTB,
-		MSF_SY_TIMEB,
-		MSF_SY_INFOB,
-		MSF_SY_COUNTC,
-		MSF_SY_TIMEC,
-		MSF_SY_INFOC,
-
-		MSF_SL_COUNTA,		//A相失流总次数
-		MSF_SL_TIMEA,		//A相失流累计时间
-		MSF_SL_INFOA,       //A相失流记录
-		MSF_SL_COUNTB,
-		MSF_SL_TIMEB,
-		MSF_SL_INFOB,
-		MSF_SL_COUNTC,
-		MSF_SL_TIMEC,
-		MSF_SL_INFOC,
-
-		MSF_CL_COUNTA,		//A相功率反向总次数
-		MSF_CL_TIMEA,		//A相功率反向总累计时间
-		MSF_CL_COUNTB,
-		MSF_CL_TIMEB,
-		MSF_CL_COUNTC,
-		MSF_CL_TIMEC,
-
-		MSF_QY_COUNTA,      //A相欠压总次数
-		MSF_QY_INFOA,       //A相欠压记录
-		MSF_QY_COUNTB,
-		MSF_QY_INFOB,
-		MSF_QY_COUNTC,
-		MSF_QY_INFOC,
-
-		MSF_GY_COUNTA,      //A相过压总次数
-		MSF_GY_INFOA,       //A相过压记录
-		MSF_GY_COUNTB,
-		MSF_GY_INFOB,
-		MSF_GY_COUNTC,
-		MSF_GY_INFOC,
-
-		MSF_DX_COUNTA,      //A相断相总次数
-		MSF_DX_INFOA,       //A相断相记录
-		MSF_DX_COUNTB,
-		MSF_DX_INFOB,
-		MSF_DX_COUNTC,
-		MSF_DX_INFOC,
-
-		MSF_VOLUNBAL_NUM,   //电压不平衡总次数
-		MSF_VOLUNBAL_INFO,  //电压不平衡记录
-		MSF_SYALL_COUNT,    //全失压总次数，总累计时间
-		MSF_SYALL_INFO,     //全失压记录
-
-		MSF_ERR_PHASE_COUNT, //电压逆相序总次数
-		MSF_ERR_PHASE_INFO,  //电压逆相序记录
-
-		MSF_JLFAIL_NUM,
-		MSF_JLFAIL_INFO,	//计量芯故障
-
-		MSF_U_BREAK_NUM,	//电压中断次数
-		MSF_U_DOWN_NUMA,	//A相电压暂降次数
-		MSF_U_DOWN_NUMB,	//B相电压暂降次数
-		MSF_U_DOWN_NUMC,	//C相电压暂降次数
-		MSF_U_UP_NUMA,		//A相电压暂升次数
-		MSF_U_UP_NUMB,		//B相电压暂升次数
-		MSF_U_UP_NUMC,		//C相电压暂升次数
-
-		MSF_U_BREAK_INFO,	//电压中断记录
-		MSF_U_DOWN_INFOA,	//A相电压暂降记录
-		MSF_U_DOWN_INFOB,	//B相电压暂降记录
-		MSF_U_DOWN_INFOC,	//C相电压暂降记录
-		MSF_U_UP_INFOA,		//A相电压暂降记录
-		MSF_U_UP_INFOB,		//B相电压暂降记录
-		MSF_U_UP_INFOC,		//C相电压暂降记录
-
-		MSF_U_FK_NUMA,		//A相电压短时闪变超限总次数
-		MSF_U_FK_NUMB,		//B相电压短时闪变超限总次数
-		MSF_U_FK_NUMC,		//C相电压短时闪变超限总次数
-		MSF_U_FK_INFOA,		//A相电压短时闪变超限信息
-		MSF_U_FK_INFOB,		//B相电压短时闪变超限信息
-		MSF_U_FK_INFOC,		//C相电压短时闪变超限信息
-
-		//柔控设备
-		MSF_FIEXIBLE_RUN,	//开机状态
-		MSF_FIEXIBLE_MODEL,	//工作模式
-		MSF_FIEXIBLE_COOL,	//空调制冷温度
-		MSF_FIEXIBLE_HEAT,	//空调制热温度
-		MSF_FIEXIBLE_WATER, //冷冻水供水温度
-		MSF_FIEXIBLE_CGQ,	//传感器温度
-
-#ifdef	PV_CTRL
-		//云南光伏
-		MSF_VT_PV,			//逆变器电压数据块
-		MSF_CT_PV,			//逆变器电流数据块
-		MSF_PA_PV,			//逆变器有功功率数据块
-		MSF_PR_PV,			//逆变器无功功率数据块
-		MSF_PE_PV,			//逆变器功率因数数据块
-		MSF_YC_PV_1,		//逆变器1变量数据块
-		MSF_YC_PV_2,		//逆变器2变量数据块
-		MSF_YC_PV_3,		//逆变器3变量数据块
-		MSF_YC_PV_4,		//逆变器4变量数据块
-		MSF_YC_PV_5,		//逆变器5变量数据块
-		MSF_YC_PV_6,		//逆变器6变量数据块
-		MSF_YC_PV_7,		//逆变器7变量数据块
-		MSF_YC_PV_8,		//逆变器8变量数据块
-		MSF_YC_PV_9,		//逆变器9变量数据块
-		MSF_YC_PV_A,		//逆变器10变量数据块
-		MSF_YC_PV_B,		//逆变器11变量数据块
-		MSF_YC_PV_C,		//逆变器12变量数据块
-#endif
-		//
-		MSF_NO_MAX,
-};
 
 const T645DI2FLAG _DI645FlagTable[] =
 {
@@ -514,6 +101,9 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_DAY_APXLEX,	MSF_DAY_APXLEX,  0x0181FF01},
 	{MSF_DAY_ARXLEX,	MSF_DAY_ARXLEX,  0x0182FF01},
 
+	{MSF_DAY_EC_DD,		MSF_DAY_EC_DD,	 0x03E00401},
+	{MSF_DAY_EC_DD_GD,	MSF_DAY_EC_DD_GD,0x05E10401},
+	{MSF_DAY_LOAD_IDF,MSF_DAY_LOAD_IDF,	 0x05E80001},
 	{MSF_DAY_VOLSTA,   MSF_DAY_VOLSTA,   0x03700001},
 	{MSF_DAY_VOLSTA_A, MSF_DAY_VOLSTA_A, 0x03700101},
 	{MSF_DAY_VOLSTA_B, MSF_DAY_VOLSTA_B, 0x03700201},
@@ -611,9 +201,13 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_PEA,          MSF_PE,           0x02060100},
 	{MSF_PEB,          MSF_PE,           0x02060200},
 	{MSF_PEC,          MSF_PE,           0x02060300},
-	{MSF_I0,           MSF_I0,           0x02800001},
+	{MSF_IN,           MSF_IN,           0x02800001},
 	{MSF_FREQ,         MSF_FREQ,         0x02800002},
+	{MSF_TEMP,         MSF_TEMP,         0x02800007},
 	{MSF_PHASE_ANGLE,  MSF_PHASE_ANGLE,  0x0207FF00},
+	{MSF_I0,           MSF_I0,           0x0220000D},
+	{MSF_EBIKE_CHARG,  MSF_EBIKE_CHARG,  0x02E00002},
+	{MSF_EBIKE_CHARG_GD,MSF_EBIKE_CHARG_GD,0x02E80002},
 
 	{MSF_METSTS,       MSF_METSTS,       0x040005FF},
 	{MSF_METSTS01,     MSF_METSTS,       0x04000501},
@@ -656,6 +250,19 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_C_RP,         MSF_C_RP,         0x003F0000},
 	{MSF_C_RR,         MSF_C_RR,         0x00400000},
 	//电表负荷记录
+	{MSF_LOAD_MODE,		MSF_LOAD_MODE,		0x04000901},	//负荷记录模式字
+	{MSF_LOAD_GAP_1,	MSF_LOAD_GAP_1,		0x04000A02},	//第1类负荷记录间隔时间
+	{MSF_LOAD_GAP_2,	MSF_LOAD_GAP_2,		0x04000A03},	//第2类负荷记录间隔时间
+	{MSF_LOAD_GAP_3,	MSF_LOAD_GAP_3,		0x04000A04},	//第3类负荷记录间隔时间
+	{MSF_LOAD_GAP_4,	MSF_LOAD_GAP_4,		0x04000A05},	//第4类负荷记录间隔时间
+	{MSF_LOAD_GAP_5,	MSF_LOAD_GAP_5,		0x04000A06},	//第5类负荷记录间隔时间
+	{MSF_LOAD_GAP_6,	MSF_LOAD_GAP_6,		0x04000A07},	//第6类负荷记录间隔时间
+	{MSF_LOAD_GAP_7,	MSF_LOAD_GAP_7,		0x04000A08},	//第7类负荷记录间隔时间
+	{MSF_LOAD_GAP_8,	MSF_LOAD_GAP_8,		0x04000A09},	//第8类负荷记录间隔时间
+	{MSF_LOAD_GAP_10,	MSF_LOAD_GAP_10,	0x04000A11},	//组合有功费率1-4负荷记录间隔时间
+	{MSF_LOAD_GAP_11,	MSF_LOAD_GAP_11,	0x04000A12},	//组合有功费率5-8负荷记录间隔时间
+	{MSF_LOAD_GAP_12,	MSF_LOAD_GAP_12,	0x04000A13},	//组合有功费率9-12负荷记录间隔时间
+
 	{MSF_LOAD_VA,      MSF_LOAD_VA,      0x06100101},
 	{MSF_LOAD_CA,      MSF_LOAD_CA,      0x06100201},
     {MSF_LOAD_PA0,     MSF_LOAD_PA0,     0x06100300},
@@ -689,6 +296,8 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_LOAD_HARP_12_EX, MSF_LOAD_HARP_12_EX, 0x06110EFF},
 	{MSF_LOAD_USER,    MSF_LOAD_USER,    0x06E00001},
 	{MSF_LOAD_HA_HR,   MSF_LOAD_HA_HR,   0x05600001},
+	{MSF_HOUR_LOAD_IDF,MSF_HOUR_LOAD_IDF,0x06E80101},
+	{MSF_CUR_LOAD_IDF, MSF_CUR_LOAD_IDF, 0x06E80001},
 	//CCO负荷纪录       CCO负荷纪录
 	{MSF_CCO_VT,       MSF_CCO_VT,       0x061201FF},
 	{MSF_CCO_CT,       MSF_CCO_CT,       0x061202FF},
@@ -788,6 +397,10 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_FIEXIBLE_MODEL, MSF_FIEXIBLE_MODEL, 0x08000301},
 	{MSF_FIEXIBLE_COOL,  MSF_FIEXIBLE_COOL,  0x08000401},
 	{MSF_FIEXIBLE_HEAT,  MSF_FIEXIBLE_HEAT,  0x08000402},
+	{MSF_FIEXIBLE_ZFJ,   MSF_FIEXIBLE_ZFJ,   0x08000403},
+	{MSF_FIEXIBLE_ZFC,   MSF_FIEXIBLE_ZFC,   0x08000404},
+	{MSF_FIEXIBLE_LNJ,   MSF_FIEXIBLE_LNJ,   0x08000405},
+	{MSF_FIEXIBLE_LNC,   MSF_FIEXIBLE_LNC,   0x08000406},
 	{MSF_FIEXIBLE_WATER, MSF_FIEXIBLE_WATER, 0x08000407},
 	{MSF_FIEXIBLE_CGQ,   MSF_FIEXIBLE_CGQ,   0x08000505},
 
@@ -834,7 +447,37 @@ const T645DI2FLAG _DI645FlagTable[] =
 	{MSF_YC_PV_B,       MSF_YC_PV_B,         0x02E60F0B},
 	{MSF_YC_PV_C,       MSF_YC_PV_C,         0x02E60F0C},
 #endif
+	{MSF_FIEXIBLE_CNCTRL,	MSF_FIEXIBLE_CNCTRL,	0x00E00001},
+	{MSF_FIEXIBLE_CNRUN,	MSF_FIEXIBLE_CNRUN,		0x00E00002},
+	{MSF_FIEXIBLE_CNSOC,	MSF_FIEXIBLE_CNSOC,		0x00E00003},
+	{MSF_FIEXIBLE_CNSOH,	MSF_FIEXIBLE_CNSOH,		0x00E00004},
+	{MSF_FIEXIBLE_CNPWR,	MSF_FIEXIBLE_CNPWR,		0x00E00201},
+	{MSF_FIEXIBLE_CNINPWR,	MSF_FIEXIBLE_CNINPWR,   0x00E00202},
+	{MSF_FIEXIBLE_CNJLP,	MSF_FIEXIBLE_CNJLP,		0x00E00205},
+	{MSF_FIEXIBLE_CNJLQ,	MSF_FIEXIBLE_CNJLQ,		0x00E00206},
+	{MSF_FIEXIBLE_CNJLCOS,	MSF_FIEXIBLE_CNJLCOS,	0x00E00207},
+	{MSF_FIEXIBLE_CNCDDD,	MSF_FIEXIBLE_CNCDDD,	0x00E00102},
+	{MSF_FIEXIBLE_CNFDDD,	MSF_FIEXIBLE_CNFDDD,	0x00E00104},
 };
+
+static const TLoadGapMap g_LoadGapMap[] = {
+	{0x061001FF, 0x04000A02, 1},
+	{0x061002FF, 0x04000A02, 1},
+	{0x061003FF, 0x04000A03, 2},
+	{0x061004FF, 0x04000A03, 2},
+	{0x061005FF, 0x04000A04, 3},
+	{0x061006FF, 0x04000A05, 4},
+	{0x061007FF, 0x04000A06, 5},
+	{0x061008FF, 0x04000A07, 6},
+	{0x06100CFF, 0x04000A11, 10},
+	{0x06100DFF, 0x04000A12, 11}
+};
+
+static uint16 g_loadGapMin[CSG_MAX_MP_NUM][LOAD_GAP_CLASS_MAX+1];		//负荷记录最小间隔时间，单位：分钟
+static uint16 g_loadGapValid[CSG_MAX_MP_NUM];							//负荷记录间隔时间有效标志，0-无效，1-有效
+static uint32 g_lastGapTryTime[CSG_MAX_MP_NUM][LOAD_GAP_CLASS_MAX+1];	//最近一次尝试抄读的时间
+static uint16 g_loadGapUpdateYM[CSG_MAX_MP_NUM][LOAD_GAP_CLASS_MAX+1];	//最近一次更新负荷记录间隔时间的年月
+static uint16 g_loadGapDbInvalid[CSG_MAX_MP_NUM];
 
 BOOL protocol_645_id2flag(uint32 *pId,uint16 *pflag,uint16 *pblockflag,TRANS_DIR td)
 {
@@ -921,6 +564,10 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 			dltid = 0x03700001 + (dwID-0xE1008060)*0x100;
 		else if(dwID == 0xE100806C)
 			dltid = 0x05060001;
+		else if (dwID == 0xE1008080)
+			dltid = 0x03E00401;
+		else if (dwID == 0xE000036F)
+			dltid = 0x05E80001;
 
 		//云南扩展
 		if((dwID>=0x05610100 && dwID<=0x0561013F) || (dwID==0x056101FF))
@@ -1054,6 +701,10 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 			dltid = 0x06110DFF;
 		else if((dwID>=0x06110E01) && (dwID<=0x06110E04))
 			dltid = 0x06110EFF;
+		else if((dwID==0x06E80102) || (dwID==0x06E80101)||(dwID == 0xE0000367))
+			dltid = 0x06E80101;//负荷辨识曲线都按照0x06E80101处理
+		else if ((dwID == 0x06E80002) || (dwID == 0x06E80001))
+			dltid = 0x06E80001;//负荷辨识曲线都按照0x06E80001处理
 
 		//实时数据
         if((dwID & 0xFFFF00FF) == 0x00050000)
@@ -1160,6 +811,12 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 		else if((dwID>=0x0182FF01) && (dwID<=0x0182FF3F))
 			dltid = 0x0182FF01;
 
+		else if ((dwID>=0x03E00401) && (dwID<=0x03E004FE))
+			dltid = 0xE1008080;
+		else if ((dwID >= 0x05E80001) && (dwID <= 0x05E8001E))
+			dltid = 0x05E80001;
+		else if ((dwID >= 0x05E10401) && (dwID <= 0x05E104FE))
+			dltid = 0x05E10401;
 		//云南
         if((dwID>=0x05610101) && (dwID<=0x0561013E))
 			dltid = 0x056101FF;
@@ -1249,8 +906,150 @@ uint32 protocol_CsgId2Dlt645Id(uint32 dwID,TRANS_DIR td)
 //	Trace("id %08x %08x",dwID,dltid);
     return dltid;
 }
+void M645_ResetLoadGap(uint16 wMPNo)
+{
+    if(wMPNo >= CSG_MAX_MP_NUM)
+        return;
+    g_loadGapValid[wMPNo]     = 0;
+    g_loadGapDbInvalid[wMPNo] = 0xFFFF;
+    memset(g_lastGapTryTime[wMPNo], 0, sizeof(g_lastGapTryTime[wMPNo]));
+    memset(g_loadGapUpdateYM[wMPNo], 0, sizeof(g_loadGapUpdateYM[wMPNo]));
+    memset(g_loadGapMin[wMPNo], 0, sizeof(g_loadGapMin[wMPNo]));
+}
+void M645_ResetAllLoadGap(void)
+{
+    uint16 i;
+    for(i=0; i<CSG_MAX_MP_NUM; i++)
+        M645_ResetLoadGap(i);
+}
+uint8 LoadGapClassOf(uint32 dwDltid)
+{
+	uint16 i;
+	/* 只处理 0610 负荷记录 */
+	if(HIWORD(dwDltid) != 0x0610)
+		return 0;
 
-static void mdlt645_init_flag(uint8 num,uint32 *pDI,uint8 *pOutFlag,uint8 initType)
+	for(i=0; i<ArraySize(g_LoadGapMap); i++)
+	{
+		if(LHBYTE(g_LoadGapMap[i].dwCurveDI) == LHBYTE(dwDltid))
+			return g_LoadGapMap[i].byGapClass;
+	}
+	return 0;
+}
+
+static uint8 LoadGapClassOfDI(uint32 dwGapDI)
+{
+	uint16 i;
+
+	for(i=0; i<ArraySize(g_LoadGapMap); i++)
+	{
+		if(g_LoadGapMap[i].dwGapDI == dwGapDI)
+			return g_LoadGapMap[i].byGapClass;
+	}
+	return 0;
+}
+
+static uint16 LoadGapFlagOf(uint8 byclass)
+{
+	switch(byclass)
+	{
+	case 1:  return MSF_LOAD_GAP_1;
+	case 2:  return MSF_LOAD_GAP_2;
+	case 3:  return MSF_LOAD_GAP_3;
+	case 4:  return MSF_LOAD_GAP_4;
+	case 5:  return MSF_LOAD_GAP_5;
+	case 6:  return MSF_LOAD_GAP_6;
+	case 7:  return MSF_LOAD_GAP_7;
+	case 8:  return MSF_LOAD_GAP_8;
+	case 10: return MSF_LOAD_GAP_10;
+	case 11: return MSF_LOAD_GAP_11;
+	case 12: return MSF_LOAD_GAP_12;
+	}
+	return 0xFFFF;
+}
+static uint16 LoadGapMonthOf(uint32 dwSec)
+{
+	TTime t;
+	Sec2Time(dwSec,&t);
+	return (uint16)(t.wYear*12 + t.Mon);
+}
+
+static BOOL _ReadLatestGapData(uint16 wMPNo, uint32 dwGapDI, uint16 *pwGapMin, uint32 *pdwFrozenTime)
+{
+	DBC_READRECORDBEGIN_T dbRd;
+	DBC_READRECORDBEGIN_RESP_T *pResp;
+	DBC_RECORD_RESP_T *pItem;
+	uint8 Buf[1024];
+	uint16 len = sizeof(Buf);
+	uint8 iRc;
+
+	if((wMPNo >= CSG_MAX_MP_NUM) || (dwGapDI == 0) || !pwGapMin || !pdwFrozenTime)
+		return FALSE;
+
+	memset(Buf,0,sizeof(Buf));
+	SET_DBC_ReadRecord_T(&dbRd,wMPNo,0x0D,2,0,GetSec(),1,dwGapDI);
+	iRc = dataCenter_ReadRecordBegin(&dbRd,Buf,&len);
+	if((iRc != DBC_ERR_SUCCESS) && (iRc != DBC_ERR_BREAK))
+		return FALSE;
+
+	pResp = (DBC_READRECORDBEGIN_RESP_T *)Buf;
+	if((pResp->recordcount == 0) || (pResp->arrynum == 0))
+	{
+		dataCenter_ReadRecordEnd(pResp->dbhandle,NULL,0);
+		return FALSE;
+	}
+
+	pItem = &pResp->dataitem;
+	if((pItem->datalen < 2) || (pItem->databuf[0] != dt_long_unsigned))
+	{
+		dataCenter_ReadRecordEnd(pResp->dbhandle,NULL,0);
+		return FALSE;
+	}
+
+	*pwGapMin = 0;
+	gdw698Buf_long_unsigned(&pItem->databuf[1], pwGapMin, TD21);
+	*pdwFrozenTime = pItem->frozentime;
+	dataCenter_ReadRecordEnd(pResp->dbhandle,NULL,0);
+	return TRUE;
+}
+
+BOOL M645_LoadLoadGapFromDb(uint16 wMPNo, uint8 byClass)
+{
+	uint16 wGapMin = 0;
+	uint32 dwFrozenTime = 0;
+	uint32 dwGapDI = 0;
+	uint16 i;
+
+	if((wMPNo >= CSG_MAX_MP_NUM) || (byClass == 0) || (byClass > LOAD_GAP_CLASS_MAX))
+		return FALSE;
+	if(g_loadGapDbInvalid[wMPNo] & (1<<byClass))
+		return FALSE;
+	if(g_loadGapValid[wMPNo] & (1<<byClass))
+		return TRUE;
+
+	for(i=0; i<ArraySize(g_LoadGapMap); i++)
+	{
+		if(g_LoadGapMap[i].byGapClass == byClass)
+		{
+			dwGapDI = g_LoadGapMap[i].dwGapDI;
+			break;
+		}
+	}
+	if(dwGapDI == 0)
+		return FALSE;
+
+	if(!_ReadLatestGapData(wMPNo,dwGapDI,&wGapMin,&dwFrozenTime))
+		return FALSE;
+	if(wGapMin == 0)
+		return FALSE;
+
+	g_loadGapMin[wMPNo][byClass] = wGapMin;
+	g_loadGapValid[wMPNo] |= (1<<byClass);
+	g_loadGapUpdateYM[wMPNo][byClass] = LoadGapMonthOf(dwFrozenTime);
+	Trace("GAPDB mp=%d class=%d min=%u",wMPNo,byClass,wGapMin);
+	return TRUE;
+}
+/*static */void mdlt645_init_flag(uint8 num,uint32 *pDI,uint8 *pOutFlag,uint8 initType)
 {//根据传入数据项设置采集标识(initType:0-增加 1-删除)
 	uint16 i,flag,block_flag;
 	uint32 dltid;
@@ -1282,9 +1081,27 @@ static void mdlt645_init_flag(uint8 num,uint32 *pDI,uint8 *pOutFlag,uint8 initTy
 				if(initType == 0)
 					SetFlagEx(MSF_LOAD_DD_AR,pOutFlag);
 			}
+			if((flag > MSF_LOAD_START) && (flag < MSF_LOAD_END))
+			{
+				uint8 class;
+				class = LoadGapClassOf(dltid);
+				if(class)
+				{
+					SetFlagEx(LoadGapFlagOf(class), pOutFlag);
+				}
+			}
+		}
+		else
+		{
+			if(dltid == 0x02ED0B04)
+			{//网关表上报事件状态统计，没有对应的645标识
+				SetFlagEx(MSF_MU_EVENT_STA,pOutFlag);
+			}
 		}
 	}
-	//确保数据06100601与06100602成对存在
+	//增加采集项时正反向成对；删除成功项时不重新置位
+	if(initType != 0)
+		return;
 	if(GetFlagEx(MSF_LOAD_DD_AP,pOutFlag))
 		SetFlagEx(MSF_LOAD_DD_AR,pOutFlag);
 	else if(GetFlagEx(MSF_LOAD_DD_AR,pOutFlag))
@@ -1481,6 +1298,7 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 	uint32 dataid;
 	TTime ttime,ttime2;
 	uint32 dwTime = 0;
+	uint32 reqSaveTime = 0;
 	uint16 mpno = 0;
 	uint8 offset = 0;
 	uint8 databuf[50];
@@ -1510,7 +1328,7 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 					continue;
 				if(protocol_645_id2flag(&dataid,&iflag,NULL,TD21))
 				{
-					fresh_task_fail(mpno,pFramePara->wTaskNo,pFramePara->dwDataSaveTime,dataid);
+					fresh_task_fail(mpno,pFramePara->wTaskNo,pFramePara->dwTaskTime,dataid);
 				}
 			}
 		}
@@ -1540,7 +1358,8 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 						continue;
 				}
                 //1.2、日冻结
-				if((HIWORD(dataid)==0x0506) || (HIWORD(dataid)==0x0561) || (dataid == 0x0181FF01) || (dataid == 0x0182FF01))
+				if((HIWORD(dataid)==0x0506) ||(HIWORD(dataid)==0x0561) || (dataid == 0x0181FF01) || (dataid == 0x0182FF01) 
+					|| (dataid == 0x03E00401) || (dataid == 0x05E80001) || (dataid == 0x05E10401))
 				{
 					GetTime(&ttime);
 					dwTime = Time2Min(&ttime);
@@ -1567,16 +1386,103 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 				//1.4、曲线
 				if((iflag > MSF_LOAD_START) && (iflag < MSF_LOAD_END))
 				{
-					if (iflag != MSF_LOAD_HA_HR)
+					uint8 GapClass = LoadGapClassOf(dataid);
+					if(!csg_MPAddr2No(pSa->addr,&mpno))
+						continue;
+					reqSaveTime = pFramePara->dwDataSaveTime;
+					if(GapClass && !(g_loadGapValid[mpno] & (1<<GapClass)))
+					{//间隔未读到：先查数据中心，查不到不允许抄0610
+						if(!M645_LoadLoadGapFromDb(mpno, GapClass))
+						{
+							ClearFlagEx(iflag, pFramePara->cj_Flags);
+							continue;
+						}
+					}
+					if (GapClass && (iflag <= MSF_LOAD_XL))
 					{
-						Min2Time(pFramePara->dwDataSaveTime,&ttime);
-						//					Trace("curve time %d-%d %d:%d",ttime.Mon,ttime.Day,ttime.Hour,ttime.Min);
-						databuf[datalen++] = 0x01;
-						databuf[datalen++] = Bin2Bcd(ttime.Min);
-						databuf[datalen++] = Bin2Bcd(ttime.Hour);
-						databuf[datalen++] = Bin2Bcd(ttime.Day);
-						databuf[datalen++] = Bin2Bcd(ttime.Mon);
-						databuf[datalen++] = Bin2Bcd((uint8)(ttime.wYear-2000));
+						uint16 meterGapMin = g_loadGapMin[mpno][GapClass];
+						uint16 taskGapMin  = (uint16)(pFramePara->dwMpCjInterval/60);
+						uint16 upInterv    = (uint16)(taskGapMin * pFramePara->byMpPointNum);
+						uint16 wN;
+						if(pFramePara->byMpPointNum <= 1)
+						{// 补采/单点任务：保持原有点数，不重算间隔
+							wN = pFramePara->byMpPointNum;
+						}
+						else if(meterGapMin < taskGapMin)
+						{/* 表计冻结间隔更小：按任务间隔拆为单点帧。 */
+							if((pApp->curveSplitMode != 1)
+								|| (pApp->curveSplitTaskTime != pFramePara->dwTaskTime)
+								|| (pApp->curveSplitDataId != dataid)
+								|| (pApp->curveSplitMpNo != mpno))
+							{
+								pApp->curveSplitMode = 1;
+								pApp->curveSplitIndex = 0;
+								pApp->curveSplitValid = 0;
+								pApp->curveSplitTotal = pFramePara->byMpPointNum;
+								pApp->curveSplitPointNum = 1;
+								pApp->curveSplitFlag = iflag;
+								pApp->curveSplitGapMin = taskGapMin;
+								pApp->curveSplitMpNo = mpno;
+								pApp->curveSplitTaskTime = pFramePara->dwTaskTime;
+								pApp->curveSplitDataId = dataid;
+								pApp->curveSplitBaseTime = pFramePara->dwDataSaveTime;
+							}
+							wN = 1;
+							reqSaveTime = pApp->curveSplitBaseTime + (uint32)pApp->curveSplitIndex * taskGapMin;
+							pFramePara->dwDataSaveTime = reqSaveTime;
+						}
+						else if(meterGapMin == taskGapMin)
+						{// 表计间隔等于任务要求：保持多点采集
+							wN = pFramePara->byMpPointNum;
+						}
+						else
+						{// 表计间隔大于任务要求：按表计冻结间隔计算
+							if(meterGapMin && upInterv)
+							{
+								wN = upInterv / meterGapMin;
+								/* 上报时间窗口不足一个冻结间隔时，仍请求一条记录。 */
+								if(wN == 0)
+									wN = 1;
+							}
+							else
+							{
+								wN = pFramePara->byMpPointNum;
+							}
+						}
+						pApp->curveRequestNum = (uint8)wN;
+						databuf[datalen++] = (uint8)wN;
+					}
+					else
+					{
+						pApp->curveRequestNum = 1;
+						databuf[datalen++] = 0x01;//采集周期冻结个数
+					}
+					/* 所有负荷标志均在点数后附加时标，顺序为分、时、日、月、年。 */
+					Min2Time(reqSaveTime,&ttime);
+					databuf[datalen++] = Bin2Bcd(ttime.Min);
+					databuf[datalen++] = Bin2Bcd(ttime.Hour);
+					databuf[datalen++] = Bin2Bcd(ttime.Day);
+					databuf[datalen++] = Bin2Bcd(ttime.Mon);
+					databuf[datalen++] = Bin2Bcd((uint8)(ttime.wYear-2000));
+				}
+				if((iflag >= MSF_LOAD_GAP_1) && (iflag <= MSF_LOAD_GAP_12))
+				{
+					uint8 GapClass = LoadGapClassOfDI(dataid);
+					if(!csg_MPAddr2No(pSa->addr,&mpno))
+						continue;
+					if(GapClass && (g_loadGapValid[mpno] & (1<<GapClass))
+						&& (LoadGapMonthOf(GetSec()) == g_loadGapUpdateYM[mpno][GapClass]))
+					{//保证每个月更新一次
+						ClearFlagEx(iflag, pFramePara->cj_Flags);
+						continue;
+					}
+					if(GapClass && ((uint32)(GetSec() - g_lastGapTryTime[mpno][GapClass]) < LOAD_GAP_RETRY_SEC))
+					{//每4小时重试一次
+						continue;
+					}
+					if(GapClass)
+					{
+						g_lastGapTryTime[mpno][GapClass] = GetSec();
 					}
 				}
 				pApp->last_cj_dataid = dataid;
@@ -1593,8 +1499,44 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 		{
 			if(datalen == 0)
 			{
-				Min2Time(pFramePara->dwDataSaveTime,&ttime);
+				uint8 ccoPointNum = 1;
+				uint8 remain = 0;
+				uint16 ccoGapMin = (uint16)(pFramePara->dwMpCjInterval/60);
+				if(pApp->curveSplitMode != 2)
+				{
+					pApp->ccoRequestNum = 0;
+					memset(pApp->ccoValidPoints,0,sizeof(pApp->ccoValidPoints));
+				}
 				csg_MPAddr2No(pSa->addr,&mpno);
+				reqSaveTime = pFramePara->dwDataSaveTime;
+				if((pFramePara->byMpPointNum > 1) && ccoGapMin)
+				{
+					if((pApp->curveSplitMode != 2)
+						|| (pApp->curveSplitTaskTime != pFramePara->dwTaskTime)
+						|| (pApp->curveSplitMpNo != mpno))
+					{
+						pApp->curveSplitMode = 2;
+						pApp->ccoRequestNum = 0;
+						memset(pApp->ccoValidPoints,0,sizeof(pApp->ccoValidPoints));
+						pApp->curveSplitIndex = 0;
+						pApp->curveSplitTotal = (uint8)((pFramePara->byMpPointNum + 1)/2);
+						pApp->curveSplitPointNum = 2;
+						pApp->curveSplitGapMin = ccoGapMin;
+						pApp->curveSplitMpNo = mpno;
+						pApp->curveSplitTaskTime = pFramePara->dwTaskTime;
+						pApp->curveSplitDataId = 0x0612FFFF;
+						pApp->curveSplitBaseTime = pFramePara->dwDataSaveTime;
+					}
+					remain = (uint8)(pFramePara->byMpPointNum
+						- pApp->curveSplitIndex * pApp->curveSplitPointNum);
+					ccoPointNum = (remain >= pApp->curveSplitPointNum)
+						? pApp->curveSplitPointNum : remain;
+					reqSaveTime = pApp->curveSplitBaseTime
+						+ (uint32)pApp->curveSplitIndex
+						* pApp->curveSplitPointNum * ccoGapMin;
+					pFramePara->dwDataSaveTime = reqSaveTime;
+				}
+				Min2Time(reqSaveTime,&ttime);
 				databuf[0] = 0x02;
 				databuf[1] = 0x02;
                 databuf[2] = (csg_mp_IsMulti(mpno) == TRUE) ? 1 : 0;
@@ -1603,13 +1545,18 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 				databuf[5] = Bin2Bcd(ttime.Day);
 				databuf[6] = Bin2Bcd(ttime.Mon);
 				databuf[7] = Bin2Bcd((uint8)(ttime.wYear-2000));
-                databuf[8] = 1; //采集点数量
-				databuf[9] = 0x0F;
+				databuf[8] = ccoPointNum;
+				databuf[9] = (uint8)(ccoGapMin ? ccoGapMin : 15);
                 databuf[10] = 0; //数据项数量
 				datalen = 11;
 			}
 			if(protocol_645_id2flag(&dataid,&iflag,NULL,TD21))
 			{
+				if((pApp->curveSplitMode != 2) || (pApp->curveSplitIndex == 0))
+				{
+					if(pApp->ccoRequestNum < ArraySize(pApp->ccoRequestIds))
+						pApp->ccoRequestIds[pApp->ccoRequestNum++] = dataid;
+				}
 				databuf[10]++;
 				databuf[datalen++] = LLBYTE(dataid);
 				databuf[datalen++] = LHBYTE(dataid);
@@ -1629,6 +1576,7 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 	return FALSE;
 }
 
+#if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
 static void Write_MeterEventERD3_yunnan(uint16 mpno,uint8 id)
 {
 	uint32 attr[7];
@@ -1640,6 +1588,7 @@ static void Write_MeterEventERD3_yunnan(uint16 mpno,uint8 id)
 	attr[1] = 0;
 	mpCSGWriteERD3(id,mpno,attr);
 }
+#endif
 
 static void _Rx_Date(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLen)
 {
@@ -1904,6 +1853,49 @@ static void _Rx_PhAngle(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *p
 		db_WriteNormalData(wMPNo,0x0C,pPara->dwMainOad,data,(uint16)len);
 }
 
+static void _Rx_EBike_Charg(TMasterFramePara* pPara, uint16 wMPNo, uint8* pBuf, uint8 byLen)
+{//接收电瓶车充电标识
+	uint8 len = 0;
+	uint8 data[10] = { 0 };
+	uint8 almNo = 0xA1;
+	uint32 dwTime = 0;
+
+	if (byLen != 1)
+		return;
+#ifdef FUNC_TWOWAY_INTERACTION
+	if (pBuf[0] != ((gVars.EBikeStatus[wMPNo / 8] >> (wMPNo % 8)) & BIT0))
+	{//电瓶车充电告警发生或恢复
+		dwTime = GetSec();
+		mpCSGWriteAlmARD2(wMPNo, almNo, dwTime, (pBuf[0] == 1) ? 1 : 0);
+		if (pBuf[0])
+			gVars.EBikeStatus[wMPNo / 8] |= (1 << (wMPNo % 8));
+		else
+			gVars.EBikeStatus[wMPNo / 8] &= ~(1 << (wMPNo % 8));
+	}
+#endif
+	data[len++] = dt_octet_str;
+	data[len++] = 1;
+	data[len++] = pBuf[0];
+	if (pPara->byReal_Frz)
+		db_WriteRecordData(wMPNo, pPara->dwMainOad, pPara->dwDataSaveTime, data, (uint16)len);
+	else
+		db_WriteNormalData(wMPNo, 0x0C, pPara->dwMainOad, data, (uint16)len);
+}
+static void _Rx_Temp(TMasterFramePara* pPara, uint16 wMPNo, uint8* pBuf, uint8 byLen)
+{//接收电表温度
+	uint8 len = 0;
+	uint8 data[30] = { 0 };
+	if (byLen != 2)
+		return;
+	data[len++] = dt_octet_str;
+	data[len++] = 2;
+	memcpy(&data[len], pBuf, 2);
+	len += 2;
+	if (pPara->byReal_Frz)
+		db_WriteRecordData(wMPNo, pPara->dwMainOad, pPara->dwDataSaveTime, data, (uint16)len);
+	else
+		db_WriteNormalData(wMPNo, 0x0C, pPara->dwMainOad, data, (uint16)len);
+}
 static void _Rx_VCV(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *pBuf,uint8 byLen)
 {
 	uint16 wVCV;
@@ -2712,6 +2704,181 @@ static void _Rx_DayVolRateSta(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,ui
 	db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,data,(uint16)len);
 }
 
+static void _Rx_EC_DayDD(TMasterFramePara* pPara, uint16 wMPNo, uint16 wNo, uint8* pBuf, uint8 byLen)
+{//写日冻结电碳增量数据
+	uint32 dwDD, len = 0,dwDataId=0;
+	uint8 data[100] = { 0 };
+	uint64 ndata64;
+	uint32 dwTime = 0;
+	DATETIME_S dtime = { 0 };
+	TTime tTime = { 0 };
+
+	if (byLen != 19)
+		return;
+	if (pBuf[0] != 0x19)//BCD
+		return;
+	data[len++] = dt_structure;
+	data[len++] = 5;
+	data[len++] = dt_unsigned;
+	data[len++] = Bcd2Bin((uint8)(pBuf[0]));
+	data[len++] = dt_datetime_s;
+	dtime.year = Bcd2Bin((uint8)(pBuf[5])) + 2000;
+	dtime.month = Bcd2Bin((uint8)(pBuf[4]));
+	dtime.day = Bcd2Bin((uint8)(pBuf[3]));
+	dtime.hour = Bcd2Bin((uint8)(pBuf[2]));
+	dtime.minute = Bcd2Bin((uint8)(pBuf[1]));
+	dtime.second = 0;
+	DATETIME_S_Time(&dtime, &tTime,TD12);
+	dwTime = Time2Min(&tTime);
+	len += gdw698buf_DATETIME_S(&data[len], &dtime, TD21);
+	dwTime /= 1440;
+	dwTime *= 1440;
+	if (dwTime != pPara->dwDataSaveTime)
+	{
+		Trace("EC_DayDD time error %d %d", dwTime, pPara->dwDataSaveTime);
+		return;
+	}
+	dwDD = MDW(pBuf[9], pBuf[8], pBuf[7], pBuf[6]);
+	ndata64 = dwDD;
+	dwDD = pBuf[10];
+	ndata64 |= (uint64)dwDD << 32;
+	ndata64 = DL64Bcd2Bin(ndata64);
+	data[len++] = dt_long64_unsigned;
+	len += gdw698Buf_long64_unsigned(&data[len], &ndata64, TD21);
+	data[len++] = dt_double_long_unsigned;
+	dwDD = MDW(0, pBuf[13], pBuf[12], pBuf[11]);
+	dwDD = DWBcd2Bin(dwDD);
+	len += gdw698Buf_double_long_unsigned(&data[len], &dwDD, TD21);
+	dwDD = MDW(pBuf[17], pBuf[16], pBuf[15], pBuf[14]);
+	ndata64 = dwDD;
+	dwDD = pBuf[18];
+	ndata64 |= (uint64)dwDD << 32;
+	ndata64 = DL64Bcd2Bin(ndata64);
+	data[len++] = dt_long64_unsigned;
+	len += gdw698Buf_long64(&data[len], (DLONG*)&ndata64, TD21);
+	if (wNo == 0)
+		dwDataId = 0xE1008080;
+	else if(wNo == 1)
+		dwDataId = 0x05E10401;
+	db_WriteRecordData(wMPNo, dwDataId, pPara->dwDataSaveTime, data, (uint16)len);
+}
+static void _Rx_LoadIdentification(TMasterFramePara* pPara, uint16 wMPNo, uint16 wNo, uint8* pBuf, uint8 byLen)
+{//接收负荷辨识数据 wNo：0 曲线 1 日冻结
+	uint32 dwDD, len = 0;
+	uint8 data[100] = { 0 };
+	uint8 byI = 0, byTemp = 0, byStart = 0;
+	uint16 wMinute = 0;
+	uint32 dwTime = 0;
+	uint32 dataid = 0;
+	DATETIME_S dtime = { 0 }, frzTime = { 0 };
+	TTime tTime = { 0 };
+
+	if (wNo == 0)
+	{//06E80101
+		if (byLen != 53)
+			return;
+		frzTime.year = Bcd2Bin((uint8)(pBuf[4])) + 2000;
+		frzTime.month = Bcd2Bin((uint8)(pBuf[3]));
+		frzTime.day = Bcd2Bin((uint8)(pBuf[2]));
+		frzTime.hour = Bcd2Bin((uint8)(pBuf[1]));
+		frzTime.minute = Bcd2Bin((uint8)(pBuf[0]));
+		frzTime.second = 0;
+		DATETIME_S_Time(&frzTime, &tTime, TD12);
+		dwTime = Time2Min(&tTime);
+		//len += gdw698buf_DATETIME_S(&data[len], &dtime, TD21);
+		dwTime /= (wNo == 0) ? 60 : 1440;
+		dwTime *= (wNo == 0) ? 60 : 1440;
+		if (dwTime != pPara->dwDataSaveTime)
+		{
+			Trace("_Rx_LoadIdentification time1 error %d %d", dwTime, pPara->dwDataSaveTime);
+			return;
+		}
+		byStart = 5;
+	}
+	else
+	{//05E80001
+		if (byLen != 48)
+			return;
+		byStart = 0;
+	}
+	if (pBuf[0 + byStart] != 0x2F)
+		return;
+	data[len++] = dt_structure;
+	data[len++] = 3;
+	data[len++] = dt_unsigned;
+	data[len++] = pBuf[0 + byStart];
+	data[len++] = dt_datetime_s;
+	dtime.year = Bcd2Bin((uint8)(pBuf[5 + byStart])) + 2000;
+	dtime.month = Bcd2Bin((uint8)(pBuf[4 + byStart]));
+	dtime.day = Bcd2Bin((uint8)(pBuf[3 + byStart]));
+	dtime.hour = Bcd2Bin((uint8)(pBuf[2 + byStart]));
+	dtime.minute = Bcd2Bin((uint8)(pBuf[1 + byStart]));
+	dtime.second = 0;
+	DATETIME_S_Time(&dtime, &tTime, TD12);
+	dwTime = Time2Min(&tTime);
+	len += gdw698buf_DATETIME_S(&data[len], &dtime, TD21);
+	dwTime /= (wNo == 0) ? 60 : 1440;
+	dwTime *= (wNo == 0) ? 60 : 1440;
+	if (dwTime != pPara->dwDataSaveTime)
+	{
+		Trace("_Rx_LoadIdentification time error %d %d", dwTime, pPara->dwDataSaveTime);
+		return;
+	}
+	data[len++] = dt_array;
+	data[len++] = 6;
+	for (byI = 0; byI < 6; byI++)
+	{
+		byTemp = 6 + byStart + byI * 7;
+		data[len++] = dt_structure;
+		data[len++] = 3;
+		data[len++] = dt_unsigned;
+		data[len++] = pBuf[byTemp];
+		data[len++] = dt_double_long_unsigned;
+		dwDD = MDW(pBuf[byTemp + 4], pBuf[byTemp + 3], pBuf[byTemp + 2], pBuf[byTemp + 1]);
+		dwDD = DWBcd2Bin(dwDD);
+		len += gdw698Buf_double_long_unsigned(&data[len], &dwDD, TD21);
+		data[len++] = dt_long_unsigned;
+		wMinute = MW(pBuf[byTemp + 6], pBuf[byTemp + 5]);
+		wMinute = WBcd2Bin(wMinute);
+		len += gdw698Buf_long_unsigned(&data[len], (uint16*)&wMinute, TD21);
+	}
+	if (wNo == 0)
+		dataid = 0x06E80101;
+	else
+		dataid = 0x05E80001;
+	db_WriteRecordData(wMPNo, dataid, pPara->dwDataSaveTime, data, (uint16)len);
+}
+
+static void _Rx_LoadIdentification_Ex(TMasterFramePara* pPara, uint16 wMPNo, uint8* pBuf, uint8 byLen)
+{//分钟冻结负荷辨识数据接收
+	uint8 byI, byCheckSum = 0;
+	uint8 data[256] = { 0 };
+	uint32 len = 0, dwCurvLen = 0;
+
+	//1、开始标识判断
+	if ((pBuf[0] != 0xA0) || (pBuf[1] != 0xA0))
+		return;
+	dwCurvLen = pBuf[2];
+	if (dwCurvLen > byLen)
+		return;
+	//2、计算校验
+	for (byI = 0; byI < (BYTE)(dwCurvLen + 3); byI++)
+	{
+		byCheckSum += pBuf[byI];
+	}
+	if (byCheckSum != pBuf[byI])
+		return;
+	//3、结束符
+	if (pBuf[byI + 1] != 0xE5)
+		return;
+
+	data[len++] = dt_octet_str;
+	len += gdw698Buf_Num(&data[len], &dwCurvLen, TD21);
+	memcpy(&data[len], &pBuf[3], dwCurvLen);//包含数据长度
+	len += dwCurvLen;
+	db_WriteRecordData(wMPNo, pPara->dwMainOad, pPara->dwDataSaveTime, data, (uint16)len);
+}
+
 static void _Rx_MonXL07(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *pBuf,uint8 byLen)
 {
 	uint8 byNo;
@@ -2795,334 +2962,741 @@ static void _Rx_MonXL07(TMasterFramePara *pPara,uint16 wMPNo,uint16 wNo,uint8 *p
 	db_WriteRecordData(wMPNo,(pPara->dwMainOad&0xFFFFFF00)+1,pPara->dwDataSaveTime,data,(uint16)len);
 }
 
+static void _Rx_CurveGap(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLen)
+{
+	uint32 dwGap;
+	uint16 wGapMin;
+	uint8  byClass,i;
+	uint8  Data[8];
+	uint8  dataLen=0;
+
+	if(byLen != 2)
+		return;
+	if(wMPNo >= CSG_MAX_MP_NUM)
+		return;
+
+	dwGap = MDW(0,0,pBuf[1],pBuf[0]);
+	dwGap = DWBcd2Bin(dwGap);
+	wGapMin = (uint16)dwGap;
+	if(wGapMin == 0)
+		return;
+
+	byClass = 0;
+	for(i=0; i<ArraySize(g_LoadGapMap); i++)
+	{
+		if(g_LoadGapMap[i].dwGapDI == pPara->dwMainOad)
+		{
+			byClass = g_LoadGapMap[i].byGapClass;
+			break;
+		}
+	}
+	if(byClass == 0)
+		return;
+
+	g_loadGapMin[wMPNo][byClass]   	= wGapMin;
+	g_loadGapValid[wMPNo]         	|= (1<<byClass);
+	g_loadGapUpdateYM[wMPNo][byClass] = LoadGapMonthOf(GetSec());
+	g_loadGapDbInvalid[wMPNo] &= (uint16)~(1<<byClass);
+	//Trace("GAPUPD mp=%d class=%d min=%u",wMPNo,byClass,wGapMin);
+	ClearFlagEx(LoadGapFlagOf(byClass), pPara->cj_Flags);
+
+	Data[dataLen++] = dt_long_unsigned;
+	dataLen += gdw698Buf_long_unsigned(&Data[dataLen],&wGapMin,TD21);
+	db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,Data,dataLen);
+}
+
+// 获取0x610曲线数据单个时间点的数据字节数
+static uint8 _GetCurveDataSize(uint32 dwType)
+{
+	uint16 size = sys_afn0d_GetDataIdSize(dwType);
+	if(size == 0 || size > 100)
+		return 0;
+	return (uint8)size;
+}
+
+// 曲线记录中数值元素的编码长度
+static uint16 _CurveValueLen(uint8 *buf,uint16 len)
+{
+	uint16 size;
+
+	if(!len)
+		return 0;
+	switch(buf[0])
+	{
+	case dt_null: size = 1; break;
+	case dt_double_long: case dt_double_long_unsigned: size = 5; break;
+	case dt_long: case dt_long_unsigned: size = 3; break;
+	case dt_Integer: case dt_unsigned: size = 2; break;
+	case dt_long64: case dt_long64_unsigned: size = 9; break;
+	default: return 0;
+	}
+	return size<=len ? size : 0;
+}
+
+// 按请求DI检查对应分量，不能以数组中任一值有效代替整个数据项有效
+static BOOL _CurveDataValid(uint16 mpno,uint32 id,uint8 *buf,uint16 len)
+{
+	uint16 offset = 0,size;
+	uint8 i,n = 1,first = 1,last = 1;
+	CSG_METER_T *meter = pGetMeter(mpno);
+
+	if(!len || !meter)
+		return FALSE;
+	if(buf[0]!=dt_array && buf[0]!=dt_structure)
+		return _CurveValueLen(buf,len)==len && buf[0]!=dt_null;
+	if(len<2 || !buf[1] || buf[1]>16)
+		return FALSE;
+	n = buf[1];
+	offset = 2;
+	if(id==0x06100602)
+		first = last = 2;
+	else if((id&0xFF)==0xFF)
+	{
+		switch(id)
+		{
+		case 0x061001FF: case 0x061002FF:
+			last = meter->cfg.basic.ntype==1 ? 1 : 3;
+			break;
+		case 0x061003FF: case 0x061004FF: case 0x061005FF:
+			last = meter->cfg.basic.ntype==1 ? 1 : 4;
+			break;
+		case 0x061006FF:
+			last = meter->cfg.basic.ntype==1 ? 2 : 4;
+			break;
+		default:
+			last = n;
+			break;
+		}
+	}
+	if(last>n)
+		return FALSE;
+	for(i = 1; i<=n; i++)
+	{
+		size = _CurveValueLen(buf+offset,(uint16)(len-offset));
+		if(!size)
+			return FALSE;
+		if(i>=first && i<=last && buf[offset]==dt_null)
+			return FALSE;
+		offset+=size;
+	}
+	return offset==len;
+}
+
+// 每次只检索一个冻结时间点，核对表号、地址、DI和冻结时间
+static BOOL _ReadCurvePoint(uint16 mpno,uint32 id,uint32 time,uint8 *out,uint16 *outLen)
+{
+	DBC_READRECORDBEGIN_T req;
+	DBC_READRECORDBEGIN_RESP_T *begin;
+	DBC_READRECORDSTEP_T *step;
+	DBC_RECORD_RESP_T *record;
+	CSG_METER_T *meter = pGetMeter(mpno);
+	uint8 buf[2048],rc;
+	uint16 len = sizeof(buf),offset,n,i,size,total,count;
+	char handle[20] = {0};
+	BOOL found = FALSE;
+
+	if(!meter)
+	{
+		return FALSE;
+	}
+	memset(&req,0,sizeof(req));
+	req.metid = mpno;
+	req.afn = 0x0D;
+	req.choice = 2;
+	req.order = 0;
+	req.tm_from = time*60;
+	req.tm_to = (time+1)*60;
+	req.idnum = 1;
+	req.dataids[0] = id;
+	rc = dataCenter_ReadRecordBegin(&req,buf,&len);
+	if(rc!=DBC_ERR_SUCCESS && rc!=DBC_ERR_BREAK)
+	{
+		return FALSE;
+	}
+	offset = sizeof(DBC_READRECORDBEGIN_RESP_T)-sizeof(DBC_RECORD_RESP_T);
+	if(len<offset)
+	{
+		return FALSE;
+	}
+	begin = (DBC_READRECORDBEGIN_RESP_T *)buf;
+	memcpy(handle,begin->dbhandle,sizeof(handle));
+	handle[sizeof(handle)-1] = 0;
+	total = begin->recordcount;
+	count = begin->currentnum;
+	n = begin->arrynum;
+	if(rc!=DBC_ERR_SUCCESS || count>total || n>count)
+	{
+		goto done;
+	}
+	for(; ; )
+	{
+		for(i = 0; i<n; i++)
+		{
+			if((uint32)offset+sizeof(DBC_RECORD_RESP_T)-1>len)
+			{
+				goto done;
+			}
+			record = (DBC_RECORD_RESP_T *)(buf+offset);
+			size = record->datalen ? record->datalen : 1;
+			if((uint32)offset+sizeof(DBC_RECORD_RESP_T)-1+size>len)
+			{
+				goto done;
+			}
+			if(record->metid==mpno && record->dataid==id && record->frozentime==time*60 && memcmp(record->crcaux,meter->cfg.basic.addr.szaddr,6)==0 && record->datalen && record->datalen<=*outLen)
+			{
+				memcpy(out,record->databuf,record->datalen);
+				*outLen = record->datalen;
+				found = TRUE;
+				goto done;
+			}
+			offset+=(uint16)(sizeof(DBC_RECORD_RESP_T)-1+size);
+		}
+		if(count>=total || !handle[0])
+		{
+			break;
+		}
+		len = sizeof(buf);
+		rc = dataCenter_ReadRecordStep(handle,buf,&len);
+		if(rc!=DBC_ERR_SUCCESS || len<sizeof(uint16))
+		{
+			goto done;
+		}
+		step = (DBC_READRECORDSTEP_T *)buf;
+		n = step->arrynum;
+		if(!n || n>total-count)
+		{
+			goto done;
+		}
+		count+=n;
+		offset = sizeof(uint16);
+	}
+done:
+	if(handle[0])
+		dataCenter_ReadRecordEnd(handle,NULL,0);
+	return found;
+}
+BOOL M645_IsCurvePointValid(uint16 mpno,uint32 id,uint32 time)
+{
+	uint32 dbid = id;
+	uint8 buf[50];
+	uint16 len = sizeof(buf);
+	BOOL hit,valid;
+
+	if(id==0x06100601 || id==0x06100602 || id==0x06100101 || id==0x06100201 || id==0x06100300 || id==0x06100500)
+		dbid = id|0xFF;
+	hit = _ReadCurvePoint(mpno,dbid,time,buf,&len);
+	valid = hit && _CurveDataValid(mpno,id,buf,len);
+	return valid;
+}
+
+static void _SaveCurveRecord(uint16 mpno,uint32 requestId,uint32 storageId,uint32 time,uint8 *buf,uint16 len,BOOL *valid)
+{
+	db_WriteRecordData(mpno,storageId,time,buf,len);
+	if(!_CurveDataValid(mpno,requestId,buf,len))
+		*valid = FALSE;
+}
+
+// 正反向按同一冻结时间合并，保留另一方向已有有效值
+static BOOL _SaveCurveEnergy(uint16 mpno,uint32 id,uint32 time,uint8 *value,uint16 valueLen)
+{
+	uint8 old[50],data[50],i,direction = (uint8)(id&0xFF);
+	uint16 oldLen = sizeof(old),oldOffset = 2,size,len = 2;
+	BOOL haveOld = _ReadCurvePoint(mpno,0x061006FF,time,old,&oldLen);
+
+	if(!haveOld || oldLen<2 || old[0]!=dt_array || old[1]!=4)
+		haveOld = FALSE;
+	data[0] = dt_array;
+	data[1] = 4;
+	for(i = 1; i<=4; i++)
+	{
+		size = haveOld ? _CurveValueLen(old+oldOffset,(uint16)(oldLen-oldOffset)) : 0;
+		if(!size)
+			haveOld = FALSE;
+		if(i==direction && valueLen && value[0]!=dt_null)
+		{
+			memcpy(data+len,value,valueLen);
+			len+=valueLen;
+		}
+		else if(haveOld)
+		{
+			memcpy(data+len,old+oldOffset,size);
+			len+=size;
+		}
+		else
+			data[len++] = dt_null;
+		if(haveOld)
+			oldOffset+=size;
+	}
+	db_WriteRecordData(mpno,0x061006FF,time,data,len);
+	return _CurveDataValid(mpno,0x061006FF,data,len);
+}
+
+/* Validate the complete timestamp range returned by a load-curve request. */
+static BOOL _CurveTimeValid(uint32 reqTime,uint16 taskGapMin,uint8 taskPointNum,uint32 dataTime,uint16 meterGapMin,uint8 rxPointNum)
+{
+	uint64 reqEnd, dataEnd;
+	uint32 reqPointNum;
+
+	if(rxPointNum == 0)
+		return FALSE;
+
+	/* A supplement/single-point task may have no interval. */
+	if(dataTime == reqTime)
+	{
+		if((taskGapMin == 0) || (taskPointNum == 0))
+			return TRUE;
+
+		if(meterGapMin > taskGapMin)
+		{
+			reqPointNum = ((uint32)taskGapMin * taskPointNum) / meterGapMin;
+			if(reqPointNum == 0)
+				reqPointNum = 1;
+			return rxPointNum <= reqPointNum;
+		}
+		return rxPointNum <= taskPointNum;
+	}
+
+	/* Relax timestamp matching only for a valid multi-point task. */
+	if((taskGapMin == 0) || (taskPointNum <= 1) ||
+		(meterGapMin <= taskGapMin))
+		return FALSE;
+
+	reqPointNum = ((uint32)taskGapMin * taskPointNum) / meterGapMin;
+	/* Match the minimum one-point request, retaining the window check. */
+	if(reqPointNum == 0)
+		reqPointNum = 1;
+	if(rxPointNum > reqPointNum)
+		return FALSE;
+
+	reqEnd = (uint64)reqTime + (uint64)taskGapMin * taskPointNum;
+	dataEnd = (uint64)dataTime + (uint64)(rxPointNum - 1) * meterGapMin;
+
+	return ((uint64)dataTime >= reqTime) && (dataEnd < reqEnd);
+}
+
+static void _CurveSplit0610Next(TMasterFramePara *pPara)
+{
+	TMDLT645 *pApp=(TMDLT645 *)pPara->App;
+
+	if(pApp->curveSplitMode != 1)
+		return;
+	if((uint8)(pApp->curveSplitIndex + 1) < pApp->curveSplitTotal)
+	{
+		pApp->curveSplitIndex++;
+		SetFlagEx(pApp->curveSplitFlag,pPara->cj_Flags);
+	}
+	else
+	{
+		pPara->dwDataSaveTime = pApp->curveSplitBaseTime;
+		pApp->curveSplitMode = 0;
+		pApp->curveSplitIndex = 0;
+	}
+}
+
 static void _Rx_CurveEx(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pInBuf,uint8 byLen)
 {
+uint8 pointSize = 0, totalPoints = 0, pt = 0;
+uint8 *pData = NULL, *pCur = NULL;
 TMDLT645 *pApp=(TMDLT645 *)pPara->App;
 uint8 Data[50]={0},dataLen;
 uint16 wTmp,i,Num=3;
-uint32 dwType,dwTmp;
+uint32 dwType,dwTmp,data_time;
 uint8 *pBuf=pInBuf,*pBuf2=NULL;
 int32 nTmp;
 short sTmp;
 uint64 ndata64;
+TTime tTime;
+uint16 gapMin = 15;
+uint16 taskGapMin;
+uint8  gapClass;
+BOOL pointValid=TRUE, energyValid=TRUE;
 
 	dwType = pPara->dwMainOad;
-	pBuf += 5;
-	switch(dwType)
+	if(byLen < 5)
 	{
-	case 0x06100101: //电压
-		if(byLen < (2+5))
-			return;
-		Num = 1;
-		Data[0] = dt_array;
-		Data[1] = max(3,Num);
-		dataLen	= 2;
-		for(i=0;i<Num;i++)
+		return;
+	}
+	tTime.wYear = (uint16)(2000+Bcd2Bin(pBuf[4]));
+	tTime.Mon = Bcd2Bin(pBuf[3]);
+	tTime.Day = Bcd2Bin(pBuf[2]);
+	tTime.Hour= Bcd2Bin(pBuf[1]);
+	tTime.Min = Bcd2Bin(pBuf[0]);
+	tTime.Sec = 0;
+	tTime.wMSec = 0;
+	data_time = Time2Min(&tTime);
+	if (HIWORD(dwType) == 0x0610)
+	{
+		gapClass  = LoadGapClassOf(dwType);
+		if(gapClass && (g_loadGapValid[wMPNo] & (1<<gapClass)) && g_loadGapMin[wMPNo][gapClass])
 		{
-			wTmp	= MW(pBuf[i*2+1],pBuf[i*2]);
-			if(IsBCD(wTmp))
-			{
-				Data[dataLen++] = dt_long_unsigned;
-				wTmp	= (WBcd2Bin(wTmp));
-				dataLen	+= gdw698Buf_long_unsigned(&Data[dataLen],&wTmp,TD21);
-			}
-			else
-				Data[dataLen++] = dt_null;
+			gapMin = g_loadGapMin[wMPNo][gapClass];
 		}
-		for(i=Num;i<3;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061001FF:
-	case 0x061101FF:
-	case 0x06120101:
-	case 0x061201FF:
-		if(byLen < (2+5))
-			return;
-		Num = (byLen-5)/2;
-		if(Num>3)
-			return;
-		Data[0] = dt_array;
-		Data[1] = max(3,Num);
-		dataLen	= 2;
-		for(i=0;i<Num;i++)
+	}
+	else if((HIWORD(dwType) == 0x0612) && pPara->dwMpCjInterval)
+	{
+		gapMin = (uint16)(pPara->dwMpCjInterval/60);
+	}
+
+	pointSize = _GetCurveDataSize(pPara->dwMainOad);
+	if(pointSize == 0)
+	{
+		return;
+	}
+	if((byLen - 5) % pointSize)
+	{
+		return;
+	}
+	totalPoints = (byLen - 5) / pointSize;
+	if(totalPoints == 0)
+	{
+		return;
+	}
+
+	taskGapMin = (uint16)(pPara->dwMpCjInterval/60);
+	if(!_CurveTimeValid(pPara->dwDataSaveTime,taskGapMin,pPara->byMpPointNum,data_time,gapMin,totalPoints))
+	{
+		app_Trace("[Rx_Curv] MP=%02X datatime=%d taskTime=%d taskGap=%u meterGap=%u points=%u",
+			wMPNo,data_time,pPara->dwDataSaveTime,taskGapMin,gapMin,totalPoints);
+		return;
+	}
+
+	pBuf += 5;
+	pData = pBuf;
+
+	for(pt = 0; pt < totalPoints; pt++)
+	{
+		pCur = pData + pt * pointSize;
+
+		switch(dwType)
 		{
-			wTmp	= MW(pBuf[i*2+1],pBuf[i*2]);
-			if(IsBCD(wTmp))
+		case 0x06100101: //电压
+			Num = 1;
+			Data[0] = dt_array;
+			Data[1] = max(3,Num);
+			dataLen	= 2;
+			for(i=0;i<Num;i++)
 			{
-				Data[dataLen++] = dt_long_unsigned;
-				wTmp	= (WBcd2Bin(wTmp));
-				dataLen	+= gdw698Buf_long_unsigned(&Data[dataLen],&wTmp,TD21);
+				wTmp	= MW(pCur[i*2+1],pCur[i*2]);
+				if(IsBCD(wTmp))
+				{
+					Data[dataLen++] = dt_long_unsigned;
+					wTmp	= (WBcd2Bin(wTmp));
+					dataLen	+= gdw698Buf_long_unsigned(&Data[dataLen],&wTmp,TD21);
+				}
+				else
+					Data[dataLen++] = dt_null;
 			}
-			else
+			for(i=Num;i<3;i++)
 				Data[dataLen++] = dt_null;
-		}
-		for(i=Num;i<3;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x06100201: //电流
-		if(byLen < (3+5))
-			return;
-		Num = 1;
-		Data[0] = dt_array;
-		Data[1] = max(3,Num);
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(0,(uint8)(pBuf[i*3+2]&0x7f),pBuf[i*3+1],pBuf[i*3]);
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad|0x000000FF,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061001FF:
+		case 0x061101FF:
+		case 0x06120101:
+		case 0x061201FF:
+			Num = pointSize/2;
+			if(Num>3)
+				return;
+			Data[0] = dt_array;
+			Data[1] = max(3,Num);
+			dataLen	= 2;
+			for(i=0;i<Num;i++)
+			{
+				wTmp	= MW(pCur[i*2+1],pCur[i*2]);
+				if(IsBCD(wTmp))
+				{
+					Data[dataLen++] = dt_long_unsigned;
+					wTmp	= (WBcd2Bin(wTmp));
+					dataLen	+= gdw698Buf_long_unsigned(&Data[dataLen],&wTmp,TD21);
+				}
+				else
+					Data[dataLen++] = dt_null;
+			}
+			for(i=Num;i<3;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x06100201: //电流
+			Num = 1;
+			Data[0] = dt_array;
+			Data[1] = max(3,Num);
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				dwTmp	= MDW(0,(uint8)(pCur[i*3+2]&0x7f),pCur[i*3+1],pCur[i*3]);
+				if(IsBCD(dwTmp))
+				{
+					Data[dataLen++] = dt_double_long;
+					nTmp = (int32)DWBcd2Bin(dwTmp);
+					if((pCur[i*3+2]&0x80)==0x80)
+					{
+						nTmp = 0-nTmp;
+					}
+					dataLen	+= (uint8)gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
+				}
+				else
+					Data[dataLen++] = dt_null;
+			}
+			for(i=Num;i<3;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad|0x000000FF,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061002FF:
+		case 0x061102FF:
+		case 0x06120201:
+		case 0x061202FF:
+		case 0x06120900:
+			Num = pointSize/3;
+			if(Num>3)
+				return;
+			Data[0] = dt_array;
+			Data[1] = max(3,Num);
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				dwTmp	= MDW(0,(uint8)(pCur[i*3+2]&0x7f),pCur[i*3+1],pCur[i*3]);
+				if(IsBCD(dwTmp))
+				{
+					Data[dataLen++] = dt_double_long;
+					nTmp = (int32)DWBcd2Bin(dwTmp);
+					if((pCur[i*3+2]&0x80)==0x80)
+					{
+						nTmp = 0-nTmp;
+					}
+					dataLen	+= (uint8)gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
+				}
+				else
+					Data[dataLen++] = dt_null;
+			}
+			for(i=Num;i<3;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x06100300: //功率
+			Data[0] = dt_array;
+			Data[1] = 4;
+			dataLen = 2;
+			dwTmp	= MDW(0,(uint8)(pCur[2]&0x7f),pCur[1],pCur[0]);
 			if(IsBCD(dwTmp))
 			{
 				Data[dataLen++] = dt_double_long;
 				nTmp = (int32)DWBcd2Bin(dwTmp);
-				if((pBuf[i*3+2]&0x80)==0x80)
+				if((pCur[2]&0x80)==0x80)
 				{
 					nTmp = 0-nTmp;
 				}
-				dataLen	+= (uint8)gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
-			}
-			else
-				Data[dataLen++] = dt_null;
-		}
-		for(i=Num;i<3;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061002FF:
-	case 0x061102FF:
-	case 0x06120201:
-	case 0x061202FF:
-	case 0x06120900:
-		if(byLen < (3+5))
-			return;
-		Num = (byLen-5)/3;
-		if(Num>3)
-			return;
-		Data[0] = dt_array;
-		Data[1] = max(3,Num);
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(0,(uint8)(pBuf[i*3+2]&0x7f),pBuf[i*3+1],pBuf[i*3]);
-			if(IsBCD(dwTmp))
-			{
+				dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
 				Data[dataLen++] = dt_double_long;
-				nTmp = (int32)DWBcd2Bin(dwTmp);
-				if((pBuf[i*3+2]&0x80)==0x80)
-				{
-					nTmp = 0-nTmp;
-				}
-				dataLen	+= (uint8)gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
-			}
-			else
-				Data[dataLen++] = dt_null;
-		}
-		for(i=Num;i<3;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x06100300: //功率
-		if(byLen < (3+5))
-			return;
-		Data[0] = dt_array;
-		Data[1] = 4;
-		dataLen = 2;
-		dwTmp	= MDW(0,(uint8)(pBuf[2]&0x7f),pBuf[1],pBuf[0]);
-		if(IsBCD(dwTmp))
-		{
-			Data[dataLen++] = dt_double_long;
-			nTmp = (int32)DWBcd2Bin(dwTmp);
-			if((pBuf[2]&0x80)==0x80)
-			{
-				nTmp = 0-nTmp;
-			}
-			dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
-			Data[dataLen++] = dt_double_long;
-			dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
-		}
-		else
-		{
-			Data[dataLen++] = dt_null;
-			Data[dataLen++] = dt_null;
-		}
-		Data[dataLen++] = dt_null;
-		Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x06100400: //功率
-		if(byLen < (3+5))
-			return;
-		Data[0] = dt_array;
-		Data[1] = 4;
-		dataLen = 2;
-		dwTmp	= MDW(0,(uint8)(pBuf[2]&0x7f),pBuf[1],pBuf[0]);
-		if(IsBCD(dwTmp))
-		{
-			Data[dataLen++] = dt_double_long;
-			nTmp = (int32)DWBcd2Bin(dwTmp);
-			if((pBuf[2]&0x80)==0x80)
-			{
-				nTmp = 0-nTmp;
-			}
-			dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
-			Data[dataLen++] = dt_double_long;
-			dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
-		}
-		else
-		{
-			Data[dataLen++] = dt_null;
-			Data[dataLen++] = dt_null;
-		}
-		Data[dataLen++] = dt_null;
-		Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061003FF: //有功功率
-	case 0x061103FF:
-	case 0x061203FF:
-		if(byLen < (3*4+5))
-			return;
-		Num = (byLen-5)/3;
-		if(Num>4)
-			return;
-		Data[0] = dt_array;
-		Data[1] = max(4,Num);
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(0,(uint8)(pBuf[3*i+2]&0x7f),pBuf[3*i+1],pBuf[3*i]);
-			if(IsBCD(dwTmp))
-			{
-				Data[dataLen++] = dt_double_long;
-				nTmp = (int32)DWBcd2Bin(dwTmp);
-				if((pBuf[3*i+2]&0x80)==0x80)
-				{
-					nTmp = 0-nTmp;
-				}
 				dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
 			}
 			else
 			{
 				Data[dataLen++] = dt_null;
+				Data[dataLen++] = dt_null;
 			}
-		}
-		for(i=Num;i<4;i++)
 			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061004FF: //无功功率
-	case 0x061104FF:
-	case 0x061204FF:
-		if(byLen < (3*4+5))
-			return;
-		Num = (byLen-5)/3;
-		if(Num>4)
-			return;
-		Data[0] = dt_array;
-		Data[1] = max(4,Num);
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(0,(uint8)(pBuf[3*i+2]&0x7f),pBuf[3*i+1],pBuf[3*i]);
+			Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad|0x000000FF,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x06100400: //功率
+			Data[0] = dt_array;
+			Data[1] = 4;
+			dataLen = 2;
+			dwTmp	= MDW(0,(uint8)(pCur[2]&0x7f),pCur[1],pCur[0]);
 			if(IsBCD(dwTmp))
 			{
 				Data[dataLen++] = dt_double_long;
 				nTmp = (int32)DWBcd2Bin(dwTmp);
-				if((pBuf[3*i+2]&0x80)==0x80)
+				if((pCur[2]&0x80)==0x80)
 				{
 					nTmp = 0-nTmp;
 				}
+				dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
+				Data[dataLen++] = dt_double_long;
 				dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
 			}
 			else
 			{
 				Data[dataLen++] = dt_null;
+				Data[dataLen++] = dt_null;
 			}
-		}
-		for(i=Num;i<4;i++)
 			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x06100500: //功率因素
-		if(byLen < (2+5))
-			return;
-		Data[0] = dt_array;
-		Data[1] = 4;
-		dataLen = 2;
-		wTmp = MW((uint8)(pBuf[1]&0x7f),pBuf[0]);
-		if(IsBCD(wTmp))
-		{
-			Data[dataLen++] = dt_long;
-			sTmp = (short)WBcd2Bin(wTmp);
-			if((pBuf[1]&0x80)==0x80)
+			Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061003FF: //有功功率
+		case 0x061103FF:
+		case 0x061203FF:
+			Num = pointSize/3;
+			if(Num>4)
+				return;
+			Data[0] = dt_array;
+			Data[1] = max(4,Num);
+			dataLen = 2;
+			for(i=0;i<Num;i++)
 			{
-				sTmp = 0-sTmp;
+				dwTmp	= MDW(0,(uint8)(pCur[3*i+2]&0x7f),pCur[3*i+1],pCur[3*i]);
+				if(IsBCD(dwTmp))
+				{
+					Data[dataLen++] = dt_double_long;
+					nTmp = (int32)DWBcd2Bin(dwTmp);
+					if((pCur[3*i+2]&0x80)==0x80)
+					{
+						nTmp = 0-nTmp;
+					}
+					dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
+				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
 			}
-			dataLen	+= gdw698Buf_long(&Data[dataLen],&sTmp,TD21);
-			Data[dataLen++] = dt_long;
-			dataLen	+= gdw698Buf_long(&Data[dataLen],&sTmp,TD21);
-		}
-		else
-		{
-			Data[dataLen++] = dt_null;
-			Data[dataLen++] = dt_null;
-		}
-		Data[dataLen++] = dt_null;
-		Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061005FF: //功率因素
-	case 0x061105FF:
-	case 0x061205FF:
-		if(byLen < (4*2+5))
-			return;
-		Num = (byLen-5)/2;
-		if(Num>4)
-			return;
-		Data[0] = dt_array;
-		Data[1] = max(4,Num);
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			wTmp = MW((uint8)(pBuf[2*i+1]&0x7f),pBuf[2*i]);
+			for(i=Num;i<4;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061004FF: //无功功率
+		case 0x061104FF:
+		case 0x061204FF:
+			Num = pointSize/3;
+			if(Num>4)
+				return;
+			Data[0] = dt_array;
+			Data[1] = max(4,Num);
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				dwTmp	= MDW(0,(uint8)(pCur[3*i+2]&0x7f),pCur[3*i+1],pCur[3*i]);
+				if(IsBCD(dwTmp))
+				{
+					Data[dataLen++] = dt_double_long;
+					nTmp = (int32)DWBcd2Bin(dwTmp);
+					if((pCur[3*i+2]&0x80)==0x80)
+					{
+						nTmp = 0-nTmp;
+					}
+					dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
+				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
+			}
+			for(i=Num;i<4;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x06100500: //功率因素
+			Data[0] = dt_array;
+			Data[1] = 4;
+			dataLen = 2;
+			wTmp = MW((uint8)(pCur[1]&0x7f),pCur[0]);
 			if(IsBCD(wTmp))
 			{
 				Data[dataLen++] = dt_long;
 				sTmp = (short)WBcd2Bin(wTmp);
-				if((pBuf[2*i+1]&0x80)==0x80)
+				if((pCur[1]&0x80)==0x80)
 				{
 					sTmp = 0-sTmp;
 				}
+				dataLen	+= gdw698Buf_long(&Data[dataLen],&sTmp,TD21);
+				Data[dataLen++] = dt_long;
 				dataLen	+= gdw698Buf_long(&Data[dataLen],&sTmp,TD21);
 			}
 			else
 			{
 				Data[dataLen++] = dt_null;
+				Data[dataLen++] = dt_null;
 			}
-		}
-		for(i=Num;i<4;i++)
 			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061006FF: //电能
-	case 0x061206FF:
-		if(byLen < (16+5))
-			return;
-		Num = (byLen-5)/4;
-		if(Num>4)
-			return;
-		Data[0] = dt_array;
-		Data[1] = 4;
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			if(i < 2)
-				dwTmp	= MDW(pBuf[4*i+3],pBuf[4*i+2],pBuf[4*i+1],pBuf[4*i]);
-			else
-				dwTmp	= MDW(pBuf[4*i+3]&0x7f,pBuf[4*i+2],pBuf[4*i+1],pBuf[4*i]);
-			if(IsBCD(dwTmp))
+			Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad|0x000000FF,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061005FF: //功率因素
+		case 0x061105FF:
+		case 0x061205FF:
+			Num = pointSize/2;
+			if(Num>4)
+				return;
+			Data[0] = dt_array;
+			Data[1] = max(4,Num);
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				wTmp = MW((uint8)(pCur[2*i+1]&0x7f),pCur[2*i]);
+				if(IsBCD(wTmp))
+				{
+					Data[dataLen++] = dt_long;
+					sTmp = (short)WBcd2Bin(wTmp);
+					if((pCur[2*i+1]&0x80)==0x80)
+					{
+						sTmp = 0-sTmp;
+					}
+					dataLen	+= gdw698Buf_long(&Data[dataLen],&sTmp,TD21);
+				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
+			}
+			for(i=Num;i<4;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061006FF: //电能
+		case 0x061206FF:
+			Num = pointSize/4;
+			if(Num>4)
+				return;
+			Data[0] = dt_array;
+			Data[1] = 4;
+			dataLen = 2;
+			for(i=0;i<Num;i++)
 			{
 				if(i < 2)
+					dwTmp	= MDW(pCur[4*i+3],pCur[4*i+2],pCur[4*i+1],pCur[4*i]);
+				else
+					dwTmp	= MDW(pCur[4*i+3]&0x7f,pCur[4*i+2],pCur[4*i+1],pCur[4*i]);
+				if(IsBCD(dwTmp))
+				{
+					if(i < 2)
+					{
+						Data[dataLen++] = dt_double_long_unsigned;
+						dwTmp = DWBcd2Bin(dwTmp);
+						dataLen	+= gdw698Buf_double_long_unsigned(&Data[dataLen],&dwTmp,TD21);
+					}
+					else
+					{
+						Data[dataLen++] = dt_double_long;
+						nTmp = (int32)DWBcd2Bin(dwTmp);
+						if((pCur[4*i+3]&0x80)==0x80)
+						{
+							nTmp = 0-nTmp;
+						}
+						dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
+					}
+				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
+			}
+			for(i=Num;i<4;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061007FF: //象限电能
+		case 0x061207FF:
+			Num = pointSize/4;
+			if(Num>4)
+				return;
+			Data[0] = dt_array;
+			Data[1] = 4;
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				dwTmp	= MDW(pCur[4*i+3],pCur[4*i+2],pCur[4*i+1],pCur[4*i]);
+				if(IsBCD(dwTmp))
 				{
 					Data[dataLen++] = dt_double_long_unsigned;
 					dwTmp = DWBcd2Bin(dwTmp);
@@ -3130,37 +3704,191 @@ uint64 ndata64;
 				}
 				else
 				{
+					Data[dataLen++] = dt_null;
+				}
+			}
+			for(i=Num;i<4;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061008FF: //有功无功需量块
+		case 0x061208FF:
+			Num = pointSize/3;
+			if(Num>2)
+				return;
+			Data[0] = dt_array;
+			Data[1] = max(2,Num);
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				dwTmp	= MDW(0,(uint8)(pCur[3*i+2]&0x7f),pCur[3*i+1],pCur[3*i]);
+				if(IsBCD(dwTmp))
+				{
 					Data[dataLen++] = dt_double_long;
 					nTmp = (int32)DWBcd2Bin(dwTmp);
-					if((pBuf[4*i+3]&0x80)==0x80)
+					if((pCur[3*i+2]&0x80)==0x80)
 					{
 						nTmp = 0-nTmp;
 					}
 					dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
 				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
+			}
+			for(i=Num;i<2;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x06100CFF:
+		case 0x06100DFF:
+		case 0x06100EFF:
+		case 0x06110CFF:
+		case 0x06110DFF:
+		case 0x06110EFF:
+			Num = pointSize/5;
+			if(Num>4)
+				return;
+			Data[0] = dt_array;
+			Data[1] = 4;
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				dwTmp	= MDW(pCur[5*i+3],pCur[5*i+2],pCur[5*i+1],pCur[5*i+0]);
+				if(IsBCD(dwTmp) && (pCur[5*i+4] < 0xA0))
+				{
+					Data[dataLen++] = dt_long64;
+
+					ndata64 = dwTmp;
+					dwTmp = pCur[5*i+4];
+					ndata64 |= (uint64)dwTmp << 32;
+					ndata64 = DL64Bcd2Bin(ndata64);
+					dataLen	+= gdw698Buf_long64(&Data[dataLen],(DLONG*)&ndata64,TD21);
+				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
+			}
+			for(i=Num;i<4;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061106FF:
+			Num = pointSize/5;
+			if(Num>2)
+				return;
+			Data[0] = dt_array;
+			Data[1] = 2;
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				dwTmp	= MDW(pCur[5*i+3],pCur[5*i+2],pCur[5*i+1],pCur[5*i+0]);
+				if(IsBCD(dwTmp) && (pCur[5*i+4] < 0xA0))
+				{
+					Data[dataLen++] = dt_long64_unsigned;
+
+					ndata64 = dwTmp;
+					dwTmp = pCur[5*i+4];
+					ndata64 |= (uint64)dwTmp << 32;
+					ndata64 = DL64Bcd2Bin(ndata64);
+					dataLen	+= gdw698Buf_long64_unsigned(&Data[dataLen],&ndata64,TD21);
+				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
+			}
+			for(i=Num;i<2;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061107FF:
+			Num = pointSize/5;
+			if(Num>4)
+				return;
+			Data[0] = dt_array;
+			Data[1] = 4;
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				dwTmp	= MDW(pCur[5*i+3],pCur[5*i+2],pCur[5*i+1],pCur[5*i+0]);
+				if(IsBCD(dwTmp) && (pCur[5*i+4] < 0xA0))
+				{
+					Data[dataLen++] = dt_long64_unsigned;
+
+					ndata64 = dwTmp;
+					dwTmp = pCur[5*i+4];
+					ndata64 |= (uint64)dwTmp << 32;
+					ndata64 = DL64Bcd2Bin(ndata64);
+					dataLen	+= gdw698Buf_long64_unsigned(&Data[dataLen],&ndata64,TD21);
+				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
+			}
+			for(i=Num;i<4;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061109FF:
+		case 0x06110AFF:
+			Num = pointSize/5;
+			if(Num>2)
+				return;
+			Data[0] = dt_array;
+			Data[1] = 2;
+			dataLen = 2;
+			for(i=0;i<Num;i++)
+			{
+				dwTmp	= MDW(pCur[5*i+3],pCur[5*i+2],pCur[5*i+1],pCur[5*i+0]);
+				if(IsBCD(dwTmp) && (pCur[5*i+4] < 0xA0))
+				{
+					Data[dataLen++] = dt_long64_unsigned;
+
+					ndata64 = dwTmp;
+					dwTmp = pCur[5*i+4];
+					ndata64 |= (uint64)dwTmp << 32;
+					ndata64 = DL64Bcd2Bin(ndata64);
+					dataLen	+= gdw698Buf_long64_unsigned(&Data[dataLen],&ndata64,TD21);
+				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
+			}
+			for(i=Num;i<2;i++)
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x06E00001:
+			break;
+		case 0x06100601:
+		case 0x06100602:
+			Data[0] = dt_null;
+			dataLen = 1;
+			dwTmp = MDW(pCur[3],pCur[2],pCur[1],pCur[0]);
+			if(IsBCD(dwTmp))
+			{
+				dwTmp = DWBcd2Bin(dwTmp);
+				Data[0] = dt_double_long_unsigned;
+				dataLen = 1+gdw698Buf_double_long_unsigned(Data+1,&dwTmp,TD21);
 			}
 			else
-			{
-				Data[dataLen++] = dt_null;
-			}
-		}
-		for(i=Num;i<4;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061007FF: //象限电能
-	case 0x061207FF:
-		if(byLen < (16+5))
-			return;
-		Num = (byLen-5)/4;
-		if(Num>4)
-			return;
-		Data[0] = dt_array;
-		Data[1] = 4;
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(pBuf[4*i+3],pBuf[4*i+2],pBuf[4*i+1],pBuf[4*i]);
+				pointValid = FALSE;
+			if(!_SaveCurveEnergy(wMPNo,dwType,data_time+pt*gapMin,Data,dataLen))
+				energyValid = FALSE;
+			break;
+		case 0x06100701:
+		case 0x06100702:
+		case 0x06100703:
+		case 0x06100704:
+			Data[0] = dt_array;
+			Data[1] = 1;
+			dataLen = 2;
+			dwTmp = MDW(pCur[3],pCur[2],pCur[1],pCur[0]);
 			if(IsBCD(dwTmp))
 			{
 				Data[dataLen++] = dt_double_long_unsigned;
@@ -3168,32 +3896,37 @@ uint64 ndata64;
 				dataLen	+= gdw698Buf_double_long_unsigned(&Data[dataLen],&dwTmp,TD21);
 			}
 			else
-			{
 				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x06100603:
+		case 0x06100604:
+			Data[0] = dt_array;
+			Data[1] = 1;
+			dataLen = 2;
+			dwTmp = MDW(pCur[3]&0x7F,pCur[2],pCur[1],pCur[0]);
+			if(IsBCD(dwTmp))
+			{
+				Data[dataLen++] = dt_double_long;
+				nTmp = DWBcd2Bin(dwTmp);
+				if((pCur[3]&0x80)==0x80)
+					nTmp = 0-nTmp;
+				dataLen	+= gdw698Buf_double_long(&Data[dataLen],&nTmp,TD21);
 			}
-		}
-		for(i=Num;i<4;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061008FF: //有功无功需量块
-	case 0x061208FF:
-		if(byLen < (3*2+5))
-			return;
-		Num = (byLen-5)/3;
-		if(Num>2)
-			return;
-		Data[0] = dt_array;
-		Data[1] = max(2,Num);
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(0,(uint8)(pBuf[3*i+2]&0x7f),pBuf[3*i+1],pBuf[3*i]);
+			else
+				Data[dataLen++] = dt_null;
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x02800001://零线电流
+			if(byLen < 3)
+				return;
+			dataLen = 0;
+			dwTmp	= MDW(0,(uint8)(pBuf2[2]&0x7f),pBuf2[1],pBuf2[0]);
 			if(IsBCD(dwTmp))
 			{
 				Data[dataLen++] = dt_double_long;
 				nTmp = (int32)DWBcd2Bin(dwTmp);
-				if((pBuf[3*i+2]&0x80)==0x80)
+				if((pBuf2[2]&0x80)==0x80)
 				{
 					nTmp = 0-nTmp;
 				}
@@ -3203,298 +3936,201 @@ uint64 ndata64;
 			{
 				Data[dataLen++] = dt_null;
 			}
-		}
-		for(i=Num;i<2;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x06100CFF:
-	case 0x06100DFF:
-	case 0x06100EFF:
-	case 0x06110CFF:
-	case 0x06110DFF:
-	case 0x06110EFF:
-        if(byLen < (20+5))
-			return;
-		Num = (byLen-5)/5;
-		if(Num>4)
-			return;
-		Data[0] = dt_array;
-		Data[1] = 4;
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(pBuf[5*i+3],pBuf[5*i+2],pBuf[5*i+1],pBuf[5*i+0]);
-			if(IsBCD(dwTmp) && (pBuf[5*i+4] < 0xA0))
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x0220000D://零序电流
+			if(byLen < 3)
+				return;
+			dataLen = 0;
+			dwTmp	= MDW(0,(uint8)(pBuf2[2]&0x7f),pBuf2[1],pBuf2[0]);
+			if(IsBCD(dwTmp))
 			{
-				Data[dataLen++] = dt_long64;
-
-				ndata64 = dwTmp;
-				dwTmp = pBuf[5*i+4];
-				ndata64 |= (uint64)dwTmp << 32;
-				ndata64 = DL64Bcd2Bin(ndata64);
-				dataLen	+= gdw698Buf_long64(&Data[dataLen],(DLONG*)&ndata64,TD21);
+				Data[dataLen++] = dt_double_long;
+				nTmp = (int32)DWBcd2Bin(dwTmp);
+				if((pBuf2[2]&0x80)==0x80)
+				{
+					nTmp = 0-nTmp;
+				}
+				dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
 			}
 			else
 			{
 				Data[dataLen++] = dt_null;
 			}
-		}
-		for(i=Num;i<4;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061106FF:
-		if(byLen < (10+5))
-			return;
-		Num = (byLen-5)/5;
-		if(Num>2)
-			return;
-		Data[0] = dt_array;
-		Data[1] = 2;
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(pBuf[5*i+3],pBuf[5*i+2],pBuf[5*i+1],pBuf[5*i+0]);
-			if(IsBCD(dwTmp) && (pBuf[5*i+4] < 0xA0))
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
+		case 0x061030FF:	//高精度组合无功总电能块
+			Num = pointSize/5;
+			if(Num>2)
+				return;
+			Data[0] = dt_array;
+			Data[1] = 2;
+			dataLen = 2;
+			for(i=0;i<Num;i++)
 			{
-				Data[dataLen++] = dt_long64_unsigned;
-
-				ndata64 = dwTmp;
-				dwTmp = pBuf[5*i+4];
-				ndata64 |= (uint64)dwTmp << 32;
-				ndata64 = DL64Bcd2Bin(ndata64);
-				dataLen	+= gdw698Buf_long64_unsigned(&Data[dataLen],&ndata64,TD21);
+				dwTmp	= MDW(pCur[5*i+3],pCur[5*i+2],pCur[5*i+1],pCur[5*i+0]);
+				if(IsBCD(dwTmp) && (pCur[5*i+4] < 0xA0))
+				{
+					Data[dataLen++] = dt_long64;
+					
+					ndata64 = dwTmp;
+					dwTmp = pCur[5*i+4];
+					ndata64 |= (uint64)dwTmp << 32;
+					ndata64 = DL64Bcd2Bin(ndata64);
+					dataLen	+= gdw698Buf_long64(&Data[dataLen],(DLONG*)&ndata64,TD21);
+				}
+				else
+				{
+					Data[dataLen++] = dt_null;
+				}
 			}
-			else
-			{
+			for(i=Num;i<2;i++)
 				Data[dataLen++] = dt_null;
-			}
+			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
+			break;
 		}
-		for(i=Num;i<2;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061107FF:
-		if(byLen < (20+5))
-			return;
-		Num = (byLen-5)/5;
-		if(Num>4)
-			return;
-		Data[0] = dt_array;
-		Data[1] = 4;
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(pBuf[5*i+3],pBuf[5*i+2],pBuf[5*i+1],pBuf[5*i+0]);
-			if(IsBCD(dwTmp) && (pBuf[5*i+4] < 0xA0))
-			{
-				Data[dataLen++] = dt_long64_unsigned;
-
-				ndata64 = dwTmp;
-				dwTmp = pBuf[5*i+4];
-				ndata64 |= (uint64)dwTmp << 32;
-				ndata64 = DL64Bcd2Bin(ndata64);
-				dataLen	+= gdw698Buf_long64_unsigned(&Data[dataLen],&ndata64,TD21);
-			}
-			else
-			{
-				Data[dataLen++] = dt_null;
-			}
-		}
-		for(i=Num;i<4;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061109FF:
-	case 0x06110AFF:
-		if(byLen < (10+5))
-			return;
-		Num = (byLen-5)/5;
-		if(Num>2)
-			return;
-		Data[0] = dt_array;
-		Data[1] = 2;
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(pBuf[5*i+3],pBuf[5*i+2],pBuf[5*i+1],pBuf[5*i+0]);
-			if(IsBCD(dwTmp) && (pBuf[5*i+4] < 0xA0))
-			{
-				Data[dataLen++] = dt_long64_unsigned;
-
-				ndata64 = dwTmp;
-				dwTmp = pBuf[5*i+4];
-				ndata64 |= (uint64)dwTmp << 32;
-				ndata64 = DL64Bcd2Bin(ndata64);
-				dataLen	+= gdw698Buf_long64_unsigned(&Data[dataLen],&ndata64,TD21);
-			}
-			else
-			{
-				Data[dataLen++] = dt_null;
-			}
-		}
-		for(i=Num;i<2;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x06E00001:
-		break;
-	case 0x06100601:
-		if(byLen < (4+5))
-			return;
-		dwTmp = MDW(pBuf[3],pBuf[2],pBuf[1],pBuf[0]);
-		if(IsBCD(dwTmp))
-		{
-			dwTmp = DWBcd2Bin(dwTmp);
-			pApp->ddInfo.apdd = dwTmp;
-			pApp->ddInfo.validflag = 1;
-		}
-		else
-			pApp->ddInfo.validflag = 0;
-		pApp->ddInfo.mpno = wMPNo;
-		pApp->ddInfo.frztime = pPara->dwDataSaveTime;
-		break;
-	case 0x06100602:
-		if(byLen < (4+5))
-			return;
-		Data[0] = dt_array;
-		Data[1] = 4;
-		dataLen = 2;
-		//正有
-		if((pApp->ddInfo.mpno==wMPNo) && (pApp->ddInfo.frztime == pPara->dwDataSaveTime))
-		{
-			if(pApp->ddInfo.validflag)
-			{
-				Data[dataLen++] = dt_double_long_unsigned;
-				dataLen	+= gdw698Buf_double_long_unsigned(&Data[dataLen],&pApp->ddInfo.apdd,TD21);
-			}
-			else
-				Data[dataLen++] = dt_null;
-		}
-		else
-			Data[dataLen++] = dt_null;
-        //反有
-		dwTmp = MDW(pBuf[3],pBuf[2],pBuf[1],pBuf[0]);
-		if(IsBCD(dwTmp))
-		{
-			Data[dataLen++] = dt_double_long_unsigned;
-			dwTmp = DWBcd2Bin(dwTmp);
-			dataLen	+= gdw698Buf_double_long_unsigned(&Data[dataLen],&dwTmp,TD21);
-		}
-		else
-			Data[dataLen++] = dt_null;
-		//组合无功1&2
-		Data[dataLen++] = dt_null;
-		Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad|0x000000FF,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x06100701:
-	case 0x06100702:
-	case 0x06100703:
-	case 0x06100704:
-		if(byLen < (4+5))
-			return;
-		Data[0] = dt_array;
-		Data[1] = 1;
-		dataLen = 2;
-		dwTmp = MDW(pBuf[3],pBuf[2],pBuf[1],pBuf[0]);
-		if(IsBCD(dwTmp))
-		{
-			Data[dataLen++] = dt_double_long_unsigned;
-			dwTmp = DWBcd2Bin(dwTmp);
-			dataLen	+= gdw698Buf_double_long_unsigned(&Data[dataLen],&dwTmp,TD21);
-		}
-		else
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x06100603:
-	case 0x06100604:
-		if(byLen < (4+5))
-			return;
-		Data[0] = dt_array;
-		Data[1] = 1;
-		dataLen = 2;
-		dwTmp = MDW(pBuf[3]&0x7F,pBuf[2],pBuf[1],pBuf[0]);
-		if(IsBCD(dwTmp))
-		{
-			Data[dataLen++] = dt_double_long;
-			nTmp = DWBcd2Bin(dwTmp);
-			if((pBuf[3]&0x80)==0x80)
-				nTmp = 0-nTmp;
-			dataLen	+= gdw698Buf_double_long(&Data[dataLen],&nTmp,TD21);
-		}
-		else
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x02800001:
-		if(byLen < 3)
-			return;
-		dataLen = 0;
-		dwTmp	= MDW(0,(uint8)(pBuf2[2]&0x7f),pBuf2[1],pBuf2[0]);
-		if(IsBCD(dwTmp))
-		{
-			Data[dataLen++] = dt_double_long;
-			nTmp = (int32)DWBcd2Bin(dwTmp);
-			if((pBuf2[2]&0x80)==0x80)
-			{
-				nTmp = 0-nTmp;
-			}
-			dataLen	+= gdw698Buf_double_long(&Data[dataLen],(int32*)&nTmp,TD21);
-		}
-		else
-		{
-			Data[dataLen++] = dt_null;
-		}
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
-	case 0x061030FF:	//高精度组合无功总电能块
-        if(byLen < (10+5)) //长度5是时间戳
-			return;
-		Num = (byLen-5)/5;
-		if(Num>2)
-			return;
-		Data[0] = dt_array;
-		Data[1] = 2;
-		dataLen = 2;
-		for(i=0;i<Num;i++)
-		{
-			dwTmp	= MDW(pBuf[5*i+3],pBuf[5*i+2],pBuf[5*i+1],pBuf[5*i+0]);
-			if(IsBCD(dwTmp) && (pBuf[5*i+4] < 0xA0))
-			{
-				Data[dataLen++] = dt_long64;
-				
-				ndata64 = dwTmp;
-				dwTmp = pBuf[5*i+4];
-				ndata64 |= (uint64)dwTmp << 32;
-				ndata64 = DL64Bcd2Bin(ndata64);
-				dataLen	+= gdw698Buf_long64(&Data[dataLen],(DLONG*)&ndata64,TD21);
-			}
-			else
-			{
-				Data[dataLen++] = dt_null;
-			}
-		}
-		for(i=Num;i<2;i++)
-			Data[dataLen++] = dt_null;
-		db_WriteRecordData(wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime,&Data[0], dataLen);
-		break;
 	}
-    AddReUpList(pPara->wTaskNo,wMPNo,pPara->dwMainOad,pPara->dwDataSaveTime);
+	if(HIWORD(dwType)==0x0610)
+	{
+		BOOL complete = pointValid && totalPoints==pApp->curveRequestNum;
+		if(pApp->curveSplitMode==1)
+		{
+			if(complete)
+				pApp->curveSplitValid++;
+			complete = complete && (uint8)(pApp->curveSplitIndex+1)==pApp->curveSplitTotal && pApp->curveSplitValid==pApp->curveSplitTotal;
+		}
+		if(complete)
+		{
+			fresh_task_fail(wMPNo,pPara->wTaskNo,pPara->dwTaskTime,protocol_CsgId2Dlt645Id(dwType,TD21));
+			if((dwType==0x06100601 || dwType==0x06100602) && energyValid)
+				fresh_task_fail(wMPNo,pPara->wTaskNo,pPara->dwTaskTime,0x061006FF);
+		}
+	}
+	/* 登记收到的所有数据点，包括 CCO 帧中的第二个数据点。 */
+	for(pt=0; pt<totalPoints; pt++)
+	    AddReUpList(pPara->wTaskNo,wMPNo,pPara->dwMainOad,data_time+(uint32)pt*gapMin);
+	_CurveSplit0610Next(pPara);
+}
+
+static void _Rx_CurveCycleFrz(TMasterFramePara* pPara, uint16 wMPNo, uint8* pInBuf, uint8 byLen)
+{
+	uint8 Data[50] = { 0 }, dataLen;
+	uint16 i, Num = 3;
+	uint32 dwTmp; 
+	uint32 dataid;
+	uint8* pBuf = pInBuf;
+	uint64 ndata64;
+	/*uint32 data_time;
+	TTime tTime;
+
+	tTime.wYear = (uint16)(2000 + Bcd2Bin(pBuf[4]));
+	tTime.Mon = Bcd2Bin(pBuf[3]);
+	tTime.Day = Bcd2Bin(pBuf[2]);
+	tTime.Hour = Bcd2Bin(pBuf[1]);
+	tTime.Min = Bcd2Bin(pBuf[0]);
+	tTime.Sec = 0;
+	tTime.wMSec = 0;
+	data_time = Time2Min(&tTime);
+	if (data_time != pPara->dwDataSaveTime)
+	{
+		return;
+	}*/
+	pBuf += 5;
+	if (byLen < (23 + 5))
+		return;
+	Num = (byLen - 5 - 3) / 5;
+	if (Num > 4)
+		return;
+	pBuf += 3;//跳过总有功功率
+	Data[0] = dt_array;
+	Data[1] = 4;
+	dataLen = 2;
+	for (i = 0; i < Num; i++)
+	{
+		dwTmp = MDW(pBuf[5 * i + 3], pBuf[5 * i + 2], pBuf[5 * i + 1], pBuf[5 * i + 0]);
+		if (IsBCD(dwTmp) && (pBuf[5 * i + 4] < 0xA0))
+		{
+			Data[dataLen++] = dt_long64_unsigned;
+
+			ndata64 = dwTmp;
+			dwTmp = pBuf[5 * i + 4];
+			ndata64 |= (uint64)dwTmp << 32;
+			ndata64 = DL64Bcd2Bin(ndata64);
+			dataLen += gdw698Buf_long64_unsigned(&Data[dataLen], &ndata64, TD21);
+		}
+		else
+		{
+			Data[dataLen++] = dt_null;
+		}
+	}
+	for (i = Num; i < 4; i++)
+		Data[dataLen++] = dt_null;
+	dataid = pPara->dwMainOad & 0xFFFFFF00;
+	dataid |= 0x00000001;
+	db_WriteRecordData(wMPNo, dataid, pPara->dwDataSaveTime, &Data[0], dataLen);
 }
 
 static void _Rx_CurveCCO(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pInBuf,uint8 byLen)
 {//模块负荷记录
 	TCCOLoad *pload = (TCCOLoad*)pInBuf;
-	uint32 dataid = pload->firstid;
+	uint32 dataid;
 	uint8 item_num[9] = {3,3,4,4,4,4,4,2,1};
 	uint8 item_len[9] = {2,3,3,3,2,4,4,3,3};
 	uint8 i,*pbuf=&pload->databuf[0];
 	uint8 len=0,tmp_len=0;
 	uint8 szBuf[128]={0};
 	uint8 idx=0;
+	TMDLT645 *pApp=(TMDLT645 *)pPara->App;
+	uint16 offset, size, seen = 0;
+	uint8 j, pt, expectedPoints = 1, expectedGap = 15;
+	TTime expectedTime;
+	uint8 timeBuf[5];
+	BOOL bNeedNext = (pApp->curveSplitMode == 2)
+		&& ((uint8)(pApp->curveSplitIndex + 1) < pApp->curveSplitTotal);
+
+	/* 写入数据或推进分段采集前，先校验整个帧。 */
+	if((byLen < 11) || !pApp->ccoRequestNum ||
+		(pload->id_num != pApp->ccoRequestNum))
+		return;
+	if(pPara->dwMpCjInterval)
+		expectedGap = (uint8)(pPara->dwMpCjInterval/60);
+	if(pApp->curveSplitMode == 2)
+	{
+		expectedPoints = (uint8)(pPara->byMpPointNum - pApp->curveSplitIndex * 2);
+		if(expectedPoints > 2)
+			expectedPoints = 2;
+	}
+	Min2Time(pPara->dwDataSaveTime,&expectedTime);
+	timeBuf[0] = Bin2Bcd(expectedTime.Min);
+	timeBuf[1] = Bin2Bcd(expectedTime.Hour);
+	timeBuf[2] = Bin2Bcd(expectedTime.Day);
+	timeBuf[3] = Bin2Bcd(expectedTime.Mon);
+	timeBuf[4] = Bin2Bcd((uint8)(expectedTime.wYear-2000));
+	if((pload->point_num != expectedPoints) || (pload->interv != expectedGap) ||
+		memcmp(pload->start_time,timeBuf,5))
+		return;
+	offset = 11;
+	for(i=0; i<pload->id_num; i++)
+	{
+		if(offset + 4 > byLen)
+			return;
+		dataid = MDW(pInBuf[offset+3],pInBuf[offset+2],pInBuf[offset+1],pInBuf[offset]);
+		offset += 4;
+		for(j=0; j<pApp->ccoRequestNum; j++)
+			if(pApp->ccoRequestIds[j] == dataid)
+				break;
+		if((j == pApp->ccoRequestNum) || (seen & (1<<j)))
+			return;
+		seen |= (1<<j);
+		size = _GetCurveDataSize(dataid);
+		if(!size || offset + size * expectedPoints > byLen ||
+			size * expectedPoints + 5 > sizeof(szBuf))
+			return;
+		offset += size * expectedPoints;
+	}
+	if(offset != byLen)
+		return;
+	dataid = pload->firstid;
 
 	for(i=0; i<pload->id_num; i++)
 	{
@@ -3515,14 +4151,41 @@ static void _Rx_CurveCCO(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pInBuf,uint
         //处理数据
 		pPara->dwMainOad = dataid;
 		_Rx_CurveEx(pPara,wMPNo,szBuf,len);
-		if(!check_dataSame(pbuf,(uint32)tmp_len,0xFF))
-		{//数据有效
-			fresh_task_fail(wMPNo,pPara->wTaskNo,pPara->dwDataSaveTime,dataid);
+		for(j=0; j<pApp->ccoRequestNum; j++)
+			if(pApp->ccoRequestIds[j] == dataid)
+				break;
+		size = tmp_len / expectedPoints;
+		for(pt=0; pt<expectedPoints; pt++)
+			if(!check_dataSame(pbuf + pt*size,size,0xFF))
+				pApp->ccoValidPoints[j]++;
+		if(!bNeedNext && (pApp->ccoValidPoints[j] ==
+			((pApp->curveSplitMode == 2) ? pPara->byMpPointNum : 1)))
+			fresh_task_fail(wMPNo,pPara->wTaskNo,pPara->dwTaskTime,dataid);
+		if(bNeedNext)
+		{
+			uint16 flag,blockFlag;
+			uint32 nextId = dataid;
+			if(protocol_645_id2flag(&nextId,&flag,&blockFlag,TD12))
+				SetFlagEx(blockFlag,pPara->cj_Flags);
 		}
 		//下一个数据项
 		pbuf += tmp_len;
-		dataid = MDW(pbuf[3],pbuf[2],pbuf[1],pbuf[0]);
-		pbuf += 4;
+		if(i + 1 < pload->id_num)
+		{
+			dataid = MDW(pbuf[3],pbuf[2],pbuf[1],pbuf[0]);
+			pbuf += 4;
+		}
+	}
+	if(pApp->curveSplitMode == 2)
+	{
+		if(bNeedNext)
+			pApp->curveSplitIndex++;
+		else
+		{
+			pPara->dwDataSaveTime = pApp->curveSplitBaseTime;
+			pApp->curveSplitMode = 0;
+			pApp->curveSplitIndex = 0;
+		}
 	}
 }
 
@@ -4489,6 +5152,108 @@ static void _Rx_SL_Event(TMasterFramePara *pPara,uint16 wMPNo,uint8 byNo,uint8 *
 	}
 }
 
+void _Rx_Vol_Cur_Err_Event(TMasterFramePara* pPara, uint16 wMPNo, uint8 byNo, uint8* pBuf, uint8 byLen)
+{
+	TTime STime, ETime;
+	uint8 byI = 0;
+	uint8 almNo=0xFF;
+	uint32 dwData[23];
+	uint32 dwBeginDD[16], dwEndDD[16];
+	BOOL bIsBegin = TRUE;
+	if ((byNo == 1)||(byNo == 4))
+	{//电压逆相序 电流逆相序
+		STime.wMSec = 0;
+		STime.Sec = Bcd2Bin((uint8)(pBuf[0] & 0x7F));
+		STime.Min = Bcd2Bin((uint8)(pBuf[1] & 0x7F));
+		STime.Hour = Bcd2Bin((uint8)(pBuf[2] & 0x3F));
+		STime.Day = Bcd2Bin((uint8)(pBuf[3] & 0x3F));
+		STime.Mon = Bcd2Bin((uint8)(pBuf[4] & 0x1F));
+		STime.wYear = (uint16)(Bcd2Bin(pBuf[5]) + 2000);
+		pBuf += 6;
+		for (byI = 0; byI < 16; byI++)
+		{
+			dwBeginDD[byI] = 10 * DWBcd2Bin(MDW(pBuf[3], pBuf[2], pBuf[1], pBuf[0]));
+			pBuf += 4;
+		}
+		if (bIsBcdBuf(pBuf, 6))
+		{//恢复
+			bIsBegin = FALSE;
+			ETime.wMSec = 0;
+			ETime.Sec = Bcd2Bin((uint8)(pBuf[0] & 0x7F));
+			ETime.Min = Bcd2Bin((uint8)(pBuf[1] & 0x7F));
+			ETime.Hour = Bcd2Bin((uint8)(pBuf[2] & 0x3F));
+			ETime.Day = Bcd2Bin((uint8)(pBuf[3] & 0x3F));
+			ETime.Mon = Bcd2Bin((uint8)(pBuf[4] & 0x1F));
+			ETime.wYear = (uint16)(Bcd2Bin(pBuf[5]) + 2000);
+			pBuf += 6;
+			for (byI = 0; byI < 16; byI++)
+			{
+				dwEndDD[byI] = 10 * DWBcd2Bin(MDW(pBuf[3], pBuf[2], pBuf[1], pBuf[0]));
+				pBuf += 4;
+			}
+		}
+		memset(dwData, 0xFF, sizeof(dwData));
+		if (bIsBegin)
+		{
+			dwData[0] = Time2Sec(&STime);
+			for (byI = 0; byI < 4; byI++)
+			{
+				dwData[byI + 1] = dwBeginDD[byI];
+			}
+		}
+		else
+		{
+			dwData[0] = Time2Sec(&ETime);
+			for (byI = 0; byI < 4; byI++)
+			{
+				dwData[byI + 1] = dwEndDD[byI];
+			}
+		}
+		if (byNo == 1)
+			almNo = 3;
+		else if(byNo == 4)
+			almNo = 0x7A;
+		mpCSGWriteAlmARD2EX(wMPNo, almNo, dwData, (bIsBegin==TRUE)?1:0);
+	}
+}
+void _Rx_ZeroLine_Err_Event(TMasterFramePara* pPara, uint16 wMPNo, uint8 byNo, uint8* pBuf, uint8 byLen)
+{//零线电流异常事件
+	TTime STime, ETime;
+	uint8 byI = 0;
+	uint8 almNo = 0x7B;
+	uint32 dwData[23];
+	BOOL bIsBegin = TRUE;
+	memset(dwData, 0xFF, sizeof(dwData));
+	STime.wMSec = 0;
+	STime.Sec = Bcd2Bin((uint8)(pBuf[0] & 0x7F));
+	STime.Min = Bcd2Bin((uint8)(pBuf[1] & 0x7F));
+	STime.Hour = Bcd2Bin((uint8)(pBuf[2] & 0x3F));
+	STime.Day = Bcd2Bin((uint8)(pBuf[3] & 0x3F));
+	STime.Mon = Bcd2Bin((uint8)(pBuf[4] & 0x1F));
+	STime.wYear = (uint16)(Bcd2Bin(pBuf[5]) + 2000);
+	dwData[0] = Time2Sec(&STime);
+	pBuf += 6;
+	if (bIsBcdBuf(pBuf, 6))
+	{//恢复
+		bIsBegin = FALSE;
+		ETime.wMSec = 0;
+		ETime.Sec = Bcd2Bin((uint8)(pBuf[0] & 0x7F));
+		ETime.Min = Bcd2Bin((uint8)(pBuf[1] & 0x7F));
+		ETime.Hour = Bcd2Bin((uint8)(pBuf[2] & 0x3F));
+		ETime.Day = Bcd2Bin((uint8)(pBuf[3] & 0x3F));
+		ETime.Mon = Bcd2Bin((uint8)(pBuf[4] & 0x1F));
+		ETime.wYear = (uint16)(Bcd2Bin(pBuf[5]) + 2000);
+		dwData[0] = Time2Sec(&ETime);
+		pBuf += 6;
+		pBuf += 4*4;//跳过无功电能
+	}
+	for (byI = 0; byI < 2; byI++)
+	{
+		dwData[byI + 1] = 10 * DWBcd2Bin(MDW(pBuf[3], pBuf[2], pBuf[1], pBuf[0]));
+		pBuf += 4;
+	}
+	mpCSGWriteAlmARD2EX(wMPNo, almNo, dwData, (bIsBegin == TRUE) ? 1 : 0);
+}
 static void _Rx_PwrOffEvent(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf,uint8 byLen)
 {//电表停电记录
 //	TMDLT645 *p=(TMDLT645 *)pPara->App;
@@ -4882,7 +5647,7 @@ static void _Rx_flexible_octstr(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pBuf
 	uint8 len = 0;
 	uint8 data[256] = {0};
 
-	Trace("data len %d",byLen);
+//	Trace("data %08X len %d",pPara->dwMainOad,byLen);
 	data[len++] = dt_octet_str;
 	datalen = byLen;
 	len+=gdw698Buf_Num(&data[len],&datalen,TD21);
@@ -4981,7 +5746,6 @@ static void _Rx_FK_Info(TMasterFramePara *pPara,uint16 wMPNo,uint8 id,uint8 *pBu
 {
 	TCsgAlm tCsgAlm;
 	TTime tTime;
-	uint16 wTmp;
 
 	if (byLen < 14)
 		return;
@@ -4991,7 +5755,7 @@ static void _Rx_FK_Info(TMasterFramePara *pPara,uint16 wMPNo,uint8 id,uint8 *pBu
 	tTime.Day  = Bcd2Bin((uint8)(pBuf[3]&0x3F));
 	tTime.Mon  = Bcd2Bin((uint8)(pBuf[4]&0x1F));
 	tTime.wYear= (uint16)(Bcd2Bin(pBuf[5]) + 2000);
-	wTmp = MW(pBuf[13],pBuf[12]);
+
 	memset(&tCsgAlm,0,sizeof(TCsgAlm));
 	tCsgAlm.Head.byStatus = 1;
 	tCsgAlm.Head.byType = 14;
@@ -5149,6 +5913,39 @@ static BOOL _event_RxMonitor(uint16 mpno,uint32 dataId,uint8 *pBuf)
 	return bRc;
 }
 
+static BOOL _IsSinglemp0610Block(uint16 wMPNo,uint32 dwID)
+{
+	CSG_METER_T *p_mp = pGetMeter(wMPNo);
+	
+	CHECKPTR(p_mp,FALSE);
+	return ((p_mp->cfg.basic.ntype == 1) && ((dwID & 0xFFFF00FF) == 0x061000FF));
+}
+
+static uint8 _MapBlockToSingleDi(uint32 blockDi, uint32 *outDi)
+{
+    uint8 count = 0;
+    switch(blockDi)
+    {
+    case 0x061001FF:
+        outDi[count++] = 0x06100101;
+        break;
+    case 0x061002FF:
+        outDi[count++] = 0x06100201;
+        break;
+    case 0x061003FF:
+        outDi[count++] = 0x06100300;
+        break;
+    case 0x061005FF:
+        outDi[count++] = 0x06100500;
+        break;
+    case 0x061006FF:
+        outDi[count++] = 0x06100601;  // 正向有功
+        outDi[count++] = 0x06100602;  // 反向有功
+        break;
+    }
+    return count;
+}
+
 static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 {
 	TMasterFramePara *pFramePara=(TMasterFramePara *)pPara;
@@ -5175,10 +5972,38 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	{
 		if(byErr != 1)
 			Trace("645 recv length[%d]err DI[%x]!!!",pBuf[9],dwDI);
+		else if(byErr == 1)
+		{
+			if(HIWORD(pApp->last_cj_dataid) != 0x0610)
+				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,pApp->last_cj_dataid);
+			if(_IsSinglemp0610Block(wMPNo,pApp->last_cj_dataid))
+			{
+				uint32 singleDi[4];
+				uint16 flag, block_flag;
+				uint8 i;
+				uint8 cnt = _MapBlockToSingleDi(pApp->last_cj_dataid, singleDi);
+				if(cnt)
+				{
+					//清除数据块标志位
+					if(protocol_645_id2flag(&pApp->last_cj_dataid, &flag, &block_flag, TD12))
+					{
+						ClearFlagEx((uint32)block_flag, pFramePara->cj_Flags);
+					}
+					//设置单相表DI
+					for(i = 0; i < cnt; i++)
+					{
+						if(protocol_645_id2flag(&singleDi[i], &flag, &block_flag, TD12))
+						{
+							SetFlagEx((uint32)block_flag, pFramePara->cj_Flags);
+						}
+					}
+				}
+			}
+		}
 		else
 		{//对正反有无功电能在回应异常的情况下，需要检验是否需要重读
-			pApp->byFrameFlag |= BIT1;
-			fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwDataSaveTime,pApp->last_cj_dataid);
+			if(HIWORD(pApp->last_cj_dataid) != 0x0610)
+				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,pApp->last_cj_dataid);
 		}
 		return;
 	}
@@ -5203,15 +6028,15 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	if(dwDI != 0x05060001)
 	{
 		uint32 csgId = protocol_CsgId2Dlt645Id(dwDI,TD21);
-        if((HIWORD(csgId) == 0x0610) && (pRxFm->byDataLen == 4))
-		{//负荷记录回复9104
+		if((HIWORD(csgId) == 0x0610) && (pRxFm->byDataLen == 4))
+		{
 			if(GetMin()/15 != pFramePara->dwDataSaveTime/15)
-			{//跨周期的当做采集成功，当前周期的，等待后续补抄
-				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwDataSaveTime,csgId);
+			{
+				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,csgId);
 			}
 		}
-		else
-			fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwDataSaveTime,csgId);
+		else if(HIWORD(csgId) != 0x0610)
+			fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,csgId);
 	}
 #if(1)
 	RX_ProgRet(pFramePara,wMPNo,dwDI,pRead,byRLen);
@@ -5409,14 +6234,28 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x02060100: _Rx_PE07(pFramePara,wMPNo,15,pRead,byRLen);	return;
 	case 0x02060200: _Rx_PE07(pFramePara,wMPNo,16,pRead,byRLen);	return;
 	case 0x02060300: _Rx_PE07(pFramePara,wMPNo,17,pRead,byRLen);	return;
-	case 0x02800001: _Rx_VCI(pFramePara,wMPNo,18,pRead,byRLen);	    return;
+	case 0x02800001: _Rx_VCI(pFramePara,wMPNo,30,pRead,byRLen);	    return;
+	case 0x0220000D: _Rx_VCI(pFramePara,wMPNo,18,pRead,byRLen);	    return;
 	case 0x02800002: _Rx_VCV(pFramePara,wMPNo,29,pRead,byRLen);	    return;
+	case 0x02800007: _Rx_Temp(pFramePara,wMPNo,pRead,byRLen);	    return;
 	case 0x0207FF00: _Rx_PhAngle(pFramePara,wMPNo,22,pRead,byRLen); return;
 
 	case 0x0101FF00: _Rx_XL07(pFramePara,wMPNo,0,pRead,byRLen);	    return;
 	case 0x0102FF00: _Rx_XL07(pFramePara,wMPNo,5,pRead,byRLen);	    return;
 	case 0x0103FF00: _Rx_XL07(pFramePara,wMPNo,10,pRead,byRLen);	return;
 	case 0x0104FF00: _Rx_XL07(pFramePara,wMPNo,15,pRead,byRLen);	return;
+
+	case 0x04000A02:
+	case 0x04000A03:
+	case 0x04000A04:
+	case 0x04000A05:
+	case 0x04000A06:
+	case 0x04000A07:
+	case 0x04000A08:
+	case 0x04000A09:
+	case 0x04000A11:
+	case 0x04000A12:
+	case 0x04000A13: _Rx_CurveGap(pFramePara,wMPNo,pRead,byRLen); return;
 
 	case 0x06100101:
 	case 0x061001FF: _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);    return;
@@ -5454,6 +6293,9 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x05040201:
 	case 0x0504FF01: _Rx_hour_dd(pFramePara,wMPNo,pRead,byRLen);	return;
 
+	case 0x06E80101: _Rx_LoadIdentification(pFramePara, wMPNo, 0, pRead, byRLen); return;//小时冻结负荷辨识数据
+	case 0x06E80001: _Rx_LoadIdentification_Ex(pFramePara, wMPNo, pRead, byRLen); return;//分钟冻结负荷辨识数据
+
 	case 0x040005FF: _Rx_MetStatus(pFramePara,wMPNo,pRead,byRLen);  return;
 	case 0x03300000: _Rx_ProNum(pFramePara,wMPNo,pRead,byRLen);     return;
 	case 0x03300001: _Rx_ProTime(pFramePara,wMPNo,pRead,byRLen);    return;
@@ -5483,6 +6325,8 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x14000001: _Rx_VolErrCount(pFramePara,wMPNo,1,pRead,byRLen);  return;
 	case 0x16000001: _Rx_VolErrCount(pFramePara,wMPNo,2,pRead,byRLen);  return;
 	case 0x03050000: _Rx_VolErrCount(pFramePara,wMPNo,3,pRead,byRLen);  return;
+	case 0x1400FF01: _Rx_Vol_Cur_Err_Event(pFramePara, wMPNo, 1, pRead, byRLen);	return;//上一次电压逆相序记录
+	case 0x1500FF01: _Rx_Vol_Cur_Err_Event(pFramePara, wMPNo, 4, pRead, byRLen);	return;//上一次电流逆相序记录
 	case 0x18010001: _Rx_SLCount(pFramePara,wMPNo,1,pRead,byRLen);  return;
     case 0x18020001: _Rx_SLCount(pFramePara,wMPNo,2,pRead,byRLen);  return;
 	case 0x18030001: _Rx_SLCount(pFramePara,wMPNo,3,pRead,byRLen);  return;
@@ -5525,6 +6369,10 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x08000301: _Rx_flexible_uint8(pFramePara,wMPNo,pRead,byRLen);return;
 	case 0x08000401:
 	case 0x08000402:
+	case 0x08000403:
+	case 0x08000404:
+	case 0x08000405:
+	case 0x08000406:
 	case 0x08000407: _Rx_flexible_uint16(pFramePara,wMPNo,pRead,byRLen); return;
 	case 0x08000505: _Rx_flexible_octstr(pFramePara,wMPNo,pRead,byRLen); return;
 	case 0x034E0000: _Rx_JlChipFail(pFramePara,wMPNo,0,pRead,byRLen);  return;
@@ -5571,10 +6419,24 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x02E60F0A:
 	case 0x02E60F0B:
 	case 0x02E60F0C: _Rx_flexible_octstr(pFramePara,wMPNo,pRead,byRLen); return;//逆变器变量数据块
+
 //	case 0x03700800: 
 //	case 0x03700900: 
 //	case 0x03700A00: _Rx_flexible_octstr(pFramePara,wMPNo,pRead,byRLen); return;//电压总谐波群（2-41次）畸变率统计
 #endif
+	case 0x00E00001:
+	case 0x00E00002:
+	case 0x00E00003:
+	case 0x00E00004:
+	case 0x00E00201:
+	case 0x00E00202:
+	case 0x00E00205:
+	case 0x00E00206:
+	case 0x00E00207:
+	case 0x00E00102:
+	case 0x00E00104: _Rx_flexible_octstr(pFramePara,wMPNo,pRead,byRLen); return;
+	case 0x02E00002: _Rx_EBike_Charg(pFramePara, wMPNo, pRead, byRLen);	    return;//电瓶车充电标识
+	case 0x02E80002: _Rx_EBike_Charg(pFramePara, wMPNo, pRead, byRLen);	    return;//电瓶车充电标识-GD
 	default:
 		//Trace("%x_DLT645 [%04x] no deal!!!",pFramePara->dwMainOad,dwDI);
 		break;
@@ -5617,6 +6479,9 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	case 0x03700101:
 	case 0x03700201:
 	case 0x03700301:    _Rx_DayVolRateSta(pFramePara,wMPNo,0,pRead,byRLen); return;//上1次日冻结电压合格率统计
+	case 0x03E00401:	_Rx_EC_DayDD(pFramePara, wMPNo, 0, pRead, byRLen); return;//(上1次)日电碳增量
+	case 0x05E10401:	_Rx_EC_DayDD(pFramePara, wMPNo, 1, pRead, byRLen); return;//(上1次)日电碳增量
+	case 0x05E80001:	_Rx_LoadIdentification(pFramePara,wMPNo,1,pRead,byRLen); return;//上1次日冻结负荷辨识数据
 
 	case 0x0000FF01:    _Rx_MonDD(pFramePara,wMPNo,55,pRead,byRLen);	return;
 	case 0x0001FF01:    _Rx_MonDD(pFramePara,wMPNo,0,pRead,byRLen);	    return;
@@ -5654,9 +6519,8 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 
 		//云南扩展组合无功负荷记录
 	case 0x06103001:    _Rx_CurveEx(pFramePara,wMPNo,pRead,byRLen);     return;
-
-	//贵州扩展
-	case 0x05600001:	return;
+		//贵州扩展
+	case 0x05600001:	_Rx_CurveCycleFrz(pFramePara, wMPNo, pRead, byRLen); return;
 	}
 }
 

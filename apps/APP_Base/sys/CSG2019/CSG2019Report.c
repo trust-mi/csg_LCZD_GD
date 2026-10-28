@@ -1,6 +1,6 @@
 #include "CSG2019.h"
 
-#if 0
+#ifdef FUNC_NEW_REPORT
 static TCsgUpTaskInfo *pGetUpTaskInfo(TCSG2019 *p)
 {//获得当前执行上报任务信息,当前任务发生调整作特殊处理
 	if(p->upTask.rPtr != p->upTask.wPtr)

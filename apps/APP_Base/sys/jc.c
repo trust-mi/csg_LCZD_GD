@@ -373,8 +373,9 @@ BOOL JC_GetAngUI(uint16 *pYC)
 	uint32 oads[]={0x20020200,0x20030200};
 	uint8 maxNums[]={3,3};
 	uint32 startno[]={19,22};
+	uint16 yc[3] = {0};
 	uint8 byI;
-
+	
 	bRc = FALSE;
 	for (byI=0;byI<ArraySize(oads);byI++)
 	{
@@ -392,6 +393,7 @@ BOOL JC_GetAngUI(uint16 *pYC)
 						wOffset	+= gdw698Buf_long_unsigned(&Buf[wOffset],&wTmp,TD12);
 						if (byI == 0)
 						{
+							yc[i] = wTmp;
 #if(MUSER == MAR_HAI_NAN)
 							pYC[i+byI*maxNums[byI]]	= wTmp;
 #else
@@ -399,11 +401,11 @@ BOOL JC_GetAngUI(uint16 *pYC)
 							if (i)
 								pYC[i+byI*maxNums[byI]] = (uint16)(3600-pYC[i+byI*maxNums[byI]]);	//转为逆向序
 #endif
-
+							
 						}
 						else if (byI == 1)
 						{
-							pYC[i+byI*maxNums[byI]] = (uint16)(wTmp+pYC[i]);
+							pYC[i+byI*maxNums[byI]] = (uint16)(wTmp+yc[i]);
 							if (pYC[i+byI*maxNums[byI]] > 3600)
 								pYC[i+byI*maxNums[byI]] -= 3600;							
 						}
@@ -781,6 +783,168 @@ BOOL JC_GetStaData(uint8 byType,uint8 byNo,uint8 *pData)
 		return FALSE;
 	}
 }
+///////////////////////////////////////////////////////////////
+//	函 数 名 : JC_GetOtherStaData
+//	函数功能 : 读取交采断相 失压 失流统计数据
+//	处理过程 : 
+//	备    注 : 
+//	作    者 : lhb
+//	时    间 : 2026年05月06日
+//	返 回 值 : BOOL
+//	参数说明 : uint8 byType, 类型 0：断相 1:失压 2:失流
+//           : uint8 byNo,  0：总 1:日 2：月
+//           : uint8 *pData, [OUT]
+///////////////////////////////////////////////////////////////
+BOOL JC_GetOtherStaData(uint8 byType, uint8 byNo, uint8* pData)
+{
+	uint16 wLen;
+	uint16 wIdx;
+	uint32 dwTmp;
+	uint8 byI;
+	uint8 Buf[256];
+	uint16 wRec;
+	TTime time = { 0 };
+	uint32 oads[3][3] =
+	{
+		{0x21910200,0x21910300,0x21910400},
+		{0x21920200,0x21920300,0x21920400},
+		{0x21930200,0x21930300,0x21930400},
+	};
+
+	memset(Buf, 0, sizeof(Buf));
+	wRec = Get_JCData(oads[byType][byNo], Buf);
+	if (wRec)
+	{
+		wIdx = 0;
+		wLen = 0;
+
+		if (byNo == 0)
+		{//三相失压数据 三相失流数据
+			if (Buf[wLen++] != dt_array)
+				return FALSE;
+			if (Buf[wLen++] != 0x03)
+				return FALSE;
+			for (byI = 0; byI < 3; byI++)
+			{
+				if (Buf[wLen++] != dt_structure)
+					return FALSE;
+				if (Buf[wLen++] != 0x02)
+					return FALSE;
+				if (Buf[wLen++] != dt_double_long_unsigned)
+					return FALSE;
+				wLen += gdw698Buf_double_long_unsigned(&Buf[wLen], &dwTmp, TD12);//次数
+				dwTmp = DWBin2Bcd(dwTmp);
+				pData[wIdx++] = LLBYTE(dwTmp);
+				pData[wIdx++] = LHBYTE(dwTmp);
+				pData[wIdx++] = HLBYTE(dwTmp);
+
+				if (Buf[wLen++] != dt_double_long_unsigned)
+					return FALSE;
+				wLen += gdw698Buf_double_long_unsigned(&Buf[wLen], &dwTmp, TD12);//时间
+				dwTmp /= 60;//sec=>min
+				dwTmp = DWBin2Bcd(dwTmp);
+				pData[wIdx++] = LLBYTE(dwTmp);
+				pData[wIdx++] = LHBYTE(dwTmp);
+				pData[wIdx++] = HLBYTE(dwTmp);
+			}
+			return TRUE;
+		}
+		else if (byNo <= 2)
+		{//本日 本月统计数据
+			if (Buf[wLen++] != dt_structure)
+				return FALSE;
+			if (byType == 0)
+			{//断相
+				if (Buf[wLen++] != 16)
+					return FALSE;
+				for (byI = 0; byI < 4; byI++)
+				{
+					if (Buf[wLen++] != dt_double_long_unsigned)
+						return FALSE;
+					wLen += gdw698Buf_double_long_unsigned(&Buf[wLen], &dwTmp, TD12);//次数
+					dwTmp = DWBin2Bcd(dwTmp);
+					pData[wIdx++] = LLBYTE(dwTmp);
+					pData[wIdx++] = LHBYTE(dwTmp);
+					pData[wIdx++] = HLBYTE(dwTmp);
+				}
+				for (byI = 0; byI < 4; byI++)
+				{
+					if (Buf[wLen++] != dt_double_long_unsigned)
+						return FALSE;
+					wLen += gdw698Buf_double_long_unsigned(&Buf[wLen], &dwTmp, TD12);//时间
+					dwTmp /= 60;//sec=>min
+					dwTmp = DWBin2Bcd(dwTmp);
+					pData[wIdx++] = LLBYTE(dwTmp);
+					pData[wIdx++] = LHBYTE(dwTmp);
+					pData[wIdx++] = HLBYTE(dwTmp);
+				}
+				for (byI = 0; byI < 8; byI++)
+				{
+					if (Buf[wLen++] != dt_double_long_unsigned)
+						return FALSE;
+					wLen += gdw698Buf_double_long_unsigned(&Buf[wLen], &dwTmp, TD12);//最近开始结束时间
+					Sec2Time(dwTmp, &time);
+#if(MUSER==MAR_HAI_NAN)
+					if (dwTmp == 0)
+						memset(&time, 0, sizeof(TTime));
+#endif
+					pData[wIdx++] = Bin2Bcd(time.Sec);
+					pData[wIdx++] = Bin2Bcd(time.Min);
+					pData[wIdx++] = Bin2Bcd(time.Hour);
+					pData[wIdx++] = Bin2Bcd(time.Day);
+					pData[wIdx++] = Bin2Bcd(time.Mon);
+					pData[wIdx++] = Bin2Bcd((uint8)(time.wYear % 100));
+				}
+				return TRUE;
+			}
+			else if (byType <= 2)
+			{//失压 失流
+				if (Buf[wLen++] != 12)
+					return FALSE;
+				for (byI = 0; byI < 4; byI++)
+				{
+					if (Buf[wLen++] != dt_double_long_unsigned)
+						return FALSE;
+					wLen += gdw698Buf_double_long_unsigned(&Buf[wLen], &dwTmp, TD12);//次数
+					dwTmp = DWBin2Bcd(dwTmp);
+					pData[wIdx++] = LLBYTE(dwTmp);
+					pData[wIdx++] = LHBYTE(dwTmp);
+					pData[wIdx++] = HLBYTE(dwTmp);
+				}
+				for (byI = 0; byI < 4; byI++)
+				{
+					if (Buf[wLen++] != dt_double_long_unsigned)
+						return FALSE;
+					wLen += gdw698Buf_double_long_unsigned(&Buf[wLen], &dwTmp, TD12);//时间
+					dwTmp /= 60;//sec=>min
+					dwTmp = DWBin2Bcd(dwTmp);
+					pData[wIdx++] = LLBYTE(dwTmp);
+					pData[wIdx++] = LHBYTE(dwTmp);
+					pData[wIdx++] = HLBYTE(dwTmp);
+				}
+				for (byI = 0; byI < 4; byI++)
+				{
+					if (Buf[wLen++] != dt_double_long_unsigned)
+						return FALSE;
+					wLen += gdw698Buf_double_long_unsigned(&Buf[wLen], &dwTmp, TD12);//电能增量
+					dwTmp = DWBin2Bcd(dwTmp);
+					memcpy(&pData[wIdx], &dwTmp, 4);
+					wIdx += 4;
+				}
+				return TRUE;
+			}
+			else
+				return FALSE;
+		}
+		else
+			return FALSE;
+	}
+	else
+	{
+		Trace("BreakPh_Sta:%08X Fail", oads[byType][byNo]);
+		return FALSE;
+	}
+}
 
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : JC_GetPfSecSta
@@ -887,8 +1051,9 @@ BOOL JC_GetHarm(uint8 byType,uint8 byPh,uint16 byNo,uint16 *pHarm)
 	{
 		if (Buf[wLen ++] == dt_array)
 		{
-			bRc = TRUE;			
+			bRc = TRUE;	
 			
+			memset(Harm,0,sizeof(int16)*21);
 			if (sys_CSGxxParaRead(0,0xE0800206,&byNum,sizeof(uint8)))
 			{
 				byNum = Bcd2Bin(byNum);
@@ -959,20 +1124,20 @@ BOOL JC_GetHarmP(uint8 byType,uint8 byPh,uint16 byNo,int32 *pHarm)
 	{
 		memset(Harm,0,sizeof(Harm));
 		bRc = TRUE;		
-		if (dwOAD == 0x20480700)
-		{
-			if (Buf[wLen ++] == dt_double_long)
-			{				
-				wLen += gdw698Buf_double_long(&Buf[wLen],Harm,TD12);				
-				if (byNo == 0xFF)
-					memcpy(pHarm,Harm,sizeof(int32));							//合相谐波有功功率
-				else
-					bRc = FALSE;
-			}
-			else
-				bRc = FALSE;
-		}
-		else
+// 		if (dwOAD == 0x20480700)
+// 		{
+// 			if (Buf[wLen ++] == dt_double_long)
+// 			{				
+// 				wLen += gdw698Buf_double_long(&Buf[wLen],Harm,TD12);				
+// 				if (byNo == 0xFF)
+// 					memcpy(pHarm,Harm,sizeof(int32));							//合相谐波有功功率
+// 				else
+// 					bRc = FALSE;
+// 			}
+// 			else
+// 				bRc = FALSE;
+// 		}
+// 		else
 		{
 			if (Buf[wLen ++] == dt_array)
 			{
@@ -1019,6 +1184,71 @@ BOOL JC_GetHarmP(uint8 byType,uint8 byPh,uint16 byNo,int32 *pHarm)
 	}
 	else
 		Trace("JC_GetHarmP:%08X Fail",oads[byType][byPh]);
+	return bRc;
+}
+
+BOOL JC_GetHarmAng(uint8 byType,uint8 byPh,uint16 byNo,uint16 *pHarm)
+{
+	uint8 Buf[128];
+	uint16 wLen;
+	uint32 dwOAD;
+	uint32 oads[1][3] = 
+	{
+		{0xDF600200,0xDF600300,0xDF600400},
+	};
+	uint8 byI;
+	uint16 Harm[21];
+	uint16 wTmp;
+	uint8 byCnt;
+	uint8 byNum;
+	BOOL bRc;	
+	
+	bRc = FALSE;
+	wLen = 0;
+	dwOAD = oads[byType][byPh];
+	DEBUG_LINE;
+	wTmp = Get_JCData(dwOAD,Buf);
+	DEBUG_LINE;
+	if (wTmp)
+	{
+		memset(Harm,0,sizeof(Harm));
+		bRc = TRUE;		
+		if (Buf[wLen ++] == dt_array)
+		{
+			if (sys_CSGxxParaRead(0,0xE0800206,&byNum,sizeof(uint8)))
+			{
+				byNum = Bcd2Bin(byNum);
+				if (byNum == 0)
+					byNum = 19;
+				else if (byNum > ArraySize(Harm))
+					byNum = ArraySize(Harm);
+			}
+			else
+				byNum = 19;
+			
+			byCnt = Buf[wLen ++];
+			if (byCnt > byNum)
+				byCnt = byNum;
+			//从2此开始
+			for (byI=0;byI<byCnt;byI++)
+			{
+				wLen ++;
+				wLen += gdw698Buf_long_unsigned(&Buf[wLen],&Harm[byI],TD12);//2-21次各次谐波电压电流相角
+			}
+			//			app_Trace("index %d",byNo);
+			//从2此开始
+			if (byNo == 0xFF)
+				memcpy(pHarm,&Harm[1],sizeof(uint16)*20);							//谐波数据块
+			else if ((byNo>=2) && (byNo<=21))
+				memcpy(pHarm,&Harm[byNo-1],sizeof(uint16));					//2-21次各次谐波
+			else
+				bRc = FALSE;				
+		}
+		else
+			bRc = FALSE;
+	}
+	else
+		Trace("JC_GetHarmAng:%08X Fail",oads[byType][byPh]);
 	return bRc;
 }
 ///////////////////////////////////////////////////////////////
@@ -1305,9 +1535,9 @@ BOOL JC_GetDiffStat(uint8 byNo,TDiffStat *pDiffStat)
 					wOffset += gdw698Buf_long(&Buf[wOffset],&pDiffStat->Vol_Diff[byI],TD12);
 				}
 				
-				if (Buf[wOffset ++] != dt_long)
+				if (Buf[wOffset ++] != dt_long_unsigned)
 					return FALSE;
-				wOffset += gdw698Buf_long(&Buf[wOffset],&pDiffStat->Freq_Diff,TD12);
+				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->Freq_Diff,TD12);
 				
 				if (Buf[wOffset ++] != dt_long_unsigned)
 					return FALSE;
@@ -1315,15 +1545,15 @@ BOOL JC_GetDiffStat(uint8 byNo,TDiffStat *pDiffStat)
 
 				if (Buf[wOffset ++] != dt_long_unsigned)
 					return FALSE;
-				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->U_Pos,TD12);
+				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->U_Seq[0],TD12);
 
 				if (Buf[wOffset ++] != dt_long_unsigned)
 					return FALSE;
-				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->U_Neg,TD12);
+				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->U_Seq[1],TD12);
 
 				if (Buf[wOffset ++] != dt_long_unsigned)
 					return FALSE;
-				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->U_Zero,TD12);
+				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->U_Seq[2],TD12);
 
 				if (Buf[wOffset ++] != dt_long_unsigned)
 					return FALSE;
@@ -1331,15 +1561,15 @@ BOOL JC_GetDiffStat(uint8 byNo,TDiffStat *pDiffStat)
 
 				if (Buf[wOffset ++] != dt_long_unsigned)
 					return FALSE;
-				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->I_Pos,TD12);
+				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->I_Seq[0],TD12);
 
 				if (Buf[wOffset ++] != dt_long_unsigned)
 					return FALSE;
-				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->I_Neg,TD12);
+				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->I_Seq[1],TD12);
 
 				if (Buf[wOffset ++] != dt_long_unsigned)
 					return FALSE;
-				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->I_Zero,TD12);
+				wOffset += gdw698Buf_long_unsigned(&Buf[wOffset],&pDiffStat->I_Seq[2],TD12);
 
 				if (Buf[wOffset ++] != dt_double_long_unsigned)
 					return FALSE;

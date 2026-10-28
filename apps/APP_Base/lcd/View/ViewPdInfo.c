@@ -48,7 +48,7 @@ typedef struct _TLcdPdInfo{
 	char Buf[WS_TXT_SIZE][31];
 }TLcdPdInfo;
 
-static void _init_qrdl(void)
+static BOOL _init_qrdl(void)
 {
 	char path[128];
 	char *error;
@@ -56,17 +56,17 @@ static void _init_qrdl(void)
 	TdlQr *p = &qrdl;
 	
 	if(NULL == p)
-		return;
+		return FALSE;
 	
 	if(p->dyhandle)
-		return;
+		return TRUE;
 	snprintf(path,128,"%slibqrencode.so",FOLDER_LIB_PATH);
 	if(!FileIsExist(path))
-		return;
+		return FALSE;
 	p->dyhandle = dlopen(path,RTLD_LAZY);
 	if(!p->dyhandle)
 	{
-		return;
+		return FALSE;
 	}
 	dlerror();
 	p->QRcode_encodeString = dlsym(p->dyhandle,"QRcode_encodeString");
@@ -78,7 +78,9 @@ static void _init_qrdl(void)
 	{
 		dlclose(p->dyhandle);
 		p->dyhandle = NULL;
+		return FALSE;
 	}
+	return TRUE;
 }
 
 static void generate_qrcode2LcdBuf(const char *text,BOOL isClose)
@@ -163,38 +165,34 @@ void ViewQRCode(HPARA hUser)
 	WinOnActive(pWin);
 }
 
-static void Get_NodeId(void)
-{
-	memset(QRInfo,0,sizeof(QRInfo));
-	if (shell_command("devinfo -n | awk '{print $2}'",NULL,QRInfo,24) == 0)
-	{
-		if (strlen(QRInfo) != 0)
-		{
-			generate_qrcode2LcdBuf(QRInfo,FALSE);
-			UpdateScreen();
-		}
-		else
-			MsgBoxAutoClose("提示","无法获取到NodeID",2);
-	}
-	else
-	{
-		MsgBoxAutoClose("提示","无法获取到NodeID",2);
-	}
-}
 
 void OnCreate(HPARA hObj)
 {
-	if (NULL == qrdl.dyhandle)
-		_init_qrdl();
+	memset(QRInfo,0,sizeof(QRInfo));
+	if(_init_qrdl())
+	{
+		if (shell_command("devinfo -n | awk '{print $2}'",NULL,QRInfo,24))
+		{
+			MsgBoxAutoClose("提示","NodeID获取失败",2);
+		}
+	}
+	else
+	{
+		MsgBoxAutoClose("提示","动态库初始化失败",2);
+	}
 }
 
 static void Onpaint(HPARA hPara,int nPage)
 {
-	memset(QRInfo,0,sizeof(QRInfo));
-	if (qrdl.dyhandle)
-		Get_NodeId();
+	if (strlen(QRInfo) != 0)
+	{
+		generate_qrcode2LcdBuf(QRInfo,FALSE);
+		UpdateScreen();
+	}
 	else
-		MsgBoxAutoClose("提示","无法获取到NodeID",2);
+	{
+		WinClose();
+	}
 }
 #endif
 #endif

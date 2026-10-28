@@ -1,7 +1,7 @@
 #ifndef _MSERVER_H_
 #define _MSERVER_H_
 #include "ttuBase.h"
-#ifdef FUNC_DATASHARE
+#if defined(FUNC_DATASHARE) || defined(FUNC_LVTS)
 
 #define MAX_APPNAME_LEN			(30)	//app名称长度
 
@@ -17,6 +17,10 @@ enum _baseCode{
 	FC_GET_YX,
 	FC_REP_YXCHAGE,
 	FC_SET_YXFUNC,
+#ifdef FUNC_LVTS
+	FC_SET_Regist,			//业务APP注册测量点
+	FC_GET_RealData,		//向业务APP查询数据
+#endif
 	FC_FUN_NULL,			//未知
 };
 

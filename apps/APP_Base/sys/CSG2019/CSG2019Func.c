@@ -50,16 +50,25 @@ void PortTxClear(void )
 	TCommIO *pTx=GetTx();
 	uint32 portId = GetPortID();
 	int dwRc;
-
+	static uint32 lastWritetime = 0; //TODO 先不区分端口
+	uint32 delayTime = 0;
+	
 	if(pTx->WritePtr > pTx->ReadPtr)
 	{
-		dwRc = serialMQTTWrite(portId,pTx->Buf,(uint16)(pTx->WritePtr-pTx->ReadPtr),500,1500);
-        pTx->ReadPtr +=dwRc;
+		delayTime = (uint32)(GetMSecs() - lastWritetime);
+		if(delayTime >= 100)
+			delayTime = 0;
+		else
+			delayTime = (uint32)(100-delayTime);
+		
+		dwRc = serialMQTTWrite(portId,pTx->Buf,(uint16)(pTx->WritePtr-pTx->ReadPtr),(uint16)delayTime,1500);
+		pTx->ReadPtr +=dwRc;
+		lastWritetime = GetMSecs();
 		os_Sleep(20);
 	}
 	else
 		pTx->WritePtr = pTx->ReadPtr = 0;
-}
+} 
 
 BOOL _SmockWrite( TCSG_FULL_FRAME_AFN_BASE *pAfnBaseUp, TCSG_DATA_SHELL_BASE *pShBaseUp, FM_ORDER fo )
 {
@@ -1090,8 +1099,64 @@ uint16 GetMeterNumOfTASK(uint16 wDA,uint16 *wArry)
 		for(wI=0;wI<CSG_MAX_MP_NUM;wI++)
 		{
 			wMPNo	= (uint16)(wI+1);
-			if(csg_mp_IsValid(wMPNo))
+			if(csg_mp_IsValid(wMPNo)
+#ifdef FUNC_LVTS
+				&& csg_mp_NeedTaskReport(wMPNo)
+#endif
+				)
 				wArry[wMPNum++] = wMPNo;
+		}
+	}
+	else
+	{
+		byDA1 = LOBYTE(wDA);
+		byDA2 = HIBYTE(wDA);
+		if ((byDA1==0x00) || (byDA2==0x00))
+			wArry[wMPNum++] = 0;
+		else
+		{
+			for(byI=0;byI<8;byI++)
+			{
+				if(byDA1&(uint8)(1<<byI))
+				{
+					wMPNo = (uint16)((byDA2-1)*8+byI+1);
+					if(csg_mp_IsValid(wMPNo)
+#ifdef FUNC_LVTS
+						&& csg_mp_NeedTaskReport(wMPNo)
+#endif
+						)
+				wArry[wMPNum++] = wMPNo;
+				}
+			}
+		}
+	}
+	return wMPNum;
+}
+
+#ifdef FUNC_VPP
+uint16 GetVppNumOfTASK(uint8 taskId,uint16 wDA,uint16 *wArry)
+{
+	uint16 wI;
+	uint8 byDA1;
+	uint8 byDA2;
+	uint8 byI;
+	uint16 wMPNum;
+	
+	wMPNum = 0;
+	if (wDA == 0xFFFF)
+	{
+		for(wI=1;wI<CSG_MAX_MP_NUM;wI++)
+		{
+			if((taskId == 156)||(taskId == 158)||(taskId == 159))
+			{
+				if(csg_mp_Cmp(wI,Bin2Bcd(0x30),0,Bin2Bcd(0x11),0x05))
+					wArry[wMPNum++] = wI;
+			}
+			else if(taskId == 157)
+			{
+				if(csg_mp_Cmp(wI,Bin2Bcd(0x30),0,Bin2Bcd(0x12),0x05))
+					wArry[wMPNum++] = wI;
+			}
 		}
 	}
 	else
@@ -1114,6 +1179,7 @@ uint16 GetMeterNumOfTASK(uint16 wDA,uint16 *wArry)
 	}
 	return wMPNum;
 }
+#endif
 
 uint16 GetMeterNumOfTask_ByType(uint16 wDA,uint16 *wArry)
 {//获取任务关联的测量点（云南任务配置数据结构方式=2时使用）
@@ -1125,7 +1191,11 @@ uint16 GetMeterNumOfTask_ByType(uint16 wDA,uint16 *wArry)
 	{
 		for(i=0;i<CSG_MAX_MP_NUM;i++)
 		{
-			if(csg_mp_IsValid_Ex(i))
+			if(csg_mp_IsValid_Ex(i)
+#ifdef FUNC_LVTS
+				&& csg_mp_NeedTaskReport(i)
+#endif
+				)
 			{
 				wArry[num++] = i;
 			}
@@ -1137,6 +1207,10 @@ uint16 GetMeterNumOfTask_ByType(uint16 wDA,uint16 *wArry)
 		{
 			if( !csg_mp_IsValid_Ex(i) )
 				continue;
+#ifdef FUNC_LVTS
+			if( !csg_mp_NeedTaskReport(i) )
+				continue;
+#endif
 			p_mp = pGetMeter(i);
 			if(p_mp->cfg.basic.usertype == (uint8)wDA)
 			{
@@ -1750,9 +1824,9 @@ uint32 dwTmp = 0;
 }
 /*****************************************/
 //函数名称：Long2CSGSignBcd
-//功    能：将long型数据判断正负，并将符号位复制到正确位置
+//功    能：将long型数据判断正负，并将符号位复制到正确位置,bCheck检查数据的有效性
 /*****************************************/
-uint32 Long2CSGSignBcd(long nData,uint8 bySize,uint8 byUnit)
+uint32 Long2CSGSignBcd(long nData,uint8 bySize,uint8 byUnit,BOOL bCheck)
 {
 uint32 dwTmp;
 BOOL IsNegative = FALSE;
@@ -1761,9 +1835,9 @@ BOOL IsNegative = FALSE;
 		bySize = 4;
 	if((bySize == 0)||(byUnit == 0))
 		return 0xFFFFFFFF;
-// 	if(nData == 0xFFFFFFFF)
-// 		dwTmp = 0xFFFFFFFF;
-// 	else
+ 	if(((uint32)nData == 0xFFFFFFFF)&&(bCheck))
+ 		dwTmp = 0xFFFFFFFF;
+ 	else
 	{
 		if (nData < 0)
 		{

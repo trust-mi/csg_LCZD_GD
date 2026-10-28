@@ -17,6 +17,7 @@
 extern uint32 Search645_07Frame(uint8 byDirect,BOOL bForce,HPARA hBuf,uint32 dwLen,uint32 *pdwOffset);
 
 static HPARA _PV_proxy = NULL;
+static uint8 sProxyId = 0;
 
 //代理数据
 static TProxy gproxy;
@@ -48,27 +49,30 @@ static uint16 _proxy_key(void)
 static uint8 _proxy_apply(void)
 {
 	TPCache *pPCache;
-	uint8 i;
+	uint8 i,taskId=MAX_REALTASK_NUM;
 
 	os_SEM_P(_PV_proxy);
 	for (i=0;i<MAX_REALTASK_NUM;i++)
 	{
-		pPCache = pGetCache(i);
+		taskId = (sProxyId+i)%MAX_REALTASK_NUM;
+		pPCache = pGetCache(taskId);
 		if(NULL == pPCache)
 			continue;
 		if((pPCache->valid&(BIT7|BIT0)) == 0)
 		{
 			pPCache->valid = BIT7;
+			sProxyId = (taskId+1)%MAX_REALTASK_NUM;
 			break;
 		}
 	}
 	os_SEM_V(_PV_proxy);
-	return i;
+	return taskId;
 }
 
 //透出代理发送处理
 uint8 proxy_send(TProxyInfo *pData,uint32 *hash)
 {
+	CLL_ADDREALTASK_RESP_T result;
 	TPCache *pProxy;
 	CLL_ADDREALTASK_T realTask;
 	uint8 *pBuf = NULL;
@@ -90,18 +94,20 @@ uint8 proxy_send(TProxyInfo *pData,uint32 *hash)
 		if(i==6)
 		{//传入的地址全为0
 			pBuf = (uint8 *)pData->hData;
-			dwRes	= Search645_07Frame(1,TRUE,pBuf,(uint32)pData->len,&dwOffset);
-			if((dwRes & FM_SHIELD) == FM_OK)
 			{
-				memcpy(pData->addr,&pBuf[dwOffset+1],6);
-				pData->protocol = 1;
-			}
-			else
-			{
-				if((uint8)pBuf[4] & BIT5) //有扩展逻辑地址
-					memcpy(pData->addr,&pBuf[6],6);
+				dwRes	= Search645_07Frame(1,TRUE,pBuf,(uint32)pData->len,&dwOffset);
+				if((dwRes & FM_SHIELD) == FM_OK)
+				{
+					memcpy(pData->addr,&pBuf[dwOffset+1],6);
+					pData->protocol = 1;
+				}
 				else
-					memcpy(pData->addr,&pBuf[5],6);
+				{
+					if((uint8)pBuf[4] & BIT5) //有扩展逻辑地址
+						memcpy(pData->addr,&pBuf[6],6);
+					else
+						memcpy(pData->addr,&pBuf[5],6);
+				}
 			}
 		}
 		//拷贝参数
@@ -116,17 +122,21 @@ uint8 proxy_send(TProxyInfo *pData,uint32 *hash)
 		realTask.framelen = pData->len;
 		realTask.pframe = pData->hData;
 		pProxy = pGetCache(id);
-		if(cllMeter_AddRealTask(&realTask,NULL,0))
+		memset(&result,0,sizeof(result)); 
+		if(cllMeter_AddRealTask(&realTask,(uint8 *)&result,sizeof(result)))
 		{
-			pProxy->len = 0;
-			pProxy->port = 0;
-			pProxy->key = _proxy_key();
-			pProxy->sendTime = GetMSecs();
-			pProxy->timeOut = pData->timeOut;
-			if(hash)
-				*hash = MDW2(pProxy->key,id);
-			pProxy->valid = 1;
-			return PROXY_ERR_SUCCESS;
+			if(strcmp((char *)result.errmsg,"ok") == 0)
+			{
+				pProxy->len = 0;
+				pProxy->port = 0;
+				pProxy->key = _proxy_key();
+				pProxy->sendTime = GetMSecs();
+				pProxy->timeOut = pData->timeOut;
+				if(hash)
+					*hash = MDW2(pProxy->key,id);
+				pProxy->valid = 1;
+				return PROXY_ERR_SUCCESS;
+			}
 		}
 		pProxy->valid = 0;
 	}	
@@ -323,12 +333,19 @@ BOOL proxy_mpParam(uint16 mpNo,TProxyInfo *proxy,uint8 timeOut,uint16 len)
 	{
 		if(pMp->cfg.basic.nport < 0x1F)
 			proxy->timeOut = 5;
+#ifdef FUNC_LVTS
+		else if(pMp->cfg.basic.nport >=0x34 && pMp->cfg.basic.nport <=0x37)
+			proxy->timeOut = 5;
+#endif
 		else
 			proxy->timeOut = 30;
 	}
 	else
 		proxy->timeOut = timeOut;
 	memcpy(proxy->addr,pMp->cfg.basic.addr.szaddr,6);
+#ifdef FUNC_LVTS
+	csg_mp_fzAddr(mpNo,&proxy->addr[0]);
+#endif
 	proxy->port = pMp->cfg.basic.nport;
 	proxy->protocol = pMp->cfg.basic.protocol;
 	return TRUE;

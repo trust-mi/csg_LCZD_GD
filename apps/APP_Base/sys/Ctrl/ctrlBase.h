@@ -4,7 +4,8 @@
 
 #define NORTH_TYPE_DUALCHAN	(1)	//双路控
 #define NORTH_TYPE_FLEXIBLE	(2)	//柔控
-#define NORTH_TYPE_NORMAL	(3)	//正常数据采集
+#define NORTH_TYPE_VPP		(3)	//虚拟电厂
+#define NORTH_TYPE_NORMAL	(4)	//正常数据采集
 
 typedef struct
 {

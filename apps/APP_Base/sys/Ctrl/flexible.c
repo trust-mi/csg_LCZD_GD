@@ -51,7 +51,7 @@ static void _load_mpInfo(void)
 		for (i=0;i<num;i++)
 		{
 			pInfo->devInfo[i].valid |= BIT1;
-			pInfo->devInfo[i].ctrlMp = WBcd2Bin(MW(buf[len+1],buf[len]));;
+			pInfo->devInfo[i].ctrlMp = WBcd2Bin(MW(buf[len+1],buf[len]));
 			len+=2;
 		}
 	}
@@ -121,7 +121,7 @@ static uint8 _make_ctrlNx(uint8 type,uint8 key,uint32 vTime,uint32 setTime,uint3
 	return len;
 }
 
-static void _flexible_alm(uint16 mpno,uint32 fn)
+static BOOL _flexible_alm(uint16 mpno,uint32 fn)
 {
 	TCsgAlm Alm;
 
@@ -136,7 +136,9 @@ static void _flexible_alm(uint16 mpno,uint32 fn)
 		Alm.Head.byAlmNo		= 0x3C;
 		Alm.Ard.Ard12.wStatus	= 0;
 		csgWriteAlm(mpno,&Alm);
+		return TRUE;
 	}
+	return FALSE;
 }
 
 static void _flexible_event(uint16 mpno,uint32 fn)
@@ -144,13 +146,13 @@ static void _flexible_event(uint16 mpno,uint32 fn)
 	uint8 type;
 	
 	if((fn == 0xE0001100)||(fn == 0xE0001105)) //拉闸
-		type = 1;
+		type = 0;
 	else if((fn == 0xE0001101)||(fn == 0xE0001106)) //合闸
-		type = 2;
+		type = 1;
 	else if(fn == 0xE0001102) //保电
-		type = 3;
+		type = 2;
 	else if(fn == 0xE0001103)//保电解除
-		type = 4;
+		type = 3;
 	else
 		return;
 	mpCSGWriteCtrlEvent(mpno,type);
@@ -161,7 +163,8 @@ static BOOL _flexible_parseCtrl(uint16 mpno,uint32 fn,uint8 *buf)
 {
 	uint8 data[32];
 	uint32 dataId = 0,hash,value;
-	uint8 addr[6],dataLen,type,key=0,vTime=0;
+	uint16 dataLen;
+	uint8 addr[6],type,key=0,vTime=0;
 	int iRc;
 	
 	//1、对比地址
@@ -231,6 +234,7 @@ static BOOL _flexible_parseCtrl(uint16 mpno,uint32 fn,uint8 *buf)
 		return FALSE;
 	}
 	memcpy(data,&buf[6],8);
+	InvertBuf(4,data);
 	dataLen = 8;
 	dataLen += _make_ctrlNx(type,key,(uint32)(vTime*60),GetSec(),value,&data[dataLen]);
 	iRc = north_send(mpno,dataId,0,data,dataLen,&hash);
@@ -245,13 +249,13 @@ static BOOL _flexible_parseCtrl(uint16 mpno,uint32 fn,uint8 *buf)
 			return TRUE;
 		}
 		else
-			_flexible_alm(mpno,fn);
+			return _flexible_alm(mpno,fn);
 	}
 	return FALSE;
 }
 
 //指控方案
-BOOL ondeal_flexibleCtrl(uint16 mNo,uint32 dataid,uint8 *pData)
+BOOL ondeal_flexibleCtrl(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 {
 	switch(dataid)
 	{
@@ -640,8 +644,8 @@ static int _deal_ctrlPower(uint8 ctrlType,TFBInfo *pInfo)
 {
 	uint16 minStep = min(pInfo->ctrlNum,pInfo->moniNum);
 	uint32 model,upper,value,dataId,hash;
-	uint16 temStep,setTemp;
-	uint8 data[32],dataLen;
+	uint16 temStep,setTemp,dataLen;
+	uint8 data[32];
 	int iRc;
 	
 	if(sys_CSGxxParaRead(0,0xE0020102,data,sizeof(data)))
@@ -823,43 +827,43 @@ static BOOL _flexible_step(uint8 ctrlType,uint16 actTime)
 }
 
 //处理监控测点参数
-BOOL ondeal_flexibleMp(uint16 mNo,uint32 dataid,uint8 *pData)
+BOOL ondeal_flexibleMp(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 {
 	TFBInfo *pInfo = (TFBInfo *)hGetFleData();
 	uint16 num,mpno;
-	uint16 i,len;
+	uint16 i,dataLen;
 	BOOL bChange = FALSE;
 
 	if(dataid == 0xE0020204)
 	{
 		num = WBcd2Bin(MW(pData[1],pData[0]));
 		num = min(num,FLEXIBLE_MP_NUM);
-		len = 2;
+		dataLen = 2;
 		if(pInfo->moniNum != num)
 			bChange  =TRUE;
 		pInfo->moniNum = num;
 		for (i=0;i<num;i++)
 		{
 			pInfo->devInfo[i].valid |= BIT0;
-			mpno = WBcd2Bin(MW(pData[len+1],pData[len]));
+			mpno = WBcd2Bin(MW(pData[dataLen+1],pData[dataLen]));
 			if(mpno != pInfo->devInfo[i].ctrlMp)
 				bChange = TRUE;
 			pInfo->devInfo[i].moniMp = mpno;
-			len+=2;
+			dataLen+=2;
 		}
 	}
 	else if(dataid == 0xE0020205)
 	{//监控设备测点
 		num = WBcd2Bin(MW(pData[1],pData[0]));
 		num = min(num,FLEXIBLE_MP_NUM);
-		len = 2;
+		dataLen = 2;
 		pInfo->ctrlNum = num;
 		for (i=0;i<num;i++)
 		{
 			pInfo->devInfo[i].valid |= BIT1;
-			mpno = WBcd2Bin(MW(pData[len+1],pData[len]));
+			mpno = WBcd2Bin(MW(pData[dataLen+1],pData[dataLen]));
 			pInfo->devInfo[i].ctrlMp = mpno;
-			len+=2;
+			dataLen+=2;
 		}
 		//只要设置就刷新一边数据
 		if(pInfo->ctrlNum)

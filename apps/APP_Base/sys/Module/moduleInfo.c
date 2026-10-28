@@ -192,7 +192,7 @@ void module_freshData(uint8 index,uint8 id,uint8 no,HPARA hData)
 
 //			snprintf(szTmp,16,"set %08X",hMData);
 
-//			TraceHex("szTmp",hData,sizeof(TCsgMData));
+//			TraceHex("szTmp",hData,sizeof(TMYkSta));
 			if(id == 0)
 				memcpy(&pData->ykData.get,hData,sizeof(TMYkSta));
 			else if(id == 1)
@@ -309,6 +309,88 @@ BOOL module_getData(uint8 index,uint8 id,HPARA hData)
 	return TRUE;
 }
 
+void module_ctrlSw(BOOL bAdd,uint8 index,uint8 type)
+{
+	TCsgMData *pData1,*pData2;
+	int i,j,k;
+
+	if(index >= MAX_MODULE_NUM)
+		return;
+//	app_Trace("index %d %s --------------",index,bAdd?"add":"move");
+	if(bAdd)
+	{
+		k = index;
+		for(i=index+1;i<MAX_MODULE_NUM;i++)
+		{
+			if((gModuleInfo.module[i].flag&BIT0) == 0)
+				continue;
+			for (j=0;j<MAX_CHANNEL_NUM;j++)
+			{
+				if(gModuleInfo.module[i].channel[j].func == type)
+				{
+					pData1 = (TCsgMData *)hGetModuleIdData((uint8)k);
+					pData2 = (TCsgMData *)hGetModuleIdData((uint8)i);
+					
+					if((pData2)&&(pData1))
+					{
+						memcpy(&pData1->ykData.set,&pData2->ykData.set,sizeof(TMYkSta));
+						pData1->ykData.valid |= (1<<1);
+						memset(&pData2->ykData.set,0,sizeof(TMYkSta));
+						app_Trace("----ctrl move %d to %d yk %x led %x",i,k,pData1->ykData.set.yk,pData1->ykData.set.led);
+						k = i;
+					}
+					break;
+				}
+			}
+		}
+	}
+	else
+	{
+		k=index;
+		for(i=(MAX_MODULE_NUM-1);i >= index;i--)
+		{
+			if((gModuleInfo.module[i].flag&BIT0) == 0)
+				continue;
+			for (j=0;j<MAX_CHANNEL_NUM;j++)
+			{
+				if(gModuleInfo.module[i].channel[j].func == type)
+				{
+					k = i;
+					break;
+				}
+			}
+			if(j != MAX_CHANNEL_NUM)
+				break;
+		}
+//		app_Trace("max fun th %d",k);
+		if(k==index)
+			return;
+		for(i=(k-1);i >= index;i--)
+		{
+			if((gModuleInfo.module[i].flag&BIT0) == 0)
+				continue;
+			for (j=0;j<MAX_CHANNEL_NUM;j++)
+			{
+				if(gModuleInfo.module[i].channel[j].func == type)
+				{
+					pData1 = (TCsgMData *)hGetModuleIdData((uint8)k);
+					pData2 = (TCsgMData *)hGetModuleIdData((uint8)i);
+					
+					if((pData2)&&(pData1))
+					{
+						memcpy(&pData1->ykData.set,&pData2->ykData.set,sizeof(TMYkSta));
+						pData1->ykData.valid |= (1<<1);
+						memset(&pData2->ykData.set,0,sizeof(TMYkSta));
+						app_Trace("----ctrl move %d to %d",i,k);
+						k = i;
+					}
+					break;
+				}
+			}
+		}
+	}
+}
+
 //获取当前改功能模组是第几个
 uint8 module_getFunTh(uint8 type,uint8 index)
 {
@@ -392,15 +474,28 @@ static void _module_freshUsbmod(uint8 index,MAP_USB_MODINFO_T *pInfo)
 		snprintf(channel.halName,sizeof(channel.halName),"%s",pInfo->modinf[j].halname);
 		_module_freshChannelInfo(index,j,(HPARA)&channel);
 	}
+	if((pInfo->modnum)&&(channel.func == MODULE_TYPE_CTRL))
+	{//刷新控制数据
+		module_ctrlSw(TRUE,index,MODULE_TYPE_CTRL);
+	}
 }
 
 static void _module_init(uint8 index)
 {
 	TCsgModule *pModule = (TCsgModule *)hGetModuleIdInfo(index);
 	TCsgMData *pData = (TCsgMData *)hGetModuleIdData(index);
+	uint8 i;
 
 	if(NULL == pModule)
 		return;
+	for (i=0;i<pModule->chanNum;i++)
+	{
+		if(pModule->channel[i].func == MODULE_TYPE_CTRL)
+		{
+			module_ctrlSw(FALSE,index,MODULE_TYPE_CTRL);
+			break;
+		}
+	}
 	pModule->chanNum = 0;
 	memset(pModule->channel,0,sizeof(pModule->channel));
 
@@ -629,7 +724,7 @@ void module_setCtrlData(uint8 index,uint8 flag,uint8 model,uint16 with)
 
 	if(index >= MAX_YK_NUM)
 		return;
-	Trace("module index %d set flag %d model %d with %d",index,flag,model,with);
+//	Trace("module index %d set flag %d model %d with %d",index,flag,model,with);
 	module_setCtrlWith(index,model,with);
 	pData->ctrlInfo[index].valid |= MODULE_CTRL_CTRL;
 	pData->ctrlInfo[index].flag = flag;
@@ -660,7 +755,7 @@ BOOL module_checkCtrlWith(uint8 index,uint8 num)
 
 	for (i=index;i<min(MAX_YK_NUM,index+num);i++)
 	{
-		if(pData->ctrlInfo[index].valid&MODULE_CTRL_WITH)
+		if(pData->ctrlInfo[i].valid&MODULE_CTRL_WITH)
 			return TRUE;
 	}
 	return FALSE;
@@ -672,12 +767,12 @@ BOOL module_getCtrlWith(uint8 index,uint8 *model,uint16 *with)
 
 	if(index >= MAX_YK_NUM)
 		return FALSE;
-	if((NULL == model)||(NULL == with))
-		return FALSE;
 	if(pData->ctrlInfo[index].valid&MODULE_CTRL_VALID)
 	{
-		*model = pData->ctrlInfo[index].model;
-		*with = pData->ctrlInfo[index].with;
+		if(model)
+			*model = pData->ctrlInfo[index].model;
+		if(with)
+			*with = pData->ctrlInfo[index].with;
 		//数据取完，当前状态置无效
 		pData->ctrlInfo[index].valid &= ~MODULE_CTRL_WITH;
 		return TRUE;

@@ -65,7 +65,7 @@ void ondeal_plug_event(uint16 datalen,uint8 *pBuf)
 	}
 }
 
-BOOL ondeal_plugCtrl(uint16 mNo,uint32 dataid,uint8 *pData)
+BOOL ondeal_plugCtrl(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 {
     switch(dataid)
 	{

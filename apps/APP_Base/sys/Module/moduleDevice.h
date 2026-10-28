@@ -82,12 +82,6 @@ typedef struct
 	uint16	with[8];	//脉冲宽度
 }PACK TMDEC024301;
 
-typedef struct
-{
-	uint16	yk;			//控制开关输出状态
-	uint16	led;		//控制指示灯输出状态
-}PACK TMDEC004305;
-
 //模拟量
 typedef struct
 {
@@ -149,6 +143,7 @@ typedef struct
 	//路由状态信息
 	uint8	proc_Step;		//内部次步骤
 	uint8	proc;			//内部主步骤
+	uint8	step_ignore;	//步骤忽略回复
 	uint8	rxCtrl;			//控制域
 	uint8	segRxNo;		//发送帧序号
 	uint8	segTxNo;		//上次发送序号
@@ -172,6 +167,9 @@ typedef struct
 	uint16	idleInter;		//刷新周期
 	uint32	lastOperTime;	//最近操作时间
 	uint8	nextFlag;		//下一步操作
+
+	uint8	ctrlFrame;		//控制模组状态0-4字节，1-3字节
+	uint8	ctrlFunTh;		//起始控制序号
 
 	uint8	tmpFlag;
 

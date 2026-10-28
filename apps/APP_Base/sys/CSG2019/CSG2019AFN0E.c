@@ -37,6 +37,10 @@ const TDI2Size afn0EDI2Size[] = {										//¶ÔÓÚ±ä³¤²¿·Ö£¬ÐèÒª¼õÈ¥¶àÓàµÄ×÷Îª´æ´
 	{0xE2010017,sizeof(TCSG_E2010017)},        //¸ººÉ¿ª¹ØÎó¶¯×÷¼ÇÂ¼
 	{0xE2010018,sizeof(TCSG_E2010018)},        //µçÔ´Òì³£¼ÇÂ¼
 	{0xE2010019,sizeof(TCSG_E2010019)},        //µçÄÜ±í¹ã²¥Ð£Ê±¼ÇÂ¼
+	#ifdef FUNC_NEW_BD
+	{0xE201001A,sizeof(TCSG_E201001A)},        //
+	{0xE201001B,sizeof(TCSG_E201001B)},        //
+	#endif
 	{0xE2010020,sizeof(TCSG_E2010020)},        //
 	{0xE2010021,sizeof(TCSG_E2010021)},        //
 	{0xE20100FF,DI_SETS(0,0x01,0x19)},         //
@@ -48,7 +52,7 @@ uint32 GetAfn0EDISize(TCSG_DATA_SHELL_BASE *pShBase, uint32 dwDI )
 	CHECKPTR( pShBase, 0);
 
 	if(dwDI!=0xE2010001&&
-		dwDI!=0XE2010014)
+		dwDI!=0xE2010014)
 	{
 		return GetDISize(afn0EDI2Size,dwDI);
 	}
@@ -131,6 +135,17 @@ TCsgEvent *pCsgEvent;
 								pCsgEvent = (TCsgEvent *)pBuf;
 								Sec2Time(pCsgEvent->dwTime+1,&tStart);
 								Event2Buf(pCsgEvent,(uint8*)Data(&shBaseUp));
+								switch(tmpDUId.dwDI)
+								{
+								case 0xE2010001:
+									SetAttachSize(pCsgEvent->ERD.ERD1.byBufLen);
+									break;
+								case 0xE2010014:
+									SetAttachSize(pCsgEvent->ERD.ERD8.byDINum*sizeof(uint32));
+									break;
+								default:
+									break;
+								}
 								MoveNext(&shBaseUp,AT_AFN_0E,tmpDUId.dwDI);
 								pBuf += GetEventSize(pCsgEvent);
 							}

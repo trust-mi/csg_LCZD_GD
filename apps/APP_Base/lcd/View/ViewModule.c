@@ -13,6 +13,7 @@
 #include "Sdistributor.h"
 #include "module.h"
 #include "appm.h"
+#include "csgFunc.h"
 
 void ViewPowerStatis(void);
 void ViewProgramStatus(void);
@@ -167,7 +168,14 @@ uint8 SN[6];
 uint32 dwVersion;
 static uint8 byOne = 0;
 char data[75];
+
+#ifdef FUNC_LVTS
+uint8 modulenPage=11;//多三个分支模组
+uint8 pageSize = 12;
+#else
+uint8 modulenPage=8;
 uint8 pageSize = 9;
+#endif
 
 	SetTxtStyle( 0, 1|PS_WIN_LEFT );
 	pageSize += appInfo_getNum();//app数量
@@ -196,9 +204,7 @@ uint8 pageSize = 9;
 				byOne = 1;
 			}
 		}
-
-		dwVersion = (uint32)ASCII2INTEX(APP_VERSION,strlen(APP_VERSION));
-		GetSoftBuildTime(&tTime);
+		get_terminalVer(&dwVersion,&tTime);
 
 		DF_sprintf(pCfg->Buf[nIndx++],"应用版本:V%u.%u.%u",HHBYTE(dwVersion),HLBYTE(dwVersion),LHBYTE(dwVersion));
 		
@@ -208,16 +214,6 @@ uint8 pageSize = 9;
 
 		DF_sprintf(pCfg->Buf[nIndx++],"发布日期:%04u-%02u-%02u %02u:%02u",tTime.wYear,tTime.Mon,tTime.Day,tTime.Hour,tTime.Min);
 		
-		/*
-		NANWANG		(缩写NFDW):	南方电网
-		GUANGDONG	(缩写YGD):	粤-广东
-		GUANGZHOU	(缩写SGZ):	穗-广州
-		SHENZHEN	(缩写SSZ):	深-深圳
-		HAINAN		(缩写QHN):	琼-海南
-		GUIZHOU		(缩写QGZ):	黔-贵州
-		YUNNAN		(缩写YYN):	云-云南
-		GUANGXI		(缩写GGX):	桂-广西
-		*/
 		if(MUSER == MAR_GUANG_DONG)
 			DF_sprintf(pCfg->Buf[nIndx++],"用户类型:YGD ");
 		else if(MUSER == MAR_SHEN_ZHEN)
@@ -275,10 +271,10 @@ uint8 pageSize = 9;
 			DF_sprintf(pCfg->Buf[nIndx++],"上行通信规约版本:Q/CSG-2024");		
 		DF_sprintf(pCfg->Buf[nIndx++],"远程通信协议版本:Q/CSG-2019");		
 		DF_sprintf(pCfg->Buf[nIndx++],"本地通信协议版本:Q/CSG-2019");
-		DF_sprintf(pCfg->Buf[nIndx++],"额定电压:%u",gVars.ACSCfg.byStdVolt);
+		DF_sprintf(pCfg->Buf[nIndx++],"额定电压:%u.%u",gVars.ACSCfg.wStdVolt/10,gVars.ACSCfg.wStdVolt%10);
 		DF_sprintf(pCfg->Buf[nIndx++],"脉冲常数:%u",gVars.ACSCfg.wConst);
 	}
-	else if((nPage >= 3)&&(nPage <= 8))
+	else if((nPage >= 3)&&(nPage <= modulenPage))
 	{ 
 		uint8 index = nPage-3;
 		uint8 func = module_getType(index);
@@ -351,7 +347,11 @@ uint8 pageSize = 9;
 	}
 	else
 	{//app版本
+#ifdef FUNC_LVTS
+		uint8 index = nPage - 12;
+#else
 		uint8 index = nPage - 9;
+#endif
 		char szTmp[32];
 		uint32 mem;
 		uint16 cpu;

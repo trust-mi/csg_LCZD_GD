@@ -10,6 +10,8 @@
 ///////////////////////////////////////////////////////////////
 #include "app_base.h"
 #include "lcd.h"
+#include <stdlib.h>
+
 static void OnBtnOk(HPARA hObj);
 extern void ViewHAPPCurve(uint16 mpno,uint32 di,TTime tTime,uint8 num);
 static void OnCreate(HPARA hObj);
@@ -34,8 +36,8 @@ static const WIN_STRUCT g_wsAN[] =
 	{(CTRL_TYPE)(CT_EDIT|CT_E_TIME),	2,10,17,  NULL,	 NULL,  NULL, NULL, 16},
 	{(CTRL_TYPE)(CT_EDIT|CT_E_TIME),	4,10,3,  NULL,	 NULL,  NULL, NULL, 2},
 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	6,10,5,NULL,	 NULL,	NULL,	NULL, 4},
-	{CT_BTN,	10,PS_WIN_LEFT|4,6, "确定", NULL, OnBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,	10,PS_WIN_RIGT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	10,PS_WIN_LEFT|6,6, "确定", NULL, OnBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,	10,PS_WIN_RIGT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 void SetCurvInfo(HPARA hUser)

@@ -65,7 +65,10 @@ static void StartModuleUpdate(uint16 type,char *fileName,char *fullName,char *ba
 	system(cmd);
 	mapInfo.timeout = 60;
 	//获取基准名称
-	snprintf(mapInfo.desAddr,sizeof(mapInfo.desAddr),"%s",baseName);
+	if(fun == MODULE_TYPE_FZ)//南网科技要求分支使用全0或全9
+		snprintf(mapInfo.desAddr,sizeof(mapInfo.desAddr),"000000000000");
+	else
+		snprintf(mapInfo.desAddr,sizeof(mapInfo.desAddr),"%s",baseName);
 	for (i=0;i<MAX_MODULE_NUM;i++)
 	{
 		if(fun == module_getType(i))
@@ -499,7 +502,7 @@ uint16 wI,wEndSegNo,wNum=0,baseLen;
 uint16 wFileProperties;
 uint16 *pwBuf;
 uint16 wMPNo;
-uint32 dwTmp;
+uint32 dwTmp,packLen;
 TFileInfo tFI;
 TFileRead tFR;
 TTime tTime;
@@ -683,16 +686,16 @@ BOOL bRc;
 			tFR.ipvBuf = pData;
 			pCMTDCfg = &tWaveFileInfo.tCMTDCfg;
 			tFR.idwOffset = (uint32)(pCMTDCfg->wSegLen*wI);
-			wNum = (uint16)(pCMTDCfg->dwFileSize-tFR.idwOffset);
-			if (wNum >= pCMTDCfg->wSegLen)
+			packLen = (uint32)(pCMTDCfg->dwFileSize-tFR.idwOffset);
+			if (packLen >= pCMTDCfg->wSegLen)
 			{
 				tFR.idwBufLen = pCMTDCfg->wSegLen;						//文件段长度
 				afn0FPoint.pDIE3010005->wSegLen = pCMTDCfg->wSegLen;
 			}
 			else
 			{
-				tFR.idwBufLen = wNum;
-				afn0FPoint.pDIE3010005->wSegLen = wNum;					//文件段长度
+				tFR.idwBufLen = (uint16)packLen;
+				afn0FPoint.pDIE3010005->wSegLen = (uint16)packLen;					//文件段长度
 			}
 
 			if (FileRead(&tFR) == 0)
@@ -757,9 +760,9 @@ BOOL bRc;
 							pCSG_E3010007_Up->wTotalNum = (uint16)(pDataCfg->dwSampNum/pDataCfg->wCycleNum);
 							if (pDataCfg->dwSampNum%pDataCfg->wCycleNum)
 								pCSG_E3010007_Up->wTotalNum += 1;
-							pCSG_E3010007_Up->wTotalNum = WBin2Bcd(pCSG_E3010007_Up->wTotalNum);
+							pCSG_E3010007_Up->wAfterNum = WBin2Bcd((uint16)(pCSG_E3010007_Up->wTotalNum-pDataCfg->wBeforeNum));
 							pCSG_E3010007_Up->wBeforeNum = WBin2Bcd(pDataCfg->wBeforeNum);
-							pCSG_E3010007_Up->wAfterNum = WBin2Bcd(pDataCfg->wAfterNum);
+							pCSG_E3010007_Up->wTotalNum = WBin2Bcd(pCSG_E3010007_Up->wTotalNum);
 							pCSG_E3010007_Up->wCycleNum = WBin2Bcd(pDataCfg->wCycleNum);
 						}
 						else
@@ -896,17 +899,13 @@ BOOL InitFileLink(void)
 	strcpy(szPath,FOLDER_WAVE_PATH"FileLink.cfg");
 	if (FileGetInfo(szPath,&tFI))
 	{
-		if (tFI.FileLen == dwSize)
+		tFR.idwBufLen = dwSize;
+		tFR.idwOffset = 0;
+		tFR.ipvBuf = pFileLink;
+		tFR.iszName = szPath;
+		if (FileRead(&tFR) == 0)
 		{
-			tFR.idwBufLen = dwSize;
-			tFR.idwOffset = 0;
-			tFR.ipvBuf = pFileLink;
-			tFR.iszName = szPath;
-			if (FileRead(&tFR) == 0)
-			{
-				if ((pFileLink->dwImagicB==0x5555AAAA) && (pFileLink->dwImagicE==0xAAAA5555))
-					return TRUE;
-			}
+			return TRUE;
 		}
 	}	
 	memset(pFileLink,0,sizeof(TFileLink));	

@@ -1,5 +1,6 @@
 #include "MDLT645.h"
 //#ifdef MD_MDLT645
+ #if 0
 //事件在主动上报状态字中的字节序号(1-61)
 const uint8 EventNo[]={
 	0xFF,20,36,52,69,14,15,16,32,48,
@@ -94,7 +95,7 @@ uint8 *pBuf=&pEvent->UpStatus[0];//12是AA，13开始是增加的次数
 	}
 	return byNum;
 }
-#if 0
+
 static BOOL _DI2EventInfo(uint32 dwDI,uint8 *pbyType)
 {
 uint8 byI;
@@ -184,7 +185,6 @@ uint32 LstDI[6];
 	*pbyNum	= byNum;
 	return TRUE;
 }
-#endif
 
 BOOL GetUpMeterEventDI(uint16 wMPNo,uint8 byMaxDINum,uint8 *pbyNum,uint8 *pDIBuf)
 {/*
@@ -226,7 +226,7 @@ uint32 DI[12];
 		*pbyNum	= 1; */
 	return TRUE;
 }
-
+#endif
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : Tx_M645_07_Write
 //	函数功能 : 645_07规约写

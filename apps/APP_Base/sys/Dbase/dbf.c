@@ -25,9 +25,14 @@ extern void ctrlNvRam2File(void);
 extern void InitTaskParas(BOOL bClear);
 extern void ccoInfoSave(void);
 extern void write_frozen_data(uint16 mpno, uint32 frozentime, uint32 id, uint8 *pBuf, uint16 wlen);
+extern void mpUpEventStatusSave(void);
+extern void ClearMpUpEventStatus(void);
 #ifdef PEE_DEEP_APP
 extern void plug_init(void);
 #endif
+#ifdef FUNC_VPP
+extern void vpp_paramInit(void);
+#endif // FUNC_VPP
 
 /***************************数据中心缓冲区***************************/
 static TCacheInfo *gcacheInfo = NULL;
@@ -261,7 +266,7 @@ BOOL cache_checkIn(uint16 mpno,uint8 afn,uint32 dataId,uint32 frzTime)
 
 uint16 GetJCType(void)
 {
-	if(gVars.ACSCfg.byStdVolt == 100)
+	if(gVars.ACSCfg.wStdVolt == 1000)
 		return 0x33;
 	//默认为三相四线
 	return 0x34;
@@ -592,6 +597,10 @@ void InitFKData(BOOL bData)
 #ifdef PEE_DEEP_APP
 	plug_init();
 #endif
+#ifdef FUNC_TWOWAY_INTERACTION
+	//清除主动上报状态字信息
+	ClearMpUpEventStatus();
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -611,6 +620,9 @@ void InitPara(uint8 byType)
 	InitMPParas();
 	//初始化任务参数
     InitTaskParas(TRUE);
+#ifdef FUNC_VPP
+	vpp_paramInit();
+#endif // FUNC_VPP
 }
 
 /**************************************************************
@@ -627,6 +639,9 @@ void SaveSysNvRam(void)
 {
 	sysSaveNvRam();
 	almSave();
+#ifdef FUNC_TWOWAY_INTERACTION
+	mpUpEventStatusSave();
+#endif
 	mpDataNvRam2File();
 	ctrlNvRam2File();
     saveSysPara();

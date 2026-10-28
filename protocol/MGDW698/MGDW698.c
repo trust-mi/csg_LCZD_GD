@@ -1,35 +1,288 @@
 ///////////////////////////////////////////////////////////////
-//	文 件 名 :MGDW698.c
-//	文件功能 :698客户端(整包下发(发送缓冲区小于对方的最大接收缓冲区)和分帧下发)
+//	文 件 名 : MGDW698.c
+//	文件功能 : 698客户端(整包下发(发送缓冲区小于对方的最大接收缓冲区)和分帧下发)
 //	作    者 : 蒋剑跃
 //	创建时间 : 2017年6月27日
-//	项目名称 ：DF62XX
+//	项目名称 : DF62XX
 //	操作系统 :
-//	备    注 : 采集一个测量点的所有任务数据,任务的最小判断时间为1分钟,当前未实现链路层分帧
-//  曲线采集按时间段，一次４个点（对２次采集之间小于４个点的按实际点来采，补采按冻结时间点来采）
-//	历史记录： :
-// 2021.10.9 马玉可 扩充江苏点名上报
-// 2021.10.16 马玉可 采用甘肃实时转冻结规约不抄
-// 2022.10.31 马玉可 对量测开关（698规约、用户类型71~73）不验证MAC
+//	备    注 : 终端上行如果采用CSG协议，下行698表采集仍然采用FLAG方式，中间增加一层FLAG到698采集方案的转化!!! 20260401
+//	历史记录 :
 ///////////////////////////////////////////////////////////////
+#include "../../APP_Base/include/app_base.h"
 #include "MGDW698.h"
-#ifdef MD_MGDW698
+//#ifdef MD_MGDW698
 #include "Esam.h"
+#include "../MDLT645/MCSG645_code.h"
 extern uint32 objGetFrameSize( TFrame698_FULL_BASE *pAfnBase );
-extern void BrostTimeCheck(uint16 wMPNo,uint32 dwSecs);
-extern void set_mp_safemode(uint16 wMPNo,BOOL bUse);
-extern void write_mp_meterno(uint16 wMPNo,uint8 *meterno);
-extern BOOL SafeModeIsInit(uint16 wMPNo);
-extern void getRandom(uint8 *Rand);
-extern BOOL IsUseSafeMode(uint16 wMPNo);
-extern BOOL get_mp_meterno(uint16 wMPNo,uint8 *meterno);
-extern void GetRelateExtendAddr(TSA *pSoutsa,TSA *pDesTsa);
-extern uint32 Meter_auth(uint8 *pDataBuf,uint16 wDataLen,uint8 *rand,uint16 randNum,uint8 *RxSecBuf);
-extern uint16 TESAM_BroadCastData(uint8 *pAddr,uint8 *pbyRand,uint32 dwBoradNum,uint8 *pSend,uint16 wDataLen,uint8 *pSecData);
-extern uint16 TESAM_BroadCastMac(uint8 *pAddr,uint8 *pbyRand,uint8 *pSend,uint16 wDataLen,uint8 *pSecData);
-extern void write_mp_startUpdateData(uint16 wMPNo,OOP_OCTETVAR64_T *pData);
-extern BOOL gdw698_write_recordEx(uint16 wMPNo,uint32 dwBeginTime,uint32 dwSuccessTime, uint32 dwSaveTime,uint32 mainOAD,uint32 *psubOAD,uint32 dwOadNum,HPARA hPARA,uint32 dwLen);
-extern uint32  data2db_chanager(uint32 oad,uint8 *pData,uint32 wDataLen);
+//extern void getRandom(uint8 *Rand);
+//extern BOOL get_mp_meterno(uint16 wMPNo,uint8 *meterno);
+//extern void GetRelateExtendAddr(TSA *pSoutsa,TSA *pDesTsa);
+//extern uint32 Meter_auth(uint8 *pDataBuf,uint16 wDataLen,uint8 *rand,uint16 randNum,uint8 *RxSecBuf);
+//extern void write_mp_startUpdateData(uint16 wMPNo,OOP_OCTETVAR64_T *pData);
+extern void mdlt645_init_flag(uint8 num,uint32 *pDI,uint8 *pOutFlag,uint8 initType);
+extern void csgWriteAlm(WORD wMPNo,TCsgAlm *pAlm);
+extern BOOL IsUseSafeMode(uint16 wMPSeqNo);
+
+/////////////////////////////////////////////////////
+
+TMeterEvtInfo *pGetEvtInfo(uint16 wMPNo)
+{
+	if(wMPNo < CSG_MAX_MP_NUM)
+		return &gVars.EvtInfo[wMPNo];
+	return NULL;
+}
+
+BOOL DI2EventNo(uint32 *pOI,uint8 *pbyNo,TRANS_DIR td)
+{
+	uint32 EvtList[3] = {0x3A010700,0x3A010800,0x3A010900};
+	BOOL bRc=FALSE;
+	uint32 i;
+	
+	switch(td)
+	{
+	case TD12:
+		for(i=0;i<ArraySize(EvtList);i++)
+		{
+			if(EvtList[i] == (*pOI))
+			{
+				bRc	= TRUE;
+				*pbyNo	= (uint8)i;
+				break;
+			}
+		}
+		break;
+	case TD21:
+		if((*pbyNo) < (uint8)ArraySize(EvtList))
+		{
+			*pOI	= EvtList[(*pbyNo)];
+			bRc	= TRUE;
+		}
+	}
+	return bRc;
+}
+
+void rx_managementunit_status(TMasterFramePara *pPara,uint32 incOadd)
+{//管理单元状态
+	switch(incOadd)
+	{
+	case 0x3A010700:
+		SetFlagEx(MSF_MU_VOLDIP_A,pPara->cj_Flags);
+		break;
+	case 0x3A010800:
+		SetFlagEx(MSF_MU_VOLDIP_B,pPara->cj_Flags);
+		break;
+	case 0x3A010900:
+		SetFlagEx(MSF_MU_VOLDIP_C,pPara->cj_Flags);
+		break;
+	}
+	pPara->byExtFunc |= BIT5;
+}
+/////////////////////////////////////////////////////
+
+void getRandom(uint8 *Rand)
+{//TODO
+	if(Rand)
+	{
+		memset(Rand,0x00,16);
+	}
+}
+
+static void mdlt698_init_flag(uint8 num,uint32 *pDI,uint8 *pOutFlag,uint8 initType)
+{//根据传入数据项设置采集标识(initType:0-增加 1-删除)
+    mdlt645_init_flag(num,pDI,pOutFlag,initType);
+}
+
+typedef struct _T698DI2FLAG {
+	uint16 flag;        //flag
+	uint32 mainOad;     //698主OAD
+	uint32 Oad;         //698OAD
+	uint32 saveOad;     //对应存储到数据库的标识
+}T698DI2FLAG;
+
+const T698DI2FLAG _DI698FlagTable[] =
+{//TODO 待补充
+#if 0
+	{MSF_DATE,         0x00000000,    0x40000200,    0x0400010C},
+	{MSF_TIME,         0x00000000,    0x40000200,    0x0400010C},
+	{MSF_DATE_TIME,    0x00000000,    0x40000200,    0x0400010C},
+								                 
+	{MSF_MON_ARP,      0x50060200,    0x00000200,    0x0000FF01},
+	{MSF_MON_AP,       0x50060200,    0x00100200,    0x0001FF01},
+	{MSF_MON_AR,       0x50060200,    0x00200200,    0x0002FF01},
+	{MSF_MON_RP,       0x50060200,    0x00300200,    0x0003FF01},
+	{MSF_MON_RR,       0x50060200,    0x00400200,    0x0004FF01},
+	{MSF_MON_R1,       0x50060200,    0x00500200,    0x0005FF01},
+	{MSF_MON_R2,       0x50060200,    0x00600200,    0x0006FF01},
+	{MSF_MON_R3,       0x50060200,    0x00700200,    0x0007FF01},
+	{MSF_MON_R4,       0x50060200,    0x00800200,    0x0008FF01},
+								                 
+    {MSF_DAY_TM,       0x50040200,    0x20210200,    0x05060001},
+	{MSF_DAY_ARP,      0x50040200,    0x00000200,    0x050600FF},
+	{MSF_DAY_AP,       0x50040200,    0x00100200,    0x050601FF},
+	{MSF_DAY_AR,       0x50040200,    0x00200200,    0x050602FF},
+	{MSF_DAY_RP,       0x50040200,    0x00300200,    0x050603FF},
+	{MSF_DAY_RR,       0x50040200,    0x00400200,    0x050604FF},
+	{MSF_DAY_R1,       0x50040200,    0x00500200,    0x050605FF},
+	{MSF_DAY_R2,       0x50040200,    0x00600200,    0x050606FF},
+	{MSF_DAY_R3,       0x50040200,    0x00700200,    0x050607FF},
+	{MSF_DAY_R4,       0x50040200,    0x00800200,    0x050608FF},
+	{MSF_DAY_APXL,     0x50040200,    0x10100200,    0x050609FF},
+	{MSF_DAY_ARXL,     0x50040200,    0x10200200,    0x05060AFF},
+	{MSF_DAY_RPXL,     0x50040200,    0x10300200,    0x05060BFF},
+	{MSF_DAY_RRXL,     0x50040200,    0x10400200,    0x05060CFF},
+								                 
+	{MSF_ARP,          0x00000000,    0x00000200,    0x0000FF00},
+    {MSF_ARP0,         0x00000000,    0x00000200,    0x0000FF00},
+    {MSF_ARP1,         0x00000000,    0x00000200,    0x0000FF00},
+    {MSF_ARP2,         0x00000000,    0x00000200,    0x0000FF00},
+    {MSF_ARP3,         0x00000000,    0x00000200,    0x0000FF00},
+    {MSF_ARP4,         0x00000000,    0x00000200,    0x0000FF00},
+
+	{MSF_AP,           0x00000000,    0x00100200,    0x0001FF00},
+    {MSF_AP0,          0x00000000,    0x00100200,    0x0001FF00},
+    {MSF_AP1,          0x00000000,    0x00100200,    0x0001FF00},
+    {MSF_AP2,          0x00000000,    0x00100200,    0x0001FF00},
+    {MSF_AP3,          0x00000000,    0x00100200,    0x0001FF00},
+    {MSF_AP4,          0x00000000,    0x00100200,    0x0001FF00},
+	{MSF_AR,           0x00000000,    0x00200200,    0x0002FF00},
+    {MSF_AR0,          0x00000000,    0x00200200,    0x0002FF00},
+    {MSF_AR1,          0x00000000,    0x00200200,    0x0002FF00},
+    {MSF_AR2,          0x00000000,    0x00200200,    0x0002FF00},
+    {MSF_AR3,          0x00000000,    0x00200200,    0x0002FF00},
+    {MSF_AR4,          0x00000000,    0x00200200,    0x0002FF00},
+	{MSF_RP,           0x00000000,    0x00300200,    0x0003FF00},
+	{MSF_RP0,          0x00000000,    0x00300200,    0x0003FF00},
+	{MSF_RP1,          0x00000000,    0x00300200,    0x0003FF00},
+	{MSF_RP2,          0x00000000,    0x00300200,    0x0003FF00},
+	{MSF_RP3,          0x00000000,    0x00300200,    0x0003FF00},
+	{MSF_RP4,          0x00000000,    0x00300200,    0x0003FF00},
+	{MSF_RR,           0x00000000,    0x00400200,    0x0004FF00},
+	{MSF_RR0,          0x00000000,    0x00400200,    0x0004FF00},
+	{MSF_RR1,          0x00000000,    0x00400200,    0x0004FF00},
+	{MSF_RR2,          0x00000000,    0x00400200,    0x0004FF00},
+	{MSF_RR3,          0x00000000,    0x00400200,    0x0004FF00},
+	{MSF_RR4,          0x00000000,    0x00400200,    0x0004FF00},
+	{MSF_R1,           0x00000000,    0x00500200,    0x0005FF00},
+	{MSF_R2,           0x00000000,    0x00600200,    0x0006FF00},
+	{MSF_R3,           0x00000000,    0x00700200,    0x0007FF00},
+	{MSF_R4,           0x00000000,    0x00800200,    0x0008FF00},
+								                 
+	{MSF_VT,           0x00000000,    0x20000200,    0x0201FF00},
+	{MSF_VA,           0x00000000,    0x20000200,    0x0201FF00},
+	{MSF_VB,           0x00000000,    0x20000200,    0x0201FF00},
+	{MSF_VC,           0x00000000,    0x20000200,    0x0201FF00},
+								                 
+	{MSF_CT,           0x00000000,    0x20010200,    0x0202FF00},
+	{MSF_CA,           0x00000000,    0x20010200,    0x0202FF00},
+	{MSF_CB,           0x00000000,    0x20010200,    0x0202FF00},
+	{MSF_CC,           0x00000000,    0x20010200,    0x0202FF00},
+								                 
+	{MSF_PA,           0x00000000,    0x20040200,    0x0203FF00},
+	{MSF_PA0,          0x00000000,    0x20040200,    0x0203FF00},
+	{MSF_PAA,          0x00000000,    0x20040200,    0x0203FF00},
+	{MSF_PAB,          0x00000000,    0x20040200,    0x0203FF00},
+	{MSF_PAC,          0x00000000,    0x20040200,    0x0203FF00},
+	{MSF_PR,           0x00000000,    0x20050200,    0x0204FF00},
+	{MSF_PR0,          0x00000000,    0x20050200,    0x0204FF00},
+	{MSF_PRA,          0x00000000,    0x20050200,    0x0204FF00},
+	{MSF_PRB,          0x00000000,    0x20050200,    0x0204FF00},
+	{MSF_PRC,          0x00000000,    0x20050200,    0x0204FF00},
+								                 
+	{MSF_SPALL,        0x00000000,    0x20060200,    0x0205FF00},
+	{MSF_SP0,          0x00000000,    0x20060200,    0x0205FF00},
+								                 
+	{MSF_PE,           0x00000000,    0x200A0200,    0x0206FF00},
+	{MSF_PE0,          0x00000000,    0x200A0200,    0x0206FF00},
+	{MSF_PEA,          0x00000000,    0x200A0200,    0x0206FF00},
+	{MSF_PEB,          0x00000000,    0x200A0200,    0x0206FF00},
+	{MSF_PEC,          0x00000000,    0x200A0200,    0x0206FF00},
+	{MSF_I0,           0x00000000,    0x20010400,    0x02800001},
+	{MSF_FREQ,         0x00000000,    0x200F0200,    0x02800002},
+								                 
+	{MSF_METSTS,       0x00000000,    0x20140200,    0x040005FF},
+	{MSF_METSTS01,     0x00000000,    0x20140200,    0x040005FF},
+	{MSF_METSTS03,     0x00000000,    0x20140200,    0x040005FF},
+	{MSF_METSTS04,     0x00000000,    0x20140200,    0x040005FF},
+	{MSF_METSTS05,     0x00000000,    0x20140200,    0x040005FF},
+	{MSF_METSTS06,     0x00000000,    0x20140200,    0x040005FF},
+/*								                 
+	//电表负荷记录                               
+    {MSF_LOAD_VT,      0x50020200,    0x20000200,    0x20000200},
+	{MSF_LOAD_CT,      0x50020200,    0x20010200,    0x20010200},
+	{MSF_LOAD_PA,      0x50020200,    0x20040200,    0x20040200},
+	{MSF_LOAD_PR,      0x50020200,    0x20050200,    0x20050200},
+	{MSF_LOAD_PE,      0x50020200,    0x20060200,    0x20060200},
+	{MSF_LOAD_DD,      0x50020200,    0xFFFFFFFF,    0xFFFFFFFF},
+	{MSF_LOAD_DD_R,    0x50020200,    0xFFFFFFFF,    0xFFFFFFFF},
+	{MSF_LOAD_XL,      0x50020200,    0xFFFFFFFF,    0xFFFFFFFF},
+	*/
+#endif
+    //网关表电能质量事件
+	{MSF_MU_EVENT_STA, 0x00000000,    0x2A020200,    0x2A020200},
+	{MSF_MU_VOLDIP_A,  0xDF620301,    0x3A010700,    0x3A010700},
+	{MSF_MU_VOLDIP_B,  0xDF620301,    0x3A010800,    0x3A010800},
+	{MSF_MU_VOLDIP_C,  0xDF620301,    0x3A010900,    0x3A010900},
+};
+
+static BOOL _get_msf_oad(uint16 msf,uint32 *pMainOad,uint32 *pOad)
+{//根据标识获取698表对应oad
+	uint16 i;
+
+	for(i=0; i<ArraySize(_DI698FlagTable); i++)
+	{
+		if(msf == _DI698FlagTable[i].flag)
+		{
+			if(pMainOad)
+				*pMainOad = _DI698FlagTable[i].mainOad;
+			if(pOad)
+				*pOad = _DI698FlagTable[i].Oad;
+			return TRUE;
+		}
+	}
+    return FALSE;
+}
+
+static void _Sch698Init(TMasterFramePara *pPara)
+{
+	uint32 main_oad,oad;
+	uint16 i;
+    BOOL bFindFirstOad = FALSE;
+	
+	pPara->realTxOadNum = 0;
+	pPara->oadNum = 0;
+	for(i=0; i<MSF_NO_MAX; i++)
+	{
+		if(CheckClearFlagEx(i,pPara->cj_Flags))
+		{
+			if(_get_msf_oad(i,&main_oad,&oad))
+			{
+				if(bFindFirstOad)
+				{//先处理同一类数据（MainOad一致）
+					if(pPara->dwMainOad != main_oad)
+						continue;
+				}
+				else
+				{
+					bFindFirstOad = TRUE;
+					pPara->dwMainOad = main_oad;
+				}
+				if(pPara->oadNum < ArraySize(pPara->txOads))
+				{
+					pPara->txOads[pPara->oadNum] = oad;
+					pPara->oadNum++;
+					if(pPara->dwMainOad == 0xDF620301)
+					{//事件类，一个一个采集
+						pPara->eventRoad.oadMain.value = oad;
+						pPara->eventRoad.oadCols.nNum = 0;
+						break;
+					}
+				}
+			}
+		}
+	}
+}
+
+///////////////////////////////////////////////////////////////////
 
 static uint32 _get_OAD_data_len(uint8 *pOut)
 {
@@ -93,6 +346,13 @@ uint16 wLen,wOffset=0,wI;
 uint8 Head[10];
 #define LEN_0xFE	4
 
+#if 1 //TODO
+    TSA tsaa;
+	memcpy(&tsaa,sa,sizeof(TSA));
+//	InvertBuf(6,tsaa.addr);
+    tsaa.vxd = 5;
+#endif
+
 	if(bAddFix)
 	{
 		memset(pOutBuf,0xFE,LEN_0xFE);
@@ -101,10 +361,12 @@ uint8 Head[10];
 	else
 		pBuf= &pOutBuf[0];
 #if(VER_2022)
-	wLen	= Make698FrameHead(sa,pBuf,sa->vxd,0);
-#else		
-	wLen	= Make698FrameHead(sa,pBuf,0,0);
-#endif	
+	wLen	= Make698FrameHead(&tsaa,pBuf,tsaa.vxd,0);
+//	wLen	= Make698FrameHead(sa,pBuf,sa->vxd,0);
+#else
+	wLen	= Make698FrameHead(&tsaa,pBuf,0,0);
+//	wLen	= Make698FrameHead(sa,pBuf,0,0);
+#endif
 	pOut	= &pBuf[wLen];
 	pOut[dwAPDULen++]	= GET_Request;
 	pOut[dwAPDULen++]	= pPara->byType;
@@ -227,63 +489,6 @@ uint16 wLen;
 	return wLen;
 }
 
-uint16 TxFm698BroadSec(TSA *sa,uint8 bySafeFlag,uint8 *pTxBuff,uint16 wDataLen,uint8 *pOutBuf)
-{
-uint8 *pBuf;
-uint8 *pOut;
-uint32 dwAPDULen=0;
-uint16 wTmpLen=0,wLen=0;
-uint8 tmpOut[512];
-
-	pBuf = &pOutBuf[0];
-	wLen = Make698FrameHead(sa,pBuf,sa->vxd,0);
-	pOut = &pBuf[wLen];
-	tmpOut[wTmpLen++] = ACTION_Request;
-	tmpOut[wTmpLen++] = 1;
-	tmpOut[wTmpLen++] =  0;
-	memcpy(&tmpOut[wTmpLen],pTxBuff,wDataLen);
-	wTmpLen += wDataLen;
-	tmpOut[wTmpLen++] = 0; //无时间标签
-
-	if(bySafeFlag)
-	{
-		uint32 dwBoradNum = 200;
-		uint16 macLen=0;
-		uint8 pbyRand[16],secData[256],mac[8];
-		TSysPara *pSyspara=pGetSysCfgPara();
-		pOut[dwAPDULen++] = Security_Request;
-		pOut[dwAPDULen++] = 1;
-		wDataLen = TESAM_BroadCastData( pSyspara->sysAddr.addr,pbyRand,dwBoradNum,tmpOut,wTmpLen,secData);
-		macLen = TESAM_BroadCastMac(pSyspara->sysAddr.addr,pbyRand,secData,wDataLen,mac);
-		if(macLen!=4)
-            return 0;
-		pOut[dwAPDULen++]	= (uint8)wDataLen; //长度20
-		memcpy(&pOut[dwAPDULen],&secData[0],wDataLen);
-		dwAPDULen += wDataLen;
-		pOut[dwAPDULen++] = 0;//SID
-		pOut[dwAPDULen++] = 0x80;
-		pOut[dwAPDULen++] = 0x1E;
-		pOut[dwAPDULen++] = 0x40;
-		pOut[dwAPDULen++] = 0x0A;
-		pOut[dwAPDULen++] = 19;//13 00 XX
-		pOut[dwAPDULen++] = (wDataLen+16+1+4)/256;
-		pOut[dwAPDULen++] = (wDataLen+16+1+4)%256;
-		memcpy(&pOut[dwAPDULen],pbyRand,16);
-		dwAPDULen += 16;
-		pOut[dwAPDULen++] = 1;
-		pOut[dwAPDULen++] = 4;
-		memcpy(&pOut[dwAPDULen],mac,4);
-		dwAPDULen += 4;
-	}
-	else
-	{
-		memcpy(pOut,tmpOut,wTmpLen);
-		dwAPDULen = wTmpLen;
-	}
-	wLen = (uint16)Add698FrameTail(pBuf,(uint8)(PRM | 3),(uint16)(dwAPDULen+wLen-1));
-	return wLen;
-}
-
 static BOOL gdw698M_GetGyCfg(TGyCfg *pCfg)
 {
 	pCfg->wTxdIdleTime	= 500;	//接收帧与发送帧间隔
@@ -295,6 +500,8 @@ static BOOL gdw698M_GetGyCfg(TGyCfg *pCfg)
 
 static BOOL _decryp_Frame(uint16 wMPNo,TSA *ptsa,HPARA hPara,uint8 *pDataAPDU)
 {
+	return FALSE;
+/*
 TMasterFramePara *pFramePara=(TMasterFramePara *)hPara;
 TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 uint32 dwNum;
@@ -314,7 +521,7 @@ TDataCjPara *pDataCjPara;
 		if(dwNum < 2048)
 		{//485采表数据的最长
 		#if(!MOS_MSVC)
-			if(pDataAPDU[wOffset+dwNum] 
+			if(pDataAPDU[wOffset+dwNum]
 				&& ((pFramePara->byUsrType<71) || (pFramePara->byUsrType>73))
 				&& (pFramePara->dwMainOad != 0xDF620302))//事件上报抄读时不验证MAC
 			{//有mac 类型71—73是量测开关,没有ESAM故不验证
@@ -322,10 +529,10 @@ TDataCjPara *pDataCjPara;
 					pDataAPDU[wOffset+dwNum+wI]	= pDataAPDU[wOffset+dwNum+wI+3];
 				get_mp_meterno(wMPNo,meter_num);
 
-				bRc	= TRUE;	
-				pDataCjPara	= pGetDataCjPara();				
+				bRc	= TRUE;
+				pDataCjPara	= pGetDataCjPara();
 				if(pDataCjPara->byMacCheck)
-				{				
+				{
 					if(!TESAM_VerifyMeterMAC(meter_num,p->Rand,&pDataAPDU[wOffset],(uint16)(dwNum+4)))
 					{
 						bRc = FALSE;
@@ -372,7 +579,7 @@ TDataCjPara *pDataCjPara;
 			}
 			else
 			{
-				
+
 				dwNum	= Meter_DataResult(p->tMeterPara.secMeterKey.value,p->tMeterPara.secMeterKey.nNum,&pDataAPDU[wOffset],(uint16)(dwNum),2,&pDataAPDU[wOffset]);
 			}
 			if(dwNum>8)
@@ -391,18 +598,17 @@ TDataCjPara *pDataCjPara;
 		break;
 	}
 	return bRc;
+	*/
 }
 
 uint16 rx_OAD_Reponse(uint16 wMPNo,uint8 byType,HPARA *pPara,uint8 *pData)
 {
 TMasterFramePara *pFramePara=(TMasterFramePara *)pPara;
 TMGDW698 *p=(TMGDW698 *)pFramePara->App;
-uint32 oadd,Num,dataLen,Len=0;
+uint32 oadd,Num,dataLen;
 uint16 wLen=0,wRc=_get_OAD_data_len(pData);
 uint8 choice,MeterNo[8]={0};
-uint8 OldValue[512]={0},byI,TmpBuf[512];
-DATETIME_S dt_time;
-TTime tTime;
+uint8 byI;
 
 	wLen	+= gdw698buf_OAD(&pData[wLen],&oadd,TD12);
 	choice	= pData[wLen++];
@@ -444,76 +650,66 @@ TTime tTime;
 		dataLen = objGetDataLen((OBJ_DATA_TYPE)pData[wLen],&pData[wLen+1],MAX_NUM_NEST)+1;
 		if(pFramePara->dwMainOad == 0)
 		{
-			if(oadd == 0x40000200)
-			{
-				TTime tMeterTime;
-				DATETIME_S dTime;
-				gdw698buf_DATETIME_S(&pData[wLen+1],&dTime,TD12);
-				DATETIME_S_Time(&dTime,&tMeterTime,TD12);
-				BrostTimeCheck(wMPNo,Time2Sec(&tMeterTime));
-			}
 			pFramePara->rxValid	= 1;
-		#if(VER_2022)
-			if(byType)
-			{//由上层统一写
-				p->OadList[p->byOadNum++]	= oadd;
-				p->DataBuf[0]++;				
-				memcpy(TmpBuf,&pData[wLen], dataLen);
-				dataLen	= data2db_chanager(oadd,TmpBuf,dataLen);
-				p->wDataWPtr	+= gdw698Buf_Num(&p->DataBuf[p->wDataWPtr],&dataLen,TD21);
-				memcpy(&p->DataBuf[p->wDataWPtr],TmpBuf,dataLen);
-				p->wDataWPtr	+= dataLen;
-			}else
-		#endif
-			gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataSaveTime,pFramePara->dwMainOad, oadd, &pData[wLen], dataLen);		
+			if(oadd == 0x2A020200)
+			{//管理单元事件状态
+				TMeterEvtInfo *pEvt = pGetEvtInfo(wMPNo);
+				uint32 evt_oadd,evt_count;
+				uint8 evt_no;
+				if(pData[wLen++] == dt_array)
+				{
+					wLen	+= (uint16)gdw698Buf_Num(&pData[wLen],&Num,TD12);
+					for(byI=0;(byI<Num)&&(byI<16);byI++)
+					{
+						if( pData[wLen++] != dt_structure )
+							break;
+						if( pData[wLen++] != 2 )
+							break;
+						if( pData[wLen++] != dt_OAD )
+							break;
+						wLen += gdw698buf_OAD(&pData[wLen],&evt_oadd,TD12);
+						if( pData[wLen++] != dt_double_long_unsigned )
+							break;
+						wLen += gdw698Buf_double_long_unsigned(&pData[wLen],&evt_count,TD12);
+						{
+							if(pEvt && DI2EventNo(&evt_oadd,(uint8*)&evt_no,TD12)) 
+							{
+                                if(pEvt->ValidFlag[evt_no>>3] & (1<<(evt_no&0x07)))
+								{
+									if(pEvt->EventNum[evt_no] != evt_count)
+									{
+										pEvt->EventNum[evt_no] = evt_count;
+										
+										rx_managementunit_status(pFramePara,evt_oadd);
+									}
+								}
+								else
+								{
+									pEvt->EventNum[evt_no] = evt_count;
+									pEvt->ValidFlag[evt_no>>3] |= (1<<(evt_no&0x07));		
+								}
+							}
+						}
+					}
+				}	
+			}
+#if 0
+			if(pFramePara->byReal_Frz)
+				db_WriteRecordData(wMPNo,pFramePara->dwMainOad,pFramePara->dwDataSaveTime,&pData[wLen],(uint16)dataLen);
+			else
+				db_WriteNormalData(wMPNo,0x0C,pFramePara->dwMainOad,&pData[wLen],(uint16)dataLen);
+#endif
 		}
 		else if(pFramePara->byReal_Frz && ((pFramePara->dwMainOad == 0x50020200)
 			||(pFramePara->dwMainOad == 0x50030200)
 			||(pFramePara->dwMainOad == 0x50040200)
 			||(pFramePara->dwMainOad == 0x50050200)))
 		{//对实时转分钟冻结
-			//写冻结时标
-			pFramePara->rxValid	= 1;
-			if(p->byFreshFrzTime == 0)
-			{//一轮接收只写一次
-				Len	 = 0;
-				p->byFreshFrzTime	= 1;
-				if(pFramePara->dwMainOad == 0x50040200)
-				{
-					Num = abs(pFramePara->dwDataReqTime-pFramePara->dwDataSaveTime);
-					if(Num==60)//上日23:59
-						Num = pFramePara->dwDataSaveTime + 60;
-					else if(Num==86400)//上日00:00
-						Num = pFramePara->dwDataSaveTime + 86400;
-					else
-						Num = pFramePara->dwDataSaveTime;
-				}
-				else
-					Num = pFramePara->dwDataSaveTime;
-				Sec2Time(Num,&tTime);
-				OldValue[Len++] = dt_datetime_s;
-				dt_time.year  = tTime.wYear;
-				dt_time.month = tTime.Mon;
-				dt_time.day   = tTime.Day;
-				dt_time.hour  = tTime.Hour;
-				dt_time.minute = tTime.Min;
-				dt_time.second = tTime.Sec;
-				Len	+= gdw698buf_DATETIME_S(&OldValue[Len],&dt_time,TD21);
-				gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataSaveTime,pFramePara->dwMainOad,0x20210200,OldValue,Len);
-			}
-			if((oadd==0x20010400) || (oadd==0x20010800) || (oadd==0x20010600))
-				gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataSaveTime,pFramePara->dwMainOad,oadd,&pData[wLen],dataLen);
-			else if(pData[wLen]==dt_array && pData[wLen+1])
-				gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataSaveTime,pFramePara->dwMainOad,oadd,&pData[wLen],dataLen);
-			else if(LLBYTE(oadd))
-			{//转换成数据
-				OldValue[0] = dt_array;
-				OldValue[1] = 1;
-				memcpy(&OldValue[2],&pData[wLen],dataLen);
-				gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataSaveTime,pFramePara->dwMainOad,(oadd&0xFFFFFF00),OldValue,(dataLen+2));
-			}
-			else
-				gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataSaveTime,pFramePara->dwMainOad,oadd,&pData[wLen],dataLen);
+
+		}
+		else if(0xDF620301 == pFramePara->dwMainOad)
+		{
+			
 		}
 		else if(0xDF620302 == pFramePara->dwMainOad)
 		{//新增事件采集
@@ -544,7 +740,7 @@ TTime tTime;
 					DATETIME_S dTime;
 					gdw698buf_DATETIME_S(&pData[wLen+1],&dTime,TD12);
 					DATETIME_S_Time(&dTime,&tMeterTime,TD12);
-					BrostTimeCheck(wMPNo,Time2Sec(&tMeterTime));
+					//BrostTimeCheck(wMPNo,Time2Sec(&tMeterTime));
 				}
 			}
 		}
@@ -595,34 +791,15 @@ TMasterFramePara *pFramePara=(TMasterFramePara *)pPara;
 TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 uint32 num,i;
 uint16 wLen=0;
-	
+
 	p->byOadNum		= 0;
 	p->wDataWPtr	= 1;
 	p->DataBuf[0]	= 0;
-	wLen	+= gdw698Buf_Num(&pData[wLen],&num,TD12);	
+	wLen	+= gdw698Buf_Num(&pData[wLen],&num,TD12);
 	for(i=0;i<num;i++)
 	{
-		wLen	+= rx_OAD_Reponse(wMPNo,1,pPara,&pData[wLen]);		
-	#if(VER_2022)
-		if(pFramePara->dwMainOad == 0)
-		{
-			if(p->byOadNum == 10)
-			{
-				gdw698_write_recordEx(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataSaveTime,pFramePara->dwMainOad, p->OadList,p->byOadNum, p->DataBuf, p->wDataWPtr);	
-				p->byOadNum		= 0;
-				p->wDataWPtr	= 1;
-				p->DataBuf[0]	= 0;
-			}
-		}
-	#endif
+		wLen	+= rx_OAD_Reponse(wMPNo,1,pPara,&pData[wLen]);
 	}
-#if(VER_2022)
-	if(pFramePara->dwMainOad == 0)
-	{
-		if(p->byOadNum)
-			gdw698_write_recordEx(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataSaveTime,pFramePara->dwMainOad, p->OadList,p->byOadNum, p->DataBuf, p->wDataWPtr);	
-	}
-#endif
 	return wLen;
 }
 
@@ -659,8 +836,8 @@ OOP_METER_T cfg;
 			oop.selAddr.len = 5;
 			wLen += gdw698buf_TSA(&pData[wLen],&oop.selAddr,TD12,TRUE);
 			wLen += 2;
-			if(TSA2MPSeqNo(&oop.selAddr,0,&wMPNo))
-				DB_Write_Normal(wMPNo,0x6ef10200,&oop,sizeof(OOP_TOUPUINFO_T));
+			//if(TSA2MPSeqNo(&oop.selAddr,0,&wMPNo))
+			//	DB_Write_Normal(wMPNo,0x6ef10200,&oop,sizeof(OOP_TOUPUINFO_T));
 		}
 	}
 }
@@ -705,7 +882,7 @@ OOP_EVENT_T Event698={0};
 				}
 				if (wLen > 512)
 					break;
-				WriteEvent(wMPNo,oadd,&Event698);
+				//WriteEvent(wMPNo,oadd,&Event698);
 			}
 		}
 	}
@@ -723,6 +900,31 @@ CSD csdd;
 TTime tTime;
 uint8 recNum;
 uint32 saveTime,rxtime;
+
+    if(pFramePara->dwMainOad == 0xDF620301)
+	{
+		switch(pFramePara->eventRoad.oadMain.value)
+		{
+		case 0x3A010700:
+		case 0x3A010800:
+		case 0x3A010900:
+			{
+				TMGDW698 *pApp=(TMGDW698 *)pFramePara->App;
+				TCsgAlm Alm;
+
+				memset(&Alm,0,sizeof(Alm));
+				Alm.Head.byStatus	= 1;
+				Alm.Head.dwTime		= GetSec();
+				Alm.Head.wMPNo		= wMPNo;
+				Alm.Head.byType		= 42;
+				Alm.Head.byAlmNo	= 0x84;
+				Alm.Ard.Ard42.wFrameLen = min(pApp->wLinkFmWptr,1800);
+                memcpy(Alm.Ard.Ard42.Buf,pApp->LinkFrameBuf,Alm.Ard.Ard42.wFrameLen);
+				csgWriteAlm(wMPNo,&Alm);
+			}	
+			return wRc;
+		}
+	}
 
 	if(pFramePara->dwMainOad == 0xDF620302)
 	{//事件读第3步
@@ -795,18 +997,18 @@ uint32 saveTime,rxtime;
 					if(rxtime == 0xFFFFFFFF)//未获取到时间，直接采用存储时标
 						saveTime = pFramePara->dwDataSaveTime+j*wInterval*60;
 					else
-						saveTime = rxtime;	
+						saveTime = rxtime;
 				}
 				else
 					saveTime = pFramePara->dwDataSaveTime;
 				if( csdd.oad.value == 0x20210200 )
 				{//解析时间
-					uint8 Buf[512]={0};
-					uint16 wMaxLen = sizeof(Buf)-1;
-					if(gdw698_read_record(0,wMPNo,saveTime,saveTime,oadd,csdd.oad.value,Buf,&wMaxLen))
+				//	uint8 Buf[512]={0};
+				//	uint16 wMaxLen = sizeof(Buf)-1;
+				//	if(gdw698_read_record(0,wMPNo,saveTime,saveTime,oadd,csdd.oad.value,Buf,&wMaxLen))
 					{
 						wLen	+= dateLen;
-						continue;				
+						continue;
 					}
 				}
 				if(csdd.choice == 0)
@@ -817,18 +1019,19 @@ uint32 saveTime,rxtime;
 						csdd.oad.value = (csdd.oad.value&0xFFFFFF00);
 						if((pData[wLen]==dt_array) && pData[wLen+1])
 						{
-							gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.oad.value, &pData[wLen], dateLen);
+							//gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.oad.value, &pData[wLen], dateLen);
 						}
 						else if(pData[wLen])
 						{
 							Data[0] = dt_array;
 							Data[1] = 1;
 							memcpy(&Data[2],&pData[wLen], dateLen);
-							gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.oad.value, Data, dateLen+2);
+							//gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.oad.value, Data, dateLen+2);
 						}
 					}
 					else  if(0xDF620301 == pFramePara->dwMainOad)
 					{
+						/*
 						TMeterEvtInfo *pEvtInfo=pGetEvtInfo(wMPNo);
 						uint16 wOI=HIWORD(oadd);
 						uint8 byNo;
@@ -838,23 +1041,23 @@ uint32 saveTime,rxtime;
 						if(OI_EventNo(&wOI,&byNo,TD12) )
 						{
 							if((byNo<64) && (pData[wLen]==dt_double_long_unsigned) && (csdd.oad.value==0x20220200))
-							{	
+							{
 								dwNum = MDW(pData[wLen+1],pData[wLen+2],pData[wLen+3],pData[wLen+4]);
-								if( (pEvtInfo->ValidFlag[byNo>>3] & (1<<(byNo&0x07))) == 0 )
-									DB_Read_Normal(wMPNo,0xDF300200+byNo,pEvtInfo,sizeof(TMeterEvtInfo));									
+							//	if( (pEvtInfo->ValidFlag[byNo>>3] & (1<<(byNo&0x07))) == 0 )
+							//		DB_Read_Normal(wMPNo,0xDF300200+byNo,pEvtInfo,sizeof(TMeterEvtInfo));
 								if( (pEvtInfo->EventNum[byNo] == dwNum) && dwNum )
 								{
 								//	Trace("error:wMPNo_%d 0x%x num is same %d",wMPNo,oadd,dwNum);
-									return wRc;	
+									return wRc;
 								}
 								if( dwNum==0 && (pEvtInfo->ValidFlag[byNo>>3] & (1<<(byNo&0x07))) )
 								{
 								//	Trace("error :wMPNo = %d ValidFlag = %d %d",wMPNo,pEvtInfo->ValidFlag[byNo>>3],byNo);
-									return wRc;	
+									return wRc;
 								}
 								pEvtInfo->EventNum[byNo] = dwNum;
 								pEvtInfo->ValidFlag[byNo>>3] |= (1<<(byNo&0x07));
-								DB_Write_Normal(wMPNo,0xDF300200+byNo,pEvtInfo,sizeof(TMeterEvtInfo));
+							//	DB_Write_Normal(wMPNo,0xDF300200+byNo,pEvtInfo,sizeof(TMeterEvtInfo));
 								if((recNum>1) && j)
 								{
 									os_Sleep(2000);//延迟配合上报,只能在此,否则影响台体719项
@@ -862,9 +1065,10 @@ uint32 saveTime,rxtime;
 								}
 							}
 						}
-						gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwTimeSuc,oadd, csdd.oad.value, &pData[wLen], dateLen);
-					}	
-					else					
+						//gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwTimeSuc,oadd, csdd.oad.value, &pData[wLen], dateLen);
+						*/
+					}
+					else
 					{
 						wTempLen1 = wLen;
 						wTempLen2 = dateLen;
@@ -879,7 +1083,7 @@ uint32 saveTime,rxtime;
 									wTempLen2 = 0;
 							}
 						}
-						gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.oad.value, &pData[wTempLen1], wTempLen2);
+						//gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.oad.value, &pData[wTempLen1], wTempLen2);
 					}
 				}
 				else
@@ -890,23 +1094,23 @@ uint32 saveTime,rxtime;
 						csdd.road.oadCols.oad[i].value = (csdd.road.oadCols.oad[i].value&0xFFFFFF00);
 						if(pData[wLen]==dt_array && pData[wLen+1])
 						{
-							gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.road.oadCols.oad[i].value, &pData[wLen], dateLen);
+						//	gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.road.oadCols.oad[i].value, &pData[wLen], dateLen);
 						}
 						else
 						{
 							byData[0] = dt_array;
 							byData[1] = 1;
 							memcpy(&byData[2],&pData[wLen], dateLen);
-							gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.road.oadCols.oad[i].value, byData, dateLen+2);
+						//	gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.road.oadCols.oad[i].value, byData, dateLen+2);
 						}
 					}
 					else  if(0xDF620301 == pFramePara->dwMainOad)
 					{
-						gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwDataReqTime,pFramePara->dwDataReqTime,oadd, csdd.road.oadCols.oad[i].value, &pData[wLen], dateLen);
+						//gdw698_write_record(wMPNo, pFramePara->dwDataReqTime,pFramePara->dwDataReqTime,pFramePara->dwDataReqTime,oadd, csdd.road.oadCols.oad[i].value, &pData[wLen], dateLen);
 					}
 					else
 					{
-						gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.road.oadCols.oad[i].value, &pData[wLen], dateLen);
+					//	gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,saveTime,oadd, csdd.road.oadCols.oad[i].value, &pData[wLen], dateLen);
 					}
 				}
 				wLen	+= dateLen;
@@ -938,7 +1142,7 @@ TMasterFramePara *pFramePara=(TMasterFramePara *)pPara;
 }
 
 static void _rx_Session(uint16 wMPNo,HPARA pPara,uint8  *pDataAPDU)
-{
+{/*
 TMasterFramePara *pFramePara=(TMasterFramePara *)pPara;
 TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 uint16 wOffset=1+32+2+8+16+2+2+1+2+4;
@@ -956,6 +1160,7 @@ uint16 wOffset=1+32+2+8+16+2+2+1+2+4;
 		p->tMeterPara.secMeterKey.nNum++;
 		p->tMeterPara.bySessionStatus = 1;
 	}
+	*/
 }
 
 static void _rs_Get(uint16 wMPNo,HPARA pPara,uint8  *pDataAPDU)
@@ -989,8 +1194,8 @@ uint16 wOffset=2;
 			wOffset	+= rx_RECS_Reponse(wMPNo,pPara,&pDataAPDU[wOffset+1])+1;
 			break;
 		}
-		break;	
-	}	
+		break;
+	}
 	if(p->SafeModeStep == 0x5A)
 	{//考虑F101不回的情形
 		if(!SafeModeIsInit(wMPNo))
@@ -1019,7 +1224,7 @@ TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 // 			if(!GetMP698Para(wMPNo,&meterCfg))
 // 				return;
 // 			if( DB_Read_Normal(pFramePara->planID,0x60200200,&statusInfo,sizeof(OOP_ENCRYPTRES_T)) )
-// 			{		
+// 			{
 // 				memcpy(statusInfo.ms.addr[statusInfo.ms.nNum++].nValue,&meterCfg.basic.tsa.addr[0],6);
 // 				if(statusInfo.ms.nNum<statusInfo.nMetTotal)
 // 					DB_Write_Normal(pFramePara->planID,0x60200200,&statusInfo,sizeof(OOP_ENCRYPTRES_T));
@@ -1058,7 +1263,7 @@ TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 				//	TraceHex("dt_Rand ",p->tMeterPara.rand2,wNum);
 					wOffset += wNum;
 				}
-			}			
+			}
 		}
 	}
 }
@@ -1067,7 +1272,6 @@ static void _rx_Set(uint16 wMPNo,HPARA pPara,uint8  *pDataAPDU)
 uint16 wOffset=0;
 uint32 dwOAD = 0;
 TMasterFramePara *pFramePara=(TMasterFramePara *)pPara;
-TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 
 	wOffset += 2;
 	wOffset += gdw698buf_OAD(&pDataAPDU[wOffset],&dwOAD,TD12);
@@ -1081,7 +1285,7 @@ TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 // 			if(!GetMP698Para(wMPNo,&meterCfg))
 // 				return;
 // 			if( DB_Read_Normal(pFramePara->planID,0x60200200,&statusInfo,sizeof(OOP_ENCRYPTRES_T)) )
-// 			{		
+// 			{
 // 				memcpy(statusInfo.ms.addr[statusInfo.ms.nNum++].nValue,&meterCfg.basic.tsa.addr[0],6);
 // 				if(statusInfo.ms.nNum<statusInfo.nMetTotal)
 // 					DB_Write_Normal(pFramePara->planID,0x60200200,&statusInfo,sizeof(OOP_ENCRYPTRES_T));
@@ -1090,13 +1294,15 @@ TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 	}
 	if(pDataAPDU[wOffset++]==0)
 	{
+#if 0
+		TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 		OOP_OCTETVAR64_T updateData;
 		uint16 wJ,wI;
 		OOP_PLAN_ENCRYPT_T cfg;
 		for (wI=1;wI<255;wI++)
 		{
 			if(!DB_Read_Normal(wI,0x601E0200,&cfg,sizeof(OOP_PLAN_ENCRYPT_T)))
-				continue;	
+				continue;
 			if(cfg.planType!=3)
 				continue;
 			for (wJ=0;wJ<cfg.config.nNum;wJ++)
@@ -1111,6 +1317,7 @@ TMGDW698 *p=(TMGDW698 *)pFramePara->App;
 			if(wJ<cfg.config.nNum)
 				break;
 		}
+#endif
 	}
 }
 ///////////////////////////////////////////////////////////////
@@ -1196,7 +1403,7 @@ TTime tmptime;
 			}
 			else
 				dwTimes = saveTime;
-			gdw698_write_record(wMPNo,startTime,sucTime,dwTimes,pRoad->oadMain.value,oad,data,len);
+			//gdw698_write_record(wMPNo,startTime,sucTime,dwTimes,pRoad->oadMain.value,oad,data,len);
 			break;
 		default:
 			if(dwOldOAD==0)
@@ -1206,7 +1413,7 @@ TTime tmptime;
 			}
 			if(dwOldOAD && (HIWORD(dwOldOAD)!=HIWORD(oad)))
 			{
-				gdw698_write_record(wMPNo,startTime,sucTime,dwTimes,pRoad->oadMain.value,(dwOldOAD&0xFFFFFF00),data,len);
+				//gdw698_write_record(wMPNo,startTime,sucTime,dwTimes,pRoad->oadMain.value,(dwOldOAD&0xFFFFFF00),data,len);
 				dwOldOAD = oad;
 				len = 0;
 			}
@@ -1217,7 +1424,7 @@ TTime tmptime;
 	}
 	if(byI>=pRoad->oadCols.nNum)
 	{//最后一个关联的OAD
-		gdw698_write_record(wMPNo,startTime,sucTime,dwTimes,pRoad->oadMain.value,(dwOldOAD&0xFFFFFF00),data,len);
+		//gdw698_write_record(wMPNo,startTime,sucTime,dwTimes,pRoad->oadMain.value,(dwOldOAD&0xFFFFFF00),data,len);
 	}
 	return wOffset;
 }
@@ -1260,7 +1467,7 @@ DATETIME_S dt_TimeData;
 		}
 		memcpy(&data[0],&pData[wOffset],wDataLen);
 		wOffset += wDataLen;
-		gdw698_write_record(wMPNo,dwStartSec,dwSucSec,dwTime,pcsd->road.oadMain.value,subOAD,data,wDataLen);
+		//gdw698_write_record(wMPNo,dwStartSec,dwSucSec,dwTime,pcsd->road.oadMain.value,subOAD,data,wDataLen);
 	}
 	return wOffset;
 }
@@ -1444,6 +1651,7 @@ uint32 dwFrameSize;
 		return;
 	}
 	gdw698bufLink_TSA(&afnBase.pFrame->byAddrF,&sa,0,TD12);
+    InvertBuf(6,sa.addr);
 	if(pFramePara->dwMainOad == 0xDF620304)
 	{
 		pDataAPDU = afnBase.pDataAPDU;
@@ -1465,15 +1673,16 @@ uint32 dwFrameSize;
 		{//透传数据
 			pFramePara->rxValid	= 1;
 			dwFrameSize = objGetFrameSize( &afnBase );
-			gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataReqTime,0x601B0200+pFramePara->wTMNum,0x60190200+pFramePara->dwTMOffset, pBuf, dwFrameSize);
+			//gdw698_write_record(wMPNo,pFramePara->dwDataReqTime,pFramePara->dwTimeSuc,pFramePara->dwDataReqTime,0x601B0200+pFramePara->wTMNum,0x60190200+pFramePara->dwTMOffset, pBuf, dwFrameSize);
 			return;
 		}
+		dwFrameSize = objGetFrameSize( &afnBase );
 		wAPDUSize	= objGetAPDUSize(&afnBase);
 		pDataAPDU	= afnBase.pDataAPDU;
 		//检查分帧
 		if(afnBase.pFrame->byCtrl & BIT5)
 		{
-			wRxNo	= MW(pDataAPDU[1],pDataAPDU[0]);			
+			wRxNo	= MW(pDataAPDU[1],pDataAPDU[0]);
 			switch((wRxNo>>14)&0x03)
 			{
 			case 0://首帧
@@ -1484,7 +1693,7 @@ uint32 dwFrameSize;
 				wAPDUSize	-= 2;
 				wMaxBufLen	= sizeof(pApp->LinkBuf)-pApp->wLinkWPtr;
 				if(wMaxBufLen < wAPDUSize)
-				{					
+				{
 					pApp->framingType	= 0;
 					pApp->wRxLinkSeq	+= 10;
 					Trace("Rx1 MGDW698 Next Frame err");
@@ -1494,6 +1703,14 @@ uint32 dwFrameSize;
 				pApp->wLinkWPtr	+= wAPDUSize;
 				pApp->framingType= FRAMING_LINK;
 				pApp->byReqNext	= 1;
+				{//copy full frame
+					pApp->wLinkFmWptr = 0;
+					if((uint32)(pApp->wLinkFmWptr+dwFrameSize) < sizeof(pApp->LinkFrameBuf))
+					{
+						memcpy(&pApp->LinkFrameBuf[pApp->wLinkFmWptr],pBuf,dwFrameSize);
+						pApp->wLinkFmWptr += dwFrameSize;
+					}
+				}
 				return;
 			default:
 				pApp->wRxLinkSeq++;
@@ -1501,7 +1718,7 @@ uint32 dwFrameSize;
 				{//传输有错
 					pApp->wLinkWPtr	= 0;
 					pApp->linkFrameCount= 0;
-					pApp->framingType	= 0;					
+					pApp->framingType	= 0;
 					Trace("Rx framingNo err");
 					return;
 				}
@@ -1509,26 +1726,42 @@ uint32 dwFrameSize;
 				wMaxBufLen	= sizeof(pApp->LinkBuf)-pApp->wLinkWPtr;
 				if(wMaxBufLen < wAPDUSize)
 				{
-					pApp->framingType	= 0;					
+					pApp->framingType	= 0;
 					pApp->wRxLinkSeq	+= 10;
 					Trace("Rx framingNo BufSize err");
 					return;
 				}
 				memcpy(&pApp->LinkBuf[pApp->wLinkWPtr],&pDataAPDU[2],wAPDUSize);
 				pApp->wLinkWPtr += wAPDUSize;
+				{//copy full frame
+					if((uint32)(pApp->wLinkFmWptr+dwFrameSize) < sizeof(pApp->LinkFrameBuf))
+					{
+						memcpy(&pApp->LinkFrameBuf[pApp->wLinkFmWptr],pBuf,dwFrameSize);
+						pApp->wLinkFmWptr += dwFrameSize;
+					}
+				}
 				if(((wRxNo>>14)&0x03) != 1)
-				{//非末帧		
-					pApp->byReqNext	= 1;	
+				{//非末帧
+					pApp->byReqNext	= 1;
 					pApp->framingType= FRAMING_LINK;
 					return;
 				}
-				pApp->byReqNext		= 0;	
+				pApp->byReqNext		= 0;
 				pApp->framingType	= 0;
-				afnBase.pDataAPDU	= pApp->LinkBuf;				
+				afnBase.pDataAPDU	= pApp->LinkBuf;
 				break;
 			}
 		}
-		if(pApp->byReqNext 
+		else
+		{//copy full frame	
+			pApp->wLinkFmWptr = 0;
+			if((uint32)(pApp->wLinkFmWptr+dwFrameSize) < sizeof(pApp->LinkFrameBuf))
+			{
+				memcpy(&pApp->LinkFrameBuf[pApp->wLinkFmWptr],pBuf,dwFrameSize);
+				pApp->wLinkFmWptr += dwFrameSize;
+			}
+		}
+		if(pApp->byReqNext
 			&& (pApp->framingType == FRAMING_LINK))
 			return;
 		if(afnBase.pFrame->byCtrl & CTRL_SC)
@@ -1580,7 +1813,11 @@ uint16 wLen,wSeq;
 	}
 	else
 		pBuf= &pOutBuf[0];
+#if 1 //TODO 先按照逻辑地址5组包
+	wLen	= Make698FrameHead(sa,pBuf,5,0);
+#else
 	wLen	= Make698FrameHead(sa,pBuf,0,0);
+#endif
 	pOut	= &pBuf[wLen];
 	wSeq	= 0x8000 | wRxLinkNo;
 	pOut[dwAPDULen++]	= LOBYTE(wSeq);
@@ -1619,12 +1856,16 @@ TMasterFramePara *pFramePara=(TMasterFramePara *)pPara;
 TMGDW698 *pApp=(TMGDW698 *)pFramePara->App;
 TGetPara Para={0};
 OOP_TSA_T tsa_tmp;
-uint8 tmpBuf[50]={0};
+uint8 tmpBuf[200]={0};
 
 	if(pFramePara->dwMainOad==0xDF620304)
 	{
 		memset(&tsa_tmp,0,sizeof(OOP_TSA_T));
+#if 0
 		GetRelateExtendAddr(pSa,&tsa_tmp);
+#else
+		memcpy(&tsa_tmp,pSa,sizeof(TSA));
+#endif
 		switch(pApp->byReqNext)
 		{
 		case 0xc8://结束上报
@@ -1656,7 +1897,7 @@ uint8 tmpBuf[50]={0};
 			pApp->framingType = 0;
 			pApp->linkFrameCount++;
 			if((pApp->linkFrameCount < 10)&&(pApp->wLinkWPtr < sizeof(pApp->LinkBuf)))
-			{//一次最多10次							
+			{//一次最多10次
 				*pwFrameLen	= _TxFmLinkConfim(pSa,pFramePara->bAddPrefix,pApp->wRxLinkSeq,pBuf);
 				*fNext	= (uint32)gdw698M_TxNext;
 				return TRUE;
@@ -1664,272 +1905,12 @@ uint8 tmpBuf[50]={0};
 		}
 	}
 	*fNext	= 0;
-	return FALSE;	
+	return FALSE;
 }
 
+#if 0
 static BOOL _meterSecrect(TMasterFramePara *pFramePara,TGetPara *pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLen)
 {
-TMGDW698 *pApp=(TMGDW698 *)pFramePara->App;
-
-	switch(pApp->secStep)
-	{
-	case 0:	//安全准备
-		{
-			uint8 byI = 0;
-			uint16 wMPNo = 0;
-			OOP_ENCRYPTRES_T cfgResult={0};
-			uint32 _easmOADs[]={0x40020200,0xF1000200,0xF1001300,0xF1001400};
-			pApp->tMeterPara.secMeterKey.nNum = Meter_EnSec_Data(pFramePara->secKey.value,
-			pFramePara->secKey.nNum,pApp->tMeterPara.secMeterKey.value);
-			if( DB_Read_Normal(pFramePara->planID,0x60200200,&cfgResult,sizeof(OOP_ENCRYPTRES_T)) )
-			{
-				memcpy(cfgResult.ms.addr[cfgResult.ms.nNum++].nValue,pSa->addr,6);
-				if(cfgResult.ms.nNum<=cfgResult.nMetTotal)
-					DB_Write_Normal(pFramePara->planID,0x60200200,&cfgResult,sizeof(OOP_ENCRYPTRES_T));
-			}
-			if(TSA2MPSeqNo(pSa,0,&wMPNo) )
-			{
-				OOP_METER_T tpara;
-				if( !GetMeterCfg(pSa,&tpara) )
-				{
-					pApp->secStep = 0;
-					return FALSE;
-				}
-				for(byI=0;byI<tpara.annex.nNum;byI++)
-				{
-					if( tpara.annex.annexObj[byI].oad.value==0x40360200  )
-					{
-						pApp->tMeterPara.meterType = MW(tpara.annex.annexObj[byI].value[1],tpara.annex.annexObj[byI].value[2]);
-						break;
-					}
-				}
-			}
-			pPara->byType	= 2;
-			pPara->bUseSafeMode = FALSE;
-			for(byI=0;byI<ArraySize(_easmOADs);byI++)
-			{
-				pPara->wNum++;
-				pPara->wBufLen+= gdw698buf_OAD(&pPara->pTxBuff[pPara->wBufLen],&_easmOADs[byI],TD21);
-			}
-			*pwFrameLen	= TxFm698Read(pSa,pPara,pFramePara->bAddPrefix,pBuf);
-			if(pApp->tMeterPara.meterType<=255)
-				pApp->secStep = 3;
-			else
-				pApp->secStep++;
-			return TRUE;
-		}
-		break;
-	case 1: //安全认证请求
-		{
-			uint8 cRanA[32];
-			TESAM_GetRandom(cRanA,8);
-			pFramePara->txOads[0] = 0xF1000B00;
-			pPara->pTxBuff[pPara->wBufLen++] = 0; //ppid
-			pPara->bUseSafeMode = 0;
-			pPara->wBufLen += gdw698buf_OAD(&pPara->pTxBuff[pPara->wBufLen],&pFramePara->txOads[0],TD21);
-			pPara->pTxBuff[pPara->wBufLen++] = dt_Rand;
-			pPara->pTxBuff[pPara->wBufLen++] = 8;
-			memcpy(&pPara->pTxBuff[pPara->wBufLen],cRanA,8);
-			pPara->wBufLen += 8;
-			pPara->wNum = 1;
-			pPara->byType	= 1;
-			*pwFrameLen	= TxFm698Action(pSa,pPara,pBuf);
-			pApp->secStep++;
-			return TRUE;
-		}
-		break;
-	case 2: //安全认证
-		{
-			uint32 wNum = 0,i;
-			pFramePara->txOads[0] = 0xF1000C00;
-			pPara->pTxBuff[pPara->wBufLen++] = 0; //ppid
-			pPara->bUseSafeMode = 0;
-			pPara->wBufLen += gdw698buf_OAD(&pPara->pTxBuff[pPara->wBufLen],&pFramePara->txOads[0],TD21);
-			pPara->pTxBuff[pPara->wBufLen++] = dt_octet_str;
-			//if(pApp->tMeterPara.)
-				wNum = Meter_auth(pApp->tMeterPara.meterNo,8,pApp->tMeterPara.rand2,8,&pPara->pTxBuff[pPara->wBufLen+1]);
-			//else
-				for(i=0;i<wNum/2;i++)
-					pPara->pTxBuff[pPara->wBufLen+1+i] ^= pPara->pTxBuff[pPara->wBufLen+1+i+8];
-			//	wNum = Meter_auth(pApp->tMeterPara.esamNo,8,pApp->tMeterPara.rand2,8,&pPara->pTxBuff[pPara->wBufLen+1]);
-			pPara->pTxBuff[pPara->wBufLen++] = (uint8)wNum/2;
-			pPara->wBufLen += (uint8)wNum;
-			pPara->wNum = 1;
-			pPara->byType	= 1;
-			*pwFrameLen	= TxFm698Action(pSa,pPara,pBuf);
-			pApp->secStep++;
-			return TRUE;
-		}
-	    break;
-	case 3: //会话协商
-		{
-			uint32 dwNum = 0;
-			uint8 RxSecBuf[512];
-			dwNum = Meter_SessionSet(&pApp->tMeterPara.secMeterKey,pApp->tMeterPara.dwSessionNum,pApp->tMeterPara.meterType,RxSecBuf);
-			//SID+EnData+MAC
-			if(dwNum<10)
-			{//02 00 00 0c 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 1b 08 1b 01 10 00 00 00 07 08 02 20 ab 1e 2b 87 d9 7f 72 41 81 fa 40 c7 80 e3 09 9b 0b b3 04 74 71 78 1f c4 d6 6d f8 69 25 f6 ec e5 04 05 cc 0b 25 00
-				Trace(" Meter_SessionSet Failed ");
-				pApp->secStep = 0;
-				return FALSE;
-			}
-			//.TraceHex("Meter_SessionSet:",RxSecBuf,dwNum);
-			dwNum = dwNum-4;
-			pPara->wBufLen	+= (uint16)gdw698Buf_Num(&pPara->pTxBuff[pPara->wBufLen],&dwNum,TD21);
- 			memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[0],dwNum);
-			pPara->wBufLen += dwNum;
-			pPara->pTxBuff[pPara->wBufLen++] = 4;
-			memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[dwNum],4);
-			pPara->wBufLen += 4;
-			pPara->byType	= 1;
- 			*pwFrameLen	= TxFm698Session(pSa,pPara,pBuf);
-			pApp->secStep++;
-			return TRUE;
-		}
-	    break;
-	case 4: //业务处理
-		{
-			uint32 dwNum = 0,dwTmp;
-			uint8 RxSecBuf[512];
-			pPara->wBufLen = 0;
-		//	printf("bySessionStatus = %d %d %d \n",pApp->tMeterPara.bySessionStatus,
-		//		pApp->tMeterPara.secMeterKey.nNum,pFramePara->bySecType);
-			if(!pApp->tMeterPara.bySessionStatus)
-			{
-				pApp->secStep = 0;
-                return FALSE;
-			}
-			if(pFramePara->bySecType==1) //校时
-			{
-				//DATETIME_S dtTime;
-				TTime ttime;
-				uint8 Buf[7],len=0;
-				GetTime(&ttime);
-				Buf[len++] = ttime.wYear/256;
-				Buf[len++] = ttime.wYear%256;
-				Buf[len++] = ttime.Mon;
-				Buf[len++] = ttime.Day;
-				//Buf[len++] = GetWeek(&ttime);
-				Buf[len++] = ttime.Hour;
-				Buf[len++] = ttime.Min;
-				Buf[len++] = ttime.Sec;
-				//DATETIME_S_Time(&dtTime,&ttime,TD21);
-				pApp->tMeterPara.secMeterData.nNum = Meter_EnSec_Data(pFramePara->encryptData.apdu.value,pFramePara->encryptData.apdu.nNum,pApp->tMeterPara.secMeterData.value);
-				dwNum = Meter_JustTimeData(&pApp->tMeterPara.secMeterKey,Buf,&pApp->tMeterPara.secMeterData,RxSecBuf);
-						
-				if(pApp->tMeterPara.meterType>=0x100)
-				{	
-					if(dwNum<=10)
-					{
-						pApp->secStep = 0;
-						return FALSE;
-					}	
-					dwTmp = dwNum-10;
-					pPara->wBufLen	+= (uint16)gdw698Buf_Num(&pPara->pTxBuff[pPara->wBufLen],&dwTmp,TD21);
-					memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[6],dwNum-10);
-					pPara->wBufLen += dwNum-10;
-					pPara->pTxBuff[pPara->wBufLen++] = 0; //SID_MAC
-					memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[0],4);
-					pPara->wBufLen += 4;
-					pPara->pTxBuff[pPara->wBufLen++] = 8;
-					pPara->pTxBuff[pPara->wBufLen++] = dwNum/256;
-					pPara->pTxBuff[pPara->wBufLen++] = dwNum%256;
-					memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[0],6);
-					pPara->wBufLen += 6;
-					pPara->pTxBuff[pPara->wBufLen++] = 4;
-					memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[dwNum-4],4);
-					pPara->wBufLen += 4;
-				}
-				else
-				{		
-					if(dwNum<=6)
-					{
-						pApp->secStep = 0;
-						return FALSE;
-					}	
-					dwTmp = dwNum-6;
-					pPara->wBufLen	+= (uint16)gdw698Buf_Num(&pPara->pTxBuff[pPara->wBufLen],&dwTmp,TD21);
-					memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[6],dwTmp);
-					pPara->wBufLen += dwTmp;
-					pPara->pTxBuff[pPara->wBufLen++] = 3;
-					memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[0],4);
-					pPara->wBufLen += 4;
-					pPara->pTxBuff[pPara->wBufLen++] = 2;
-					memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[4],2);
-					pPara->wBufLen += 2;					
-				}			
-			}
-			else if(pFramePara->bySecType==2/*pApp->tMeterPara.meterType<0x100*/)
-			{
-				pApp->tMeterPara.secMeterData.nNum = Meter_EnSec_Data(pFramePara->encryptData.param.value,pFramePara->encryptData.param.nNum,pApp->tMeterPara.secMeterData.value);
-				dwNum = Meter_SecPara1(&pApp->tMeterPara.secMeterKey,&pApp->tMeterPara.secMeterData,RxSecBuf);
-				pApp->tMeterPara.secMeterData.nNum = Meter_EnSec_Data(pFramePara->encryptData.apdu.value,pFramePara->encryptData.apdu.nNum,pApp->tMeterPara.secMeterData.value);
-				dwNum = Meter_SecPara2(&pApp->tMeterPara.secMeterKey,&pApp->tMeterPara.secMeterData,RxSecBuf,dwNum,RxSecBuf);
-				if(dwNum<=10)
-				{
-					pApp->secStep = 0;
-					return FALSE;
-				}
-				dwTmp = dwNum-10;
-				pPara->wBufLen	+= (uint16)gdw698Buf_Num(&pPara->pTxBuff[pPara->wBufLen],&dwTmp,TD21);
-				memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[6],dwNum-10);
-				pPara->wBufLen += dwNum-10;
-				pPara->pTxBuff[pPara->wBufLen++] = 0; //SID_MAC
-				memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[0],4);
-				pPara->wBufLen += 4;
-				if(pApp->tMeterPara.meterType>=0x100)
-				{	
-					pPara->pTxBuff[pPara->wBufLen++] = 8;
-					pPara->pTxBuff[pPara->wBufLen++] = dwNum/256;
-					pPara->pTxBuff[pPara->wBufLen++] = dwNum%256;
-					memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[0],6);
-					pPara->wBufLen += 6;				
-				}
-				else
-				{
-					pPara->pTxBuff[pPara->wBufLen++] = 2;
-					memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[4],2);
-					pPara->wBufLen += 2;					
-				}
-				pPara->pTxBuff[pPara->wBufLen++] = 4;
-				memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[dwNum-4],4);
-				pPara->wBufLen += 4;
-			}
-			else if(pFramePara->bySecType==0) //升级无任务
-			{
-				pApp->tMeterPara.secMeterData.nNum = Meter_EnSec_Data(pFramePara->encryptData.apdu.value,pFramePara->encryptData.apdu.nNum,pApp->tMeterPara.secMeterData.value);
-				dwNum = Meter_SecPara0(&pApp->tMeterPara.secMeterKey,&pApp->tMeterPara.secMeterData,RxSecBuf);
-				if(dwNum<=10)
-				{
-					pApp->secStep = 0;
-					return FALSE;
-				}
-				dwTmp = dwNum-10;
-				pPara->wBufLen	+= (uint16)gdw698Buf_Num(&pPara->pTxBuff[pPara->wBufLen],&dwTmp,TD21);
-				memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[6],dwNum-10);
-				pPara->wBufLen += dwNum-10;
-				pPara->pTxBuff[pPara->wBufLen++] = 0; //SID_MAC
-				memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[0],4);
-				pPara->wBufLen += 4;
-				pPara->pTxBuff[pPara->wBufLen++] = 8;
-				pPara->pTxBuff[pPara->wBufLen++] = dwNum/256;
-				pPara->pTxBuff[pPara->wBufLen++] = dwNum%256;
-				memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[0],6);
-				pPara->wBufLen += 6;				
-				pPara->pTxBuff[pPara->wBufLen++] = 4;
-				memcpy(&pPara->pTxBuff[pPara->wBufLen],&RxSecBuf[dwNum-4],4);
-				pPara->wBufLen += 4;
-			}
-			pPara->byType	= 1;
-			*pwFrameLen	= TxFm698Secuity(pSa,pPara,pBuf);
-		}
-		pApp->secStep++;
-		return TRUE;
-	default:
-		pApp->secStep = 0;
-		break;
-	}
-	pApp->secStep = 0;
 	return FALSE;
 }
 
@@ -1951,6 +1932,7 @@ uint8 hboi = (hoi>>4);
 		return TRUE;
 	return FALSE;
 }
+#endif
 
 static BOOL gdw698M_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLen,uint32 *fNext)
 {
@@ -1968,21 +1950,27 @@ uint8 byclass=1;
 uint32 oad;
 BOOL bfind2021 = FALSE;
 
+    if(pFramePara->realTxOadNum >= pFramePara->oadNum)
+       _Sch698Init(pFramePara);
+	if(pFramePara->oadNum == 0)
+		return FALSE;
+
 	if(pFramePara->byMaxFrame == 0)
 		pFramePara->byMaxFrame	= 1;
-	if(pFramePara->wMaxFrameLen<160)
+	if(pFramePara->wMaxFrameLen < 160)
 		pFramePara->wMaxFrameLen = 160;
-	pFramePara->realTxOadNum	= 0;
+	//pFramePara->realTxOadNum	= 0;
 	pApp->byReqNext	= 0;
 	pApp->framingType	= 0;
 	*fNext	= (uint32)gdw698M_TxNext;
-	getRandom(pApp->Rand);	
+	getRandom(pApp->Rand);
 	*pwFrameLen	= 0;
 	Para.pTxBuff= Buf;
 	Para.wBufLen = 0;
 	Para.wNum = 0;
+#if 0
 	if(pFramePara->dwMainOad == 0xDF620304)
-	{
+	{//点名上报
 		Para.pTxBuff[Para.wBufLen++] = 0;//piid
 		Para.wBufLen+= gdw698buf_OAD(&Para.pTxBuff[Para.wBufLen],&pFramePara->txOads[0],TD21);
 		Para.pTxBuff[Para.wBufLen++] = dt_unsigned;
@@ -1997,7 +1985,7 @@ BOOL bfind2021 = FALSE;
 	{
 		return _meterSecrect(pFramePara,&Para,pSa,pBuf,pwFrameLen);
 	}
-
+#endif
 	if(TSA2MPSeqNo(pSa,0,&wMPNo))
 	{
 		if(IsUseSafeMode(wMPNo))
@@ -2005,16 +1993,20 @@ BOOL bfind2021 = FALSE;
 			Para.bUseSafeMode	= TRUE;
 		}
 	}
+#if 1
+	pApp->SafeModeStep = 0xA5;
+#endif
+
 	if(pApp->SafeModeStep != 0xA5)
 	{//请求安全模式
 		if(TSA2MPSeqNo(pSa,0,&wMPNo) )
-		{			
+		{
 			if((!SafeModeIsInit(wMPNo))
 				&&(pFramePara->byPlainText != 0x5A))
 			{//快速抄读,不抄表号,适应台体分钟采集(第718项)
 				Para.byType	= 2;
 				Para.bUseSafeMode	= FALSE;
-				if(GetUserType() == MAR_HEI_LONG_JIANG)
+				if(MUSER == MAR_HEI_LONG_JIANG)
 				{
 					for(byI=0;byI<ArraySize(_safeOADS_special);byI++)
 					{
@@ -2042,8 +2034,8 @@ BOOL bfind2021 = FALSE;
 		if(pFramePara->wReqType == 0)
 		{
 			if(pFramePara->byStep == 0)
- 			{
- 				if(pFramePara->byIncEventCount == pFramePara->byIncEventNum && pFramePara->byIncEventCount==0 )
+			{
+				if(pFramePara->byIncEventCount == pFramePara->byIncEventNum && pFramePara->byIncEventCount==0 )
 				{
 					dwTmp	= 0x33200200;
 					Para.wBufLen+= gdw698buf_OAD(&Para.pTxBuff[Para.wBufLen],&dwTmp,TD21);
@@ -2051,25 +2043,25 @@ BOOL bfind2021 = FALSE;
 					Para.byType		= 1;
 					Para.bUseSafeMode = TRUE;
 					*pwFrameLen	= TxFm698Read(pSa,&Para,pFramePara->bAddPrefix,pBuf);
- 					pFramePara->byStep++;
+					pFramePara->byStep++;
 					return TRUE;
 				}
 				pFramePara->realTxOadNum = 0;
- 				pFramePara->byStep++;
- 			}
+				pFramePara->byStep++;
+			}
 			else if(pFramePara->byStep == 0x80)
- 			{
+			{
 				pFramePara->byIncEventCount	= 0;
-				pFramePara->byIncEventNum	= 0;	
- 				dwTmp	= 0x33200200;
+				pFramePara->byIncEventNum	= 0;
+				dwTmp	= 0x33200200;
 				Para.wBufLen+= gdw698buf_OAD(&Para.pTxBuff[Para.wBufLen],&dwTmp,TD21);
 				Para.wNum++;
 				Para.byType		= 1;
 				Para.bUseSafeMode = TRUE;
 				*pwFrameLen	= TxFm698Read(pSa,&Para,pFramePara->bAddPrefix,pBuf);
- 				pFramePara->byStep++;
-				return TRUE;				
- 			}			
+				pFramePara->byStep++;
+				return TRUE;
+			}
 			if(pFramePara->byIncEventCount < pFramePara->byIncEventNum)
 			{//召唤事件
 				Para.wBufLen+= gdw698buf_OAD(&Para.pTxBuff[Para.wBufLen],&pFramePara->incOadds[pFramePara->byIncEventCount],TD21);
@@ -2121,59 +2113,21 @@ BOOL bfind2021 = FALSE;
 	}
 	//.pApp->SafeModeStep = 0xFF;
 	if(pFramePara->dwMainOad == 0)
-	{//实时数据	(对电能\电压\电流召总不回则召分相)
-		BOOL bunsafe = FALSE;
+	{//实时数据
 		memcpy(Para.Rand,pApp->Rand,16);
 		for(byI=0;byI<pFramePara->oadNum;byI++)
 		{
 			if(!oi2class(HIWORD(pFramePara->txOads[byI]),&byclass))
 				byclass	= 0;
-			if(Para.wNum)
-			{
-				if(_UnSafe_Oad(pFramePara->txOads[byI]))
-				{//当前为明文OAD
-					if(!bunsafe)
-						break;
-				}
-				else
-				{
-					if(bunsafe)
-						break;
-				}
-			}
-			else
-			{//第一个oad
-				if(_UnSafe_Oad(pFramePara->txOads[byI]))
-				{
-					bunsafe = TRUE;
-					Para.bUseSafeMode	= FALSE;
-				}
-			}
-			if(LLBYTE(pFramePara->txOads[byI]) && ((uint8)(byclass-1) < 5))//数据库支持转换的5种类型
-			{
-				oad = pFramePara->txOads[byI]&0xFFFFFF00;
-				for(byJ=0;byJ<byI;byJ++)
-				{
-					if((pFramePara->txOads[byJ]&0xFFFFFF00) == oad)
-						break;
-				}
-				wMaxOADLen += get_max_OAD_reponse_len(oad);
-				if(wMaxOADLen > pFramePara->wMaxFrameLen)
-					break;
-				if(byJ >= byI)
-				{
-					Para.wBufLen+= gdw698buf_OAD(&Para.pTxBuff[Para.wBufLen],&oad,TD21);
-					Para.wNum++;
-				}	
-			}
-			else
+
+			//	Para.bUseSafeMode	= FALSE;
 			{
 				wMaxOADLen += get_max_OAD_reponse_len(pFramePara->txOads[byI]);
 				if(wMaxOADLen > pFramePara->wMaxFrameLen)
 					break;
 				Para.wBufLen+= gdw698buf_OAD(&Para.pTxBuff[Para.wBufLen],&pFramePara->txOads[byI],TD21);
 				Para.wNum++;
-			}				
+			}
 			pFramePara->realTxOadNum++;
 		}
 		if(Para.wNum)
@@ -2212,7 +2166,7 @@ BOOL bfind2021 = FALSE;
 			}
 			else
 				Sec2Time(pFramePara->dwDataReqTime-dwInterval,&oldtTime);
-			
+
 			Sec2Time(pFramePara->dwDataReqTime,&tTime);
 			rsdd.sel2.from.type	= dt_datetime_s;
 			DATETIME_S_Time(&rsdd.sel2.from.tmVal,&oldtTime,TD21);
@@ -2234,7 +2188,8 @@ BOOL bfind2021 = FALSE;
 		Para.wNum	= 1;
 		Para.byType	= 3;
 		*pwFrameLen	= TxFm698Read(pSa,&Para,pFramePara->bAddPrefix,pBuf);
-		pFramePara->realTxOadNum	= 1;
+		//pFramePara->realTxOadNum	= 1;
+		pFramePara->realTxOadNum++;
 	}
 	else //.if((pFramePara->dwMainOad == 0x5002)||(pFramePara->dwMainOad == 0x5003))
 	{//分钟冻结、小时冻结
@@ -2261,14 +2216,14 @@ BOOL bfind2021 = FALSE;
 				Sec2Time(pFramePara->dwDataSaveTime+60,&tTime);
 			else if(((pFramePara->dwDataReqTime/60/1440)*1440-(pFramePara->dwDataSaveTime/60/1440)*1440)==1440 )//针对存储时标为上日0点0分的情形,应该采集当日0点0分
 				Min2Time((pFramePara->dwDataReqTime/60),&tTime);
-			else	
+			else
 				Min2Time((pFramePara->dwDataSaveTime/60),&tTime);
 			if(pFramePara->dwMainOad==0x50060200)
 			{
 				tTime.Day = 1;
 				tTime.Hour = 0;
 			}
-				//.Min2Time(((pFramePara->dwDataSaveTime/60)/1440)*1440,&tTime);
+			//.Min2Time(((pFramePara->dwDataSaveTime/60)/1440)*1440,&tTime);
 			rsdd.sel1.oad.value		= 0x20210200;	//冻结时间
 			rsdd.sel1.value.type	= dt_datetime_s;
 			DATETIME_S_Time(&rsdd.sel1.value.tmVal,&tTime,TD21);
@@ -2308,12 +2263,12 @@ BOOL bfind2021 = FALSE;
 		case 0://马玉可
 			if(pFramePara->byReal_Frz)
 				break;
-		default:			
+		default:
 			Trace("选择方法[%d]错误!!!",pFramePara->recdRow.choice);
 			return FALSE;
 		}
 		if(pFramePara->byReal_Frz)
-		{			
+		{
 			for(byI=0;byI<pFramePara->oadNum;byI++)
 			{
 				wMaxOADLen += get_max_OAD_reponse_len(pFramePara->txOads[byI]);
@@ -2323,7 +2278,7 @@ BOOL bfind2021 = FALSE;
 				{
 					Para.wBufLen+= gdw698buf_OAD(&Para.pTxBuff[Para.wBufLen],&pFramePara->txOads[byI],TD21);
 					Para.wNum++;
-				}				
+				}
 				pFramePara->realTxOadNum++;
 			}
 			if(Para.wNum)
@@ -2382,14 +2337,14 @@ BOOL bfind2021 = FALSE;
 						break;
 					Para.pTxBuff[dwNumPos]++;
 					Para.pTxBuff[Para.wBufLen++]	= 0;
-					Para.wBufLen	+= gdw698buf_OAD(&Para.pTxBuff[Para.wBufLen],&pFramePara->txOads[byI],TD21);	
+					Para.wBufLen	+= gdw698buf_OAD(&Para.pTxBuff[Para.wBufLen],&pFramePara->txOads[byI],TD21);
 				}
 				if(pFramePara->txOads[byI]==0x20210200)
 					bfind2021 = TRUE;
 				pFramePara->realTxOadNum++;
 			}
 			if((pFramePara->dwMainOad==0x50020200) || (pFramePara->dwMainOad==0x50030200) || (pFramePara->dwMainOad==0x50040200)||
-			   (pFramePara->dwMainOad==0x50050200) || (pFramePara->dwMainOad==0x50060200))
+				(pFramePara->dwMainOad==0x50050200) || (pFramePara->dwMainOad==0x50060200))
 			{//默认增加20210200
 				if(!bfind2021)
 				{
@@ -2425,6 +2380,7 @@ TMGyInfo *pGyInfo=(TMGyInfo *)hPara;
 	pGyInfo->fRxMonitor	= (FV_HHH)gdw698M_RxMonitor;
 	pGyInfo->fSearchOneFrame = (FD_DBHDH)gdw698_SearchOneFrame;
 	pGyInfo->fTxMonitor	= (FB_HHHHH)gdw698M_TxMonitor;
+	pGyInfo->fInitCJFlag = (FV_BHHB)mdlt698_init_flag;
 }
 
 void Tx_Search_698(TCommIO *pTx,uint8 *pAddr)
@@ -2444,4 +2400,4 @@ uint8 TxBuf[100];
 	pTx->WritePtr	= pTx->ReadPtr	= 0;
 	pTx->WritePtr	= TxFm698Read(&sa,&para,TRUE,pTx->Buf);
 }
-#endif
+//#endif

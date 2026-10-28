@@ -32,8 +32,8 @@ static const WIN_STRUCT g_wsDMAttrFunc[] =
 	{CT_STATIC, 10|PS_ROW_CENT,0,0, "月属性:", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,10,9,10, NULL,	NULL, OnDMAttrSet, NULL, 0},
 	
-	{CT_BTN_OK,	13,PS_WIN_LEFT|4,6, "设置", NULL, OnBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,	13,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN_OK,	13,PS_WIN_LEFT|6,6, "设置", NULL, OnBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,	13,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static void OnDMAttrSet(HPARA hObj)

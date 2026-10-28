@@ -75,9 +75,9 @@ const TSize_dataset  csg_afnd_size_dataset[]={
 	{0xE1008032,0xE1008032,0,'D',MTP_NUL,sizeof(T3Bytes)},                           //日 线损率
 	{0xE1008033,0xE1008033,0,'D',MTP_NUL,sizeof(T3Bytes) * 3},                       //日 ABC相线损率
 	{0xE1008034,0xE1008034,0,'D',MTP_NUL,sizeof(T3Bytes)},                           //分支日线损率
-	{0xE1008040,0xE1008040,0,'D',MTP_NUL,sizeof(TCSG_E1008040)},                     //日 断相数据
-	{0xE1008041,0xE1008041,0,'D',MTP_NUL,sizeof(TCSG_E1008041)},                     //日 失压数据
-	{0xE1008042,0xE1008042,0,'D',MTP_NUL,sizeof(TCSG_E1008042)},                     //日 失流数据
+	{0xE1008040,0xE1008040,0,'D',MTP_DX_STAT,sizeof(TCSG_E1008040)},                 //日 断相数据
+	{0xE1008041,0xE1008041,0,'D',MTP_SYL_STAT,sizeof(TCSG_E1008041)},                //日 失压数据
+	{0xE1008042,0xE1008042,0,'D',MTP_SYL_STAT,sizeof(TCSG_E1008042)},                //日 失流数据
 	{0xE1008043,0xE1008046,0,'D',MTP_PF_ZONE,sizeof(TCSG_E1008043)},                 //日 功率因数区段统计数据
 	{0xE1008047,0xE1008047,0,'D',MTP_NUL,sizeof(TCSG_E1008047)},                     //台区日负载率区段统计数据
 	{0xE1008048,0xE1008048,0,'D',MTP_NUL,sizeof(TCSG_E1008048)},                     //日电流负载率
@@ -103,6 +103,9 @@ const TSize_dataset  csg_afnd_size_dataset[]={
 	{0xE1008078,0xE1008078,0,'D',MTP_QUALITY_STAT,sizeof(TCSG_E1008078)},            //日 A 相电压短时中断事件统计数据
 	{0xE1008079,0xE1008079,0,'D',MTP_QUALITY_STAT,sizeof(TCSG_E1008079)},            //日 B 相电压短时中断事件统计数据
 	{0xE100807A,0xE100807A,0,'D',MTP_QUALITY_STAT,sizeof(TCSG_E100807A)},            //日 C 相电压短时中断事件统计数据
+
+	{0xE1008080,0xE1008080,0,'D',MTP_EC_DD,sizeof(TCSG_E1008080)},					 //日冻结电碳计量统计数据
+	{0x05E10401,0x05E10401,0,'D',MTP_EC_DD,sizeof(TCSG_05E10401)},					 //日冻结电碳计量统计数据-广东
 
 	{0xE1008100,0xE1008100,1,'D',MTP_DXB,sizeof(uint16)},
 	{0xE1008102,0xE1008115,1,'D',MTP_DXB,sizeof(uint16)},
@@ -199,6 +202,8 @@ const TSize_dataset  csg_afnd_size_dataset[]={
 	{0x056107FF,0x056107FF,0,'D',MTP_HDCI,sizeof(TCSG_HPCI) * OOP_FULL_RATES},      //日冻结第三象限无功电能数据块（精确）
 	{0x05610800,0x0561083F,1,'D',MTP_HDCI,sizeof(TCSG_HPCI)},
 	{0x056108FF,0x056108FF,0,'D',MTP_HDCI,sizeof(TCSG_HPCI) * OOP_FULL_RATES},      //日冻结第四象限无功电能数据块（精确）
+	{0x05E80001,0x05E80001,0,'D',MTP_LOADIDF,48},									//日冻结负荷辨识数据
+	{0xE000036F,0xE000036F,1,'D',MTP_LOADIDF,48},									//日冻结负荷辨识数据-GD
 	//C.4 测量点历史月数据
 	{0x00000001,0x00003F01,1,'M',MTP_MCI,sizeof(TCSG_NORMALCI)},
 	{0x0000FF01,0x0000FF01,0,'M',MTP_MCI,sizeof(TCSG_NORMALCI) * OOP_FULL_RATES},   //月冻结组合有功电能数据块
@@ -276,9 +281,9 @@ const TSize_dataset  csg_afnd_size_dataset[]={
 	{0xE100C031,0xE100C031,0,'M',MTP_GY,sizeof(T3Bytes)},                           //月 停电总时间
 	{0xE100C032,0xE100C032,0,'M',MTP_CI,sizeof(T3Bytes)},                           //月线损率
 	{0xE100C033,0xE100C033,0,'M',MTP_CI,sizeof(T3Bytes) * 3},                       //月线损率（分相）
-	{0xE100C040,0xE100C040,0,'M',MTP_CI,sizeof(TCSG_E100C040)},                     //月 断相数据
-	{0xE100C041,0xE100C041,0,'M',MTP_CI,sizeof(TCSG_E100C041)},                     //月 失压数据
-	{0xE100C042,0xE100C042,0,'M',MTP_CI,sizeof(TCSG_E100C042)},                     //月 失流数据
+	{0xE100C040,0xE100C040,0,'M',MTP_DX_STAT,sizeof(TCSG_E100C040)},                //月 断相数据
+	{0xE100C041,0xE100C041,0,'M',MTP_SYL_STAT,sizeof(TCSG_E100C041)},               //月 失压数据
+	{0xE100C042,0xE100C042,0,'M',MTP_SYL_STAT,sizeof(TCSG_E100C042)},               //月 失流数据
 	{0xE100C043,0xE100C046,0,'M',MTP_PF_ZONE,sizeof(TCSG_E100C043)},                //月 功率因数区段统计数据
 	{0xE100C050,0xE100C050,0,'M',MTP_CI,sizeof(uint8) * 4},                         //月 控制统计数据
 
@@ -438,6 +443,7 @@ const TSize_dataset  csg_afnd_size_dataset[]={
 	{0x06110DFF,0x06110DFF,0,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI) * 4},                 //组合有功费率5~8电能曲线数据块
 	{0x06110E01,0x06110E04,1,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI)},
 	{0x06110EFF,0x06110EFF,0,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI) * 4},                 //组合有功费率9~12电能曲线数据块
+	{0x05600001,0x05600001,0,'Q',MTP_AI_HN4,sizeof(TCSG_HPCI) * 4},					//周期精度电量
     //C.7 宽带载波模块负荷记录
     {0x06120101,0x06120103,1,'q',MTP_AI_VOL,sizeof(uint16)},
 	{0x061201FF,0x061201FF,0,'q',MTP_AI_VOL,sizeof(uint16) * 3},                    //电压数据块
@@ -456,8 +462,12 @@ const TSize_dataset  csg_afnd_size_dataset[]={
 	{0x06120801,0x06120802,1,'q',MTP_AI_XL ,sizeof(T3Bytes)},
 	{0x061208FF,0x061208FF,0,'q',MTP_AI_XL ,sizeof(T3Bytes) * 2},                   //当前需量数据块
     {0x06120900,0x06120900,0,'q',MTP_AI_I0 ,sizeof(T3Bytes)},                       //零线电流
-	{0x05040101,0x05040201,1,'Q',MTP_HOUR_DD,sizeof(TCSG_NORMALCI)},					//整点冻结正反向有功总电能
-	{0x0504FF01,0x0504FF01,0,'Q',MTP_HOUR_DD,sizeof(TCSG_NORMALCI) * 2},				//整点冻结数据块
+	{0x05040101,0x05040201,1,'Q',MTP_HOUR_DD,sizeof(TCSG_NORMALCI)},				//整点冻结正反向有功总电能
+	{0x0504FF01,0x0504FF01,0,'Q',MTP_HOUR_DD,sizeof(TCSG_NORMALCI) * 2},			//整点冻结数据块
+	{0xE1800060,0xE1800060,1,'q',MTP_MINCUR_STAT,sizeof(uint16)},					//本轮用时
+	{0x06E80101,0x06E80102,1,'Q',MTP_LOADIDF,48},									//小时冻结负荷辨识数据
+	{0xE0000367,0xE0000367,1,'Q',MTP_LOADIDF,48},									//小时冻结负荷辨识数据-GD
+	{0x06E80001,0x06E80002,1,'Q',MTP_GY,9},											//分钟冻结负荷辨识数据
 };
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : sys_afn0d_GetDataIdIndex
@@ -601,8 +611,47 @@ uint8 sys_GetBlockDataIdAndIndex(uint32 dataid,uint32 *poutid)
             *poutid = (dataid | 0x0000FF00);
 			idx = LHBYTE(dataid);
 			break;
+		case MTP_MINCUR_STAT:
+			*poutid = 0xE1800060;
+			idx = 0;
+			break;
+		case MTP_LOADIDF:
+			if (((dataid >= 0x06E80101) && (dataid <= 0x06E80102))
+				||(dataid == 0xE0000367))
+			{
+				*poutid = 0x06E80101;
+				idx = LLBYTE(dataid);
+				if (idx) {
+					idx -= 1;
+				}
+			}
+			else if (dataid == 0xE000036F)
+			{
+				*poutid = 0x05E80001;
+				idx = 0;
+			}
+			else
+				idx = 0;
+			break;
+		case MTP_GY:
+			if ((dataid >= 0x06E80001) && (dataid <= 0x06E80002))
+			{
+				*poutid = 0x06E80001;
+				idx = LLBYTE(dataid);
+				if (idx) {
+					idx -= 1;
+				}
+			}
+			else
+				idx = 0;
+			break;
 		default:
-			*poutid = (dataid | 0x000000FF);
+			if ((HHBYTE(dataid) == 0x08) && (HLBYTE(dataid) == 0x00))
+			{
+				*poutid = dataid;
+			}
+			else
+				*poutid = (dataid | 0x000000FF);
 			idx = LLBYTE(dataid);
 			break;
 		}
@@ -1197,18 +1246,7 @@ static uint16 csg_build_gybuf_freq_stat(DATA_SET_UNION *pdsu,uint8 *pOutData)
 	pOutData[len ++] = LLBYTE(ndata);
 	pOutData[len ++] = LHBYTE(ndata);
 
-	Sec2Time(pdsu->dfst.max_starttime,&tTime);			   //最高频率
-	pOutData[len ++]= Bin2Bcd(tTime.Min);
-	pOutData[len ++]= Bin2Bcd(tTime.Hour);
-	pOutData[len ++]= Bin2Bcd(tTime.Day);
-	pOutData[len ++]= Bin2Bcd(tTime.Mon);
-
-	ndata = pdsu->dfst.min_value;
-	ndata = DWBin2Bcd(ndata);                              //最高频率出现时间
-	pOutData[len ++] = LLBYTE(ndata);
-	pOutData[len ++] = LHBYTE(ndata);
-
-	Sec2Time(pdsu->dfst.min_starttime,&tTime);				//最低不平衡度出现时间
+	Sec2Time(pdsu->dfst.max_starttime,&tTime);			   //最高频率出现时间
 	pOutData[len ++]= Bin2Bcd(tTime.Min);
 	pOutData[len ++]= Bin2Bcd(tTime.Hour);
 	pOutData[len ++]= Bin2Bcd(tTime.Day);
@@ -1423,6 +1461,20 @@ static uint16 csg_build_gybuf_aber_stat_ex(DATA_SET_UNION *pdsu,uint8 *pOutData)
 	return len;
 }
 
+static uint16 csg_build_gybuf_min_stat(DATA_SET_UNION *pdsu,uint8 *pOutData)
+{
+	uint16 len = 0,wTmp;
+	
+	wTmp = WBin2Bcd(pdsu->dmst.cycle_duration);					//本轮用时
+	pOutData[len ++] = LOBYTE(wTmp);
+	pOutData[len ++] = HIBYTE(wTmp);
+	
+	if (!pdsu->dmst.validflag)
+		memset(pOutData,0xFF,len);
+	
+	return len;
+}
+
 static uint16 csg_build_gybuf_quality_stat(DATA_SET_UNION *pdsu,uint8 *pOutData)
 {
 	uint16 len = 0;
@@ -1453,6 +1505,175 @@ static uint16 csg_build_gybuf_quality_stat(DATA_SET_UNION *pdsu,uint8 *pOutData)
 
 	return len;
 }
+
+static uint16 csg_build_gybuf_dx_stat(DATA_SET_UNION *pdsu,uint8 *pOutData)
+{
+	uint8 i;
+	uint16 len = 0;
+	uint32 dwTmp;
+	TTime tTime;
+
+	for(i=0;i<4;i++)
+	{
+		dwTmp = DWBin2Bcd(pdsu->ddx.count[i]);	
+		pOutData[len ++] = LLBYTE(dwTmp);
+		pOutData[len ++] = LHBYTE(dwTmp);
+		pOutData[len ++] = HLBYTE(dwTmp);
+	}
+
+	for(i=0;i<4;i++)
+	{
+		dwTmp = DWBin2Bcd(pdsu->ddx.accTime[i]/60);	
+		pOutData[len ++] = LLBYTE(dwTmp);
+		pOutData[len ++] = LHBYTE(dwTmp);
+		pOutData[len ++] = HLBYTE(dwTmp);
+	}
+
+	for(i=0;i<4;i++)
+	{
+		Sec2Time(pdsu->ddx.sTime[i],&tTime);
+		pOutData[len ++]= Bin2Bcd(tTime.Sec);
+		pOutData[len ++]= Bin2Bcd(tTime.Min);
+		pOutData[len ++]= Bin2Bcd(tTime.Hour);
+		pOutData[len ++]= Bin2Bcd(tTime.Day);
+		pOutData[len ++]= Bin2Bcd(tTime.Mon);
+		pOutData[len ++]= Bin2Bcd((uint8)(tTime.wYear%100));
+	}
+
+	for(i=0;i<4;i++)
+	{
+		Sec2Time(pdsu->ddx.eTime[i],&tTime);
+		pOutData[len ++]= Bin2Bcd(tTime.Sec);
+		pOutData[len ++]= Bin2Bcd(tTime.Min);
+		pOutData[len ++]= Bin2Bcd(tTime.Hour);
+		pOutData[len ++]= Bin2Bcd(tTime.Day);
+		pOutData[len ++]= Bin2Bcd(tTime.Mon);
+		pOutData[len ++]= Bin2Bcd((uint8)(tTime.wYear%100));	
+	}
+	if (!pdsu->dquality.validflag)
+		memset(pOutData,0xFF,len);
+	
+	return len;
+}
+
+static uint16 csg_build_gybuf_syl_stat(DATA_SET_UNION *pdsu,uint8 *pOutData)
+{
+	uint8 i;
+	uint16 len = 0;
+	uint32 dwTmp;
+	
+	for(i=0;i<4;i++)
+	{
+		dwTmp = DWBin2Bcd(pdsu->dsyl.count[i]);	
+		pOutData[len ++] = LLBYTE(dwTmp);
+		pOutData[len ++] = LHBYTE(dwTmp);
+		pOutData[len ++] = HLBYTE(dwTmp);
+	}
+	
+	for(i=0;i<4;i++)
+	{
+		dwTmp = DWBin2Bcd(pdsu->dsyl.accTime[i]/60);	
+		pOutData[len ++] = LLBYTE(dwTmp);
+		pOutData[len ++] = LHBYTE(dwTmp);
+		pOutData[len ++] = HLBYTE(dwTmp);
+	}
+	
+	for(i=0;i<4;i++)
+	{
+		dwTmp = DWBin2Bcd(pdsu->dsyl.accEnergy[i]);	
+		pOutData[len ++] = LLBYTE(dwTmp);
+		pOutData[len ++] = LHBYTE(dwTmp);
+		pOutData[len ++] = HLBYTE(dwTmp);
+		pOutData[len ++] = HHBYTE(dwTmp);
+	}
+	if (!pdsu->dquality.validflag)
+		memset(pOutData,0xFF,len);
+	
+	return len;
+}
+
+static uint16 csg_build_gybuf_EC_DayDD(DATA_SET_UNION* pdsu, uint8* pOutData)
+{
+	uint16 len = 0;
+	uint32 dwTmp;
+	uint64 nData64;
+	TTime tTime = { 0 };
+
+#if(MUSER != MAR_GUANG_DONG)
+	pOutData[len++] = Bin2Bcd(pdsu->dECdd.byLen);		//数据块长度
+#endif
+
+	Min2Time(pdsu->dECdd.dwTime, &tTime);				//日冻结时间
+	pOutData[len++] = Bin2Bcd(tTime.Min);
+	pOutData[len++] = Bin2Bcd(tTime.Hour);
+	pOutData[len++] = Bin2Bcd(tTime.Day);
+	pOutData[len++] = Bin2Bcd(tTime.Mon);
+	pOutData[len++] = Bin2Bcd((uint8)(tTime.wYear % 100));
+
+	nData64 = DL64Bin2Bcd(pdsu->dECdd.EC_Quantity);		//日冻结电碳量
+	pOutData[len++] = LLBYTE(nData64);
+	pOutData[len++] = LHBYTE(nData64);
+	pOutData[len++] = HLBYTE(nData64);
+	pOutData[len++] = HHBYTE(nData64);
+	pOutData[len++] = (uint8)(nData64 >> 32);
+
+	dwTmp = DWBin2Bcd(pdsu->dECdd.EC_Factor);			//日冻结电碳因子
+	pOutData[len++] = LLBYTE(dwTmp);
+	pOutData[len++] = LHBYTE(dwTmp);
+	pOutData[len++] = HLBYTE(dwTmp);
+
+	nData64 = DL64Bin2Bcd(pdsu->dECdd.EC_DD);			//日冻结正向有功电能
+	pOutData[len++] = LLBYTE(nData64);
+	pOutData[len++] = LHBYTE(nData64);
+	pOutData[len++] = HLBYTE(nData64);
+	pOutData[len++] = HHBYTE(nData64);
+	pOutData[len++] = (uint8)(nData64 >> 32);
+
+	if (!pdsu->dECdd.validflag)
+		memset(pOutData, 0xFF, len);
+
+	return len;
+}
+
+static uint16 csg_build_gybuf_LoadIDF(DATA_SET_UNION* pdsu, uint8* pOutData)
+{
+	uint8 byI;
+	uint16 len = 0;
+	uint16 wTmp;
+	uint32 dwTmp;
+	TTime tTime = { 0 };
+
+	//pOutData[len++] = Bin2Bcd(pdsu->dLoadIDF.byLen);				//数据块长度
+	pOutData[len++] = pdsu->dLoadIDF.byLen;							//数据块长度
+
+	Min2Time(pdsu->dLoadIDF.dwTime, &tTime);						//冻结时间
+	pOutData[len++] = Bin2Bcd(tTime.Min);
+	pOutData[len++] = Bin2Bcd(tTime.Hour);
+	pOutData[len++] = Bin2Bcd(tTime.Day);
+	pOutData[len++] = Bin2Bcd(tTime.Mon);
+	pOutData[len++] = Bin2Bcd((uint8)(tTime.wYear % 100));
+
+	for (byI = 0; byI < 6; byI++)
+	{
+		pOutData[len++] = pdsu->dLoadIDF.data[byI].byType;				//电器类型
+
+		dwTmp = DWBin2Bcd(pdsu->dLoadIDF.data[byI].dwLoadData);			//用电量
+		pOutData[len++] = LLBYTE(dwTmp);
+		pOutData[len++] = LHBYTE(dwTmp);
+		pOutData[len++] = HLBYTE(dwTmp);
+		pOutData[len++] = HHBYTE(dwTmp);
+
+		wTmp = WBin2Bcd(pdsu->dLoadIDF.data[byI].wLoadTime);			//用电时间
+		pOutData[len++] = LOBYTE(wTmp);
+		pOutData[len++] = HIBYTE(wTmp);
+	}
+
+	if (!pdsu->dLoadIDF.validflag)
+		memset(pOutData, 0xFF, len);
+
+	return len;
+}
+
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : csg_structdata_2_gybuf
 //	函数功能 : 结构化数据转成上行规约格式
@@ -1467,7 +1688,7 @@ static uint16 csg_build_gybuf_quality_stat(DATA_SET_UNION *pdsu,uint8 *pOutData)
 uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA hData,uint8 *pOutData)
 {
 	DATA_SET_UNION *pdsu=(DATA_SET_UNION*)hData;
-	int i,j;
+	int i;
 	int32 lTmp;
 	uint32 ndata;
 	uint16 outlen = 0;
@@ -1477,6 +1698,9 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 	TTime ttime;
 	uint64 nData64;
 	int64  lData64;
+#ifdef	PV_CTRL
+	int j;
+#endif
 
 	switch(datatype)
 	{
@@ -1641,13 +1865,13 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 	case MTP_AI_CUR:
 	case MTP_RR_CUR:
 	case MTP_AI_I0:
-	case MTP_RR_I0:
+	case MTP_RR_IN:
 	case MTP_AI_XL:
 		if((datatype == MTP_AI_PWR) || (datatype == MTP_RR_PWR))
 			itemNum = 4;
 		else if((datatype == MTP_AI_CUR) || (datatype == MTP_RR_CUR))
 			itemNum = 3;
-		else if((datatype == MTP_AI_I0) || (datatype == MTP_RR_I0))
+		else if((datatype == MTP_AI_I0) || (datatype == MTP_RR_IN))
 			itemNum = 1;
 		else
 			itemNum = 2;
@@ -1657,7 +1881,7 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 				continue;
 			if(pdsu->dpt.validflag & (1<<i))
 			{
-				ndata =  Long2CSGSignBcd(pdsu->dpt.pwr_val[i],3,1);
+				ndata =  Long2CSGSignBcd(pdsu->dpt.pwr_val[i],3,1,TRUE);
 				pOutData[outlen++] = LLBYTE(ndata);
 				pOutData[outlen++] = LHBYTE(ndata);
 				pOutData[outlen++] = HLBYTE(ndata);
@@ -1691,7 +1915,7 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 				continue;
 			if(pdsu->dft.validflag & (1<<i))
 			{
-				ndata =  Long2CSGSignBcd(pdsu->dft.factor_val[i],2,1);
+				ndata =  Long2CSGSignBcd(pdsu->dft.factor_val[i],2,1,TRUE);
 				pOutData[outlen++] = LLBYTE(ndata);
 				pOutData[outlen++] = LHBYTE(ndata);
 			}
@@ -1709,7 +1933,7 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 				continue;
 			if(pdsu->dht.validflag & (1<<i))
 			{
-				ndata =  Long2CSGSignBcd(pdsu->dht.freq_val[i],2,1);
+				ndata =  Long2CSGSignBcd(pdsu->dht.freq_val[i],2,1,TRUE);
 				pOutData[outlen++] = LLBYTE(ndata);
 				pOutData[outlen++] = LHBYTE(ndata);
 			}
@@ -1813,15 +2037,17 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 			}
 		}
 		break;
-	case MTP_DXB:
-	case MTP_MXB:
-		for(i=0; i<21; i++)
+	case MTP_XB_ANG:
+		if(flag != 0xFFFFFF)
+			flag = (flag>>2);
+		for(i=0; i<20; i++)
 		{
 			if( !(flag & (1<<i)) )
 				continue;
 			if(pdsu->dxbt.validflag & (1<<i))
 			{
 				ndata = pdsu->dxbt.xbdata[i];
+				//				app_Trace("index %d value %d (%04X)",i,pdsu->dxbp.xbpdata[i],pdsu->dxbp.xbpdata[i]);
 				DataofDB2CSGBCD(sizeof(uint16),&pOutData[outlen],&ndata);
 				outlen += 2;
 			}
@@ -1829,6 +2055,60 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 			{
 				memset(&pOutData[outlen],0xFF,2);
 				outlen += 2;
+			}
+		}
+		break;
+	case MTP_DXB:
+	case MTP_MXB:
+		if(flag != 0xFFFFFF)
+		{
+			if((flag&BIT0)==0)
+				flag = (flag>>1);
+		}
+		for(i=0; i<21; i++)
+		{
+			if( !(flag & (1<<i)) )
+				continue;
+			if(pdsu->dxbt.validflag & (1<<i))
+			{
+				ndata = pdsu->dxbt.xbdata[i];
+//				app_Trace("index %d value %d (%04X)",i,pdsu->dxbp.xbpdata[i],pdsu->dxbp.xbpdata[i]);
+				DataofDB2CSGBCD(sizeof(uint16),&pOutData[outlen],&ndata);
+				outlen += 2;
+			}
+			else
+			{
+				memset(&pOutData[outlen],0xFF,2);
+				outlen += 2;
+			}
+		}
+		break;
+	case MTP_XB_PWR:
+		if(flag != 0xFFFFFF)
+		{
+			if(flag&BIT0)
+			{
+				flag = (flag>>1);
+				flag|= BIT0;
+			}
+			else
+				flag = (flag>>1);
+		}
+		for(i=0; i<21; i++)
+		{
+			if( !(flag & (1<<i)) )
+				continue;
+			if(pdsu->dxbp.validflag & (1<<i))
+			{
+				ndata =  Long2CSGSignBcd(pdsu->dxbp.xbpdata[i],3,1,TRUE);
+				pOutData[outlen++] = LLBYTE(ndata);
+				pOutData[outlen++] = LHBYTE(ndata);
+				pOutData[outlen++] = HLBYTE(ndata);
+			}
+			else
+			{
+				memset(&pOutData[outlen],0xFF,3);
+				outlen += 3;
 			}
 		}
 		break;
@@ -1895,6 +2175,15 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 	case MTP_QUALITY_STAT:
 		csg_build_gybuf_quality_stat(pdsu,pOutData);
 		break;
+	case MTP_DX_STAT:
+		csg_build_gybuf_dx_stat(pdsu,pOutData);
+		break;
+	case MTP_SYL_STAT:
+		csg_build_gybuf_syl_stat(pdsu,pOutData);
+		break;
+	case MTP_MINCUR_STAT:
+		csg_build_gybuf_min_stat(pdsu,pOutData);
+		break;
 	case MTP_GY:
 		if(pdsu->commont.valid)
 		{//
@@ -1949,7 +2238,7 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 					}
 					else
 					{
-						ndata =  Long2CSGSignBcd(pdsu->dct_gf.curr_val[i][j],3,1);
+						ndata =  Long2CSGSignBcd(pdsu->dct_gf.curr_val[i][j],3,1,TRUE);
 						pOutData[outlen++] = LLBYTE(ndata);
 						pOutData[outlen++] = LHBYTE(ndata);
 						pOutData[outlen++] = HLBYTE(ndata);
@@ -1981,7 +2270,7 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 					}
 					else
 					{
-						ndata =  Long2CSGSignBcd(pdsu->dpt_gf.pwr_val[i][j],4,1);
+						ndata =  Long2CSGSignBcd(pdsu->dpt_gf.pwr_val[i][j],4,1,TRUE);
 						pOutData[outlen++] = LLBYTE(ndata);
 						pOutData[outlen++] = LHBYTE(ndata);
 						pOutData[outlen++] = HLBYTE(ndata);
@@ -2014,7 +2303,7 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 					}
 					else
 					{
-						ndata =  Long2CSGSignBcd(pdsu->dft_gf.factor_val[i][j],2,1);
+						ndata =  Long2CSGSignBcd(pdsu->dft_gf.factor_val[i][j],2,1,TRUE);
 						pOutData[outlen++] = LLBYTE(ndata);
 						pOutData[outlen++] = LHBYTE(ndata);
 					}
@@ -2029,6 +2318,12 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 		}
 		break;
 #endif
+	case MTP_EC_DD:
+		csg_build_gybuf_EC_DayDD(pdsu, pOutData);
+		break;
+	case MTP_LOADIDF://负荷辨识
+		csg_build_gybuf_LoadIDF(pdsu, pOutData);
+		break;
 	}	
 	return outlen;
  }
@@ -2050,8 +2345,8 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
 		 {//全部采用下行报文
 			 SetAttachSize(pdsu->commont.len);
 		 }
-		 else if(unitLen!=0)
-		 {//只采用结构数量
+		 else if(unitLen != 0)
+		 {//只采用结构数量,len已做为基础长度，此处需要减掉
 			SetAttachSize(pdsu->commont.len-len);
 		 }
 	 }
@@ -2107,6 +2402,13 @@ static BOOL GetFrzData(char cType,uint8 datatype,uint16 dataLen,uint16 wMPNo,uin
 		}
 		else if(dwID == 0xE100806C) //日冻结时间（上行标识转成下行标识）
 			dwID = 0x05060001;
+		else if((HHBYTE(dwPoint)) == 0xE4)//分相冻结
+		{
+			if(wMPNo == 0)
+				dwID = MDW(0xE4,HLBYTE(dwPoint),0,0);//交采
+			else
+				dwID = MDW(0,HLBYTE(dwPoint),0,0);//组成下行分相存储标识
+		}
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		bRc = mpReadDData(wMPNo,datatype,pTQuery,dwID,(HPARA)&uDataSet);
 		csg_structdata_2_gybuf(datatype,idindex,bsign,(HPARA)&uDataSet,pData);
@@ -2133,6 +2435,10 @@ static BOOL GetFrzData(char cType,uint8 datatype,uint16 dataLen,uint16 wMPNo,uin
 		{//频率
 			//bRc =  mpReadHData(wMPNo,MTP_AI,pTQuery,29,(uint32 *)&nYC);
 		}
+		else if (dwID == 0x06E80102) //小时冻结负荷辨识数据
+			dwID = 0x06E80101;
+		else if (dwID == 0x06E80002) //分钟冻结负荷辨识数据
+			dwID = 0x06E80001;
 		if (bRc)
 		{
 // 			dwTmp = (uint32)(nYC/10);
@@ -2163,7 +2469,7 @@ static BOOL GetFrzData(char cType,uint8 datatype,uint16 dataLen,uint16 wMPNo,uin
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		bRc = mpReadCurvData(wMPNo,datatype,pTQuery,dwID,(HPARA)&uDataSet);
 		csg_structdata_2_gybuf(datatype,idindex,bsign,(HPARA)&uDataSet,pData);
-#ifdef FUNC_FLEXIBLE_CTRL
+#if defined(FUNC_FLEXIBLE_CTRL) || defined(FUNC_VPP)
 		csg_octstr_len(datatype,dataLen,(HPARA)&uDataSet);
 #endif
 		return bRc;
@@ -2223,6 +2529,17 @@ BOOL LoopGetDataByTime(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn,TCSG_DATA_SHELL_BAS
 				sys_GetBlockDataIdAndIndex(pLoopInfo->tmpDI,&dataId);
 				if(dataId == 0xE100806C) //日冻结时间
 					dataId = 0x05060001;
+				else if((HHBYTE(dataId)) == 0xE4)//分相冻结
+				{
+					if(pLoopInfo->pnArray[wPn] == 0)
+						dataId = MDW(0xE4,HLBYTE(dataId),0,0);//交采
+					else//电表
+						dataId = MDW(0,HLBYTE(dataId),0,0);//组成下行分相存储标识
+				}
+				else if (dataId == 0x06E80102) //小时冻结负荷辨识数据
+					dataId = 0x06E80101;
+				else if (dataId == 0x06E80002) //分钟冻结负荷辨识数据
+					dataId = 0x06E80001;
 				if(!cache_checkIn(pLoopInfo->pnArray[wPn],(uint8)pLoopInfo->at,dataId,dwSMins*60))
 				{//数据不在缓冲区内
 					readRecord(pLoopInfo->pnArray[wPn],dwSMins*60,dwEMins*60,(uint8)pLoopInfo->at,dataId,2,0);
@@ -2339,7 +2656,7 @@ TSize_dataset sds;
 		if(wPn == 0)
 		{
 			if(getAppInfo((uint8 *)p,0))
-				SetAttachSize(p->num*sizeof(TCSGAppInfo));
+				SetAttachSize(Bcd2Bin(p->num)*sizeof(TCSGAppInfo));
 			bRc = TRUE;
 		}
 	}

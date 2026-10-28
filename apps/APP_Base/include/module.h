@@ -2,7 +2,11 @@
 #define _SYSBASE_H_
 #include "app_config.h"
 
+#ifdef FUNC_LVTS
+#define MAX_MODULE_NUM	9	//模组个数
+#else
 #define MAX_MODULE_NUM	6	//模组个数
+#endif
 #define MAX_CHANNEL_NUM	6	//最大channel号
 
 enum _module_type{
@@ -91,8 +95,8 @@ typedef struct {
 //遥控模组
 typedef struct
 {
-	uint16	led;		//led灯
 	uint16	yk;			//遥控状态
+	uint16	led;		//led灯
 }TMYkSta;
 
 typedef struct {

@@ -135,7 +135,7 @@ TTime Time;
 
     GetFileFullName(FILE_MON_SYSDATA,iszName);
 	Min2Time(dwTimeNow,&Time);
-	Time.Mon--;
+	Time.Mon --;
 	if(Time.Mon == 0)
 	{
 		Time.Mon	= 12;
@@ -161,7 +161,7 @@ TTime Time;
 	FW.iszName	= iszName;
 	FW.ipvBuf	= pHMData;
 	FW.idwBufLen= sizeof(TSysMData);
-	FW.idwOffset= (Time.Mon-1)*sizeof(TSysMData);
+	FW.idwOffset= (uint32)((Time.Mon-1)*sizeof(TSysMData));
 	FileWrite(&FW);
 	pHisBuf->DataType	= 0xFF;
 	pHisBuf->byDevNo	= 0xFF;
@@ -305,7 +305,7 @@ TTime Time;
 **************************************************************/
 BOOL sys_ReadHisDStaMM(uint8 byType,TTime *pTime,uint32 dwNo,uint8 *pData)
 {
-uint32 dwTime=(Time2Min(pTime)/1440)*1440+1440;
+uint32 dwTime=(Time2Min(pTime)/1440)*1440;
 uint32 dwBlockLen=sizeof(TSysDData);
 uint32 dwOffset=((dwTime/1440)%DAYS_SAVE)*dwBlockLen;
 TSysData *p=pGetSysData();
@@ -375,18 +375,13 @@ uint32 dwRc;
 **************************************************************/
 BOOL sys_ReadDStaMM(uint8 byType,TTime *pTime,uint32 dwNo,uint8 *pData)
 {
-uint32 dwTime,dwInterval = 0;
+uint32 dwTime;
 TTime Time;
 
-#if(HIS_ST_SAVETIME == YES)
-	dwInterval = 1440;
-#endif
-	dwTime = Time2Min(pTime)-dwInterval;
+	dwTime = Time2Min(pTime);
 	Min2Time(dwTime,&Time);
 	return sys_ReadHisDStaMM(byType,&Time,dwNo,pData);
 }
-
-
 /**************************************************************
  *	函 数 名 : sys_ReadHisMStaMM
  *	函数功能 : 读月数据
@@ -428,8 +423,8 @@ uint32 dwRc;
 		FR.iszName	= iszName;
 		FR.ipvBuf	= pHMData;
 		FR.idwBufLen= dwBlockLen;
-		FR.idwOffset= (pTime->Mon-1)*dwBlockLen;
-		dwRc		= FileRead(&FR);
+		FR.idwOffset= (uint32)((pTime->Mon-1)*dwBlockLen);
+		dwRc = FileRead(&FR);
 		if(dwRc || (pHMData->dwTime != dwTime))
 		{
 			pHisBuf->DataType	= 0xFF;
@@ -477,15 +472,6 @@ BOOL sys_ReadMStaMM(uint8 byType,TTime *pTime,uint32 dwNo,uint8 *pData)
 TTime Time;
 
 	memcpy(&Time,pTime,sizeof(TTime));
-#if(HIS_ST_SAVETIME == YES)
-	if(Time.Mon == 1)
-	{
-		Time.Mon = 12;
-		Time.wYear -- ;
-	}
-	else
-		Time.Mon -- ;
-#endif
-	return sys_ReadHisMStaMM(byType,&Time,dwNo,pData); //..zsm 20160507
+	return sys_ReadHisMStaMM(byType,&Time,dwNo,pData);
 }
 

@@ -615,8 +615,8 @@ const WIN_STRUCT g_wsSCommEx[] =
 
 	{CT_PAGE,	0,0,0,   NULL,	 NULL,  NULL,  NULL, 0},
 
-	{CT_BTN_OK,	4,PS_WIN_LEFT|4,6, "设置",  NULL, OnBtnOkEx,  NULL, 0},
-	{CT_BTN_CANCEL,	4,PS_WIN_CENT|4,6, "取消", NULL,  NULL,  NULL, 0},
+	{CT_BTN_OK,	4,PS_WIN_LEFT|6,6, "设置",  NULL, OnBtnOkEx,  NULL, 0},
+	{CT_BTN_CANCEL,	4,PS_WIN_CENT|6,6, "取消", NULL,  NULL,  NULL, 0},
 };
 
 void Std_SetCommParaEx(HPARA hUser)

@@ -234,6 +234,14 @@ typedef struct	_DIE0000197{
 	uint8 szSysLogUsage[3];				//应用内存占用阈值
 }PACK TCSG_E0000197;
 
+#ifdef FUNC_CURDROP
+typedef struct	_DIE00001A0{
+	uint8	curRange;		    //阈值
+	uint8	curTime;		    //判断间隔
+	uint8   lastRange[3];		//上周期阈值
+}PACK TCSG_E00001A0;
+#endif
+
 typedef struct _DIEE0000200{
 	TCSG_DateTimeYMDHm	meterReadBaseTime;	//抄表基准时间
 	uint8 meterReadPeriodUnit;				//定时抄表周期单位
@@ -631,7 +639,7 @@ typedef uint8  TCSG_E0000E34;				//断线检测脉宽
 //测量点控制参数
 typedef struct _e0001100{
 	uint8 arrMeterAddr[6];					//电能表地址
-	uint8 szPass[4];							//密码
+	uint8 szPass[4];						//密码
 	uint8 arrOpCode[4];						//操作者代码
 	uint8 byCValidTime;						//控制有效时间
 }PACK TCSG_E0001100;						//遥控拉闸		
@@ -644,7 +652,7 @@ typedef struct _TCSG_E0001101{
 typedef TCSG_E0001100 TCSG_E0001102;		//保电
 typedef TCSG_E0001100 TCSG_E0001103;		//保电解除
 typedef struct _e0001104{
-	uint16 wMPNo;								//待删除的测量点
+	uint16 wMPNo;							//待删除的测量点
 	uint8 arrMeterAddr[6];					//测量点地址
 }PACK TCSG_E0001104;						//删除测量点
 
@@ -962,17 +970,153 @@ typedef struct _DIE0001214{
 	uint32	value;		//限制功率
 	uint8	index;		//充电枪号
 	uint8	ctrlTime;	//控制有效时间
-}PACK TCSG_E0001214;	//充电桩设置限制功率值
+}PACK TCSG_E0001214;			//充电桩设置限制功率值
 
 typedef struct _DIE0001215{
-	uint8	addr[6];	//电能表地址--地址与设置测量点E0800002顺序不一致
-	uint8	password[4];//电能表控制密码P2P1P0PA
-	uint8	code[4];	//操作者代码C0C1C2C3
-	uint32	value;		//限制功率
-	uint8	ctrlTime;	//控制有效时间
-}PACK TCSG_E0001215;	//空调设置限制功率值
+	uint8	addr[6];			//电能表地址
+	uint8	password[4];		//电能表控制密码P2P1P0PA
+	uint8	code[4];			//操作者代码C0C1C2C3
+	uint32	value;				//限制功率
+	uint8	ctrlTime;			//控制有效时间
+}PACK TCSG_E0001215;			//空调设置限制功率值
 
 #endif // FUNC_FLEXIBLE_CTRL
+
+#ifdef FUNC_VPP
+typedef struct
+{
+	uint8 unitPwr[11];			//交易单元的限制功率值
+}PACK TCSG_tradUnit;
+
+typedef struct _DIE0001216
+{
+	uint8	addr[6];			//电能表地址
+	uint8	password[4];		//电能表控制密码P2P1P0PA
+	uint8	code[4];			//操作者代码C0C1C2C3
+	uint8	busType;			//指令业务类型
+	uint8	tradUnit[32];		//交易单元编号
+	uint8	testType;			//测试类型
+	uint8	cmdDir;				//指令方向
+	uint8	cmdType;			//指令类型
+	uint8	testYMD[3];			//测试日期
+	uint8	testSHMS[3];		//调控开始时间
+	uint8	testEHMS[3];		//调控结束时间
+	uint16	ctrlTime;			//控制有效时间
+	uint8	pwrNum;				//交易单元限制功率
+}PACK TCSG_E0001216;
+
+typedef TCSG_tradUnit TCSG_loadPwr;
+typedef struct _DIE0001217
+{
+	uint8	addr[6];			//电能表地址
+	uint8	password[4];		//电能表控制密码P2P1P0PA
+	uint8	code[4];			//操作者代码C0C1C2C3
+	uint8	tradUnit[32];		//交易单元编号
+	uint8	loadTime[3];		//基线负荷日期
+	TCSG_loadPwr loadPwr[24];	//基线负荷
+}PACK TCSG_E0001217;
+
+typedef struct
+{
+	uint8 tradCode[16];			//交易单元绑定用户编号
+}PACK TCSG_E0001230Unit;
+
+typedef struct _DIE0001230
+{
+	uint8	addr[6];			//电能表地址
+	uint8	password[4];		//电能表控制密码P2P1P0PA
+	uint8	code[4];			//操作者代码C0C1C2C3
+	uint8	tradNum;			//交易单元绑定用户编号N
+}PACK TCSG_E0001230;
+
+typedef struct _DIE0001231
+{
+	uint8	addr[6];			//电能表地
+	uint8	password[4];		//电能表控制密码P2P1P0PA
+	uint8	code[4];			//操作者代码C0C1C2C3
+	uint8	tradCode[32];		//交易单元编号
+}PACK TCSG_E0001231;
+
+typedef struct _DIE0001232
+{
+	uint8	addr[6];			//电能表地址
+	uint8	password[4];		//电能表控制密码P2P1P0PA
+	uint8	code[4];			//操作者代码C0C1C2C3
+	uint8	tradCode[32];		//交易单元编号
+	uint8	cmdType;			//指令类型
+	uint8	ctrlYMD[3];			//调控日期
+	uint8	ctrlSHM[2];			//调控开始时间
+	uint8	ctrlEHM[2];			//调控结束时间
+	uint16	ctrlTime;			//控制有效时间
+	uint8	loadNum;			//基线负荷个数
+}PACK TCSG_E0001232;
+
+typedef struct
+{
+	uint8	dmSHM[2];			//调控开始时间
+	uint8	dmEHM[2];			//调控结束时间
+	uint8	dmCap;				//需求容量
+}PACK TCSG_E0001233Unit;
+
+typedef struct _DIE0001233
+{
+	uint8	addr[6];			//电能表地址
+	uint8	password[4];		//电能表控制密码P2P1P0PA
+	uint8	code[4];			//操作者代码C0C1C2C3
+	uint8	tradCode[32];		//交易单元编号
+	uint8	needCode[32];		//需求计划编号
+	uint8	drType;				//需求响应类型
+	uint8	drTime[3];			//需求日期
+	uint8	drScopeType;		//需求范围类型
+	uint8	drScTypeLen;		//需求范围字节长度
+}PACK TCSG_E0001233;
+
+typedef struct  
+{
+	uint16	unreachTime[2];		//不到位时刻点
+	uint8	loadPwr[11];		//不到位基线
+}PACK TCSG_E0001234Unit;
+
+typedef struct  
+{
+	uint8	publishTime[5];		//发布时间
+	uint8	rspStartTime[5];	//响应开始时间
+	uint8	rspEndTime[5];		//响应结束时间
+}PACK TCSG_E0001234Time;
+
+typedef struct _DIE0001234
+{
+	uint8	addr[6];			//电能表地址
+	uint8	password[4];		//电能表控制密码P2P1P0PA
+	uint8	code[4];			//操作者代码C0C1C2C3
+	uint8	drCode[32];			//交易单元编号
+	uint8	dmDspItem;			//参与调用品种
+	uint8	dmUnreachPtCnt;		//不到位时刻点数量
+}PACK TCSG_E0001234;
+
+typedef struct _DIE0001235
+{
+	uint8	addr[6];			//电能表地址
+	uint8	password[4];		//电能表控制密码P2P1P0PA
+	uint8	code[4];			//操作者代码C0C1C2C3
+	uint8	drCode[32];			//交易单元编号
+	uint8	dmProject;			//参与测试项目
+	uint8	peakMaxCap[11];		//削峰最大调节能力
+	uint8	peakMinCap[11];		//削峰最小调节能力
+	uint16	peakDur[2];			//削峰响应持续时间
+	uint8	peakAdjRate[11];	//削峰调节速率
+	uint8	peakAdjAcc[3];		//削峰调节精度
+	uint8	valleyMaxCap[11];	//填谷最大调节能力
+	uint8	valleyMinCap[11];	//填谷最小调节能力
+	uint16	valleyDur;			//填谷响应持续时间
+	uint8	valleyAdjRate[11];	//填谷调节速率
+	uint8	valleyAdjAcc[3];	//填谷调节精度
+	uint8	dPeakMaxCap[11];	//日内削峰最大调节能力
+	uint8	dValleyMaxCap[11];	//日内填谷最大调节能力
+	uint8	energyMaxCap[11];	//电能量最大调节能力
+	uint8	minPeriodCap[11];	//15分钟时间周期的最大可调节能力
+}PACK TCSG_E0001235;
+#endif
 
 #ifdef PEE_DEEP_APP
 typedef uint16	TCSG_E18000A0;//添加黑名单节点

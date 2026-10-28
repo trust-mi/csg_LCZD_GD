@@ -38,7 +38,7 @@ void dualchan_init(void)
 }
 
 //获取设备类型
-static uint8 _dualchan_getDevType(uint8 index)
+uint8 dualchan_getDevType(uint8 index)
 {
 	if(index >= MAX_DUALCHAN_NUM)
 		return DUALCHAN_TYPE_MAX;
@@ -57,7 +57,7 @@ static uint8 _dualchan_getDevType(uint8 index)
 //获取第一个测点号
 uint16 dualchan_getMpno(uint8 index)
 {
-	uint8 devType = _dualchan_getDevType(index);
+	uint8 devType = dualchan_getDevType(index);
 	switch(devType)
 	{
 	case DUALCHAN_TYPE_MCCB:
@@ -282,7 +282,7 @@ uint32 dualchan_yxStatus(void)
 
 	for (i=0;i<MAX_DUALCHAN_NUM;i++)
 	{
-		if(_dualchan_getDevType(i) != DUALCHAN_TYPE_MAX)
+		if(dualchan_getDevType(i) != DUALCHAN_TYPE_MAX)
 		{
 			if(dualchan_getOther(i,0,&value))
 			{
@@ -302,7 +302,7 @@ uint8 dualchan_result(uint8 index)
 	uint8 devType,data=0;
 	uint32 res=0,status=0;
 
-	devType = _dualchan_getDevType(index);
+	devType = dualchan_getDevType(index);
 	if(DUALCHAN_TYPE_MAX == devType)
 		return 0;
 	dualchan_getData(index,0,&res);
@@ -639,7 +639,7 @@ static void _dualchan_getData(uint8 index)
 
 	if(NULL == pData)
 		return;
-	if(DUALCHAN_TYPE_MAX == _dualchan_getDevType(index))
+	if(DUALCHAN_TYPE_MAX == dualchan_getDevType(index))
 		return;
 	mpno = dualchan_getMpno(index);
 	if(pData->cjStep == 1)
@@ -696,7 +696,7 @@ static void _dualchan_dx(uint8 inter)
 
 	for (i=0;i<MAX_DUALCHAN_NUM;i++)
 	{
-		devType = _dualchan_getDevType(i);
+		devType = dualchan_getDevType(i);
 		if(DUALCHAN_TYPE_MAX == devType)
 			continue;
 		if(_dualchan_checkCtrl(i,1))
@@ -743,11 +743,17 @@ void dualchan_daemon(void)
 //遥控检查
 void ctrl_setData(uint8 index,uint8 flag,BOOL bYk,BOOL bInit)
 {
+#ifdef FUNC_NEW_BD
+	TSysData *pData=pGetSysData();
+#endif
 	uint16 with=300;
-	uint8 devType = _dualchan_getDevType(index);
+	uint8 devType = dualchan_getDevType(index);
 	uint8 model=0;
 	
 	sys_GetCtrlWith(&model,&with);
+	#ifdef FUNC_NEW_BD
+	pData->wSwValid |= (uint8)(1<<index);
+	#endif
 	Trace("ctrl index %d type %02X dev type %d",index,model,devType);
 	if((DUALCHAN_TYPE_MAX == devType)||(model == 1)||(flag == 0)||(bYk == FALSE))
 	{//电平模式下不参与双路控,合闸，非遥控

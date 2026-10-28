@@ -22,6 +22,9 @@ extern void MeterMonData(void);
 extern void MeterHisData(void);
 extern void MeterDirectData(void);
 extern void CallMeterData(HPARA hPara);
+#ifdef PV_CTRL
+extern BOOL GfParamSelectMp(uint16 mpno);
+#endif
 extern void ViewPhaseInfo(void);
 extern void ViewAssetResult(void);
 extern void ViewMeterTime(void);
@@ -51,7 +54,11 @@ const WIN_STRUCT g_wsIdOraddr[] =
 	{CT_STATIC,			3|PS_ROW_CENT,	1,				0,	"编号",	NULL,	NULL,	NULL, 0},
 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	3,	6,				20, NULL,			NULL,	NULL,	NULL, 4},
 	{CT_STATIC,			5|PS_ROW_CENT,	1,				0,	"地址",	NULL,	NULL,	NULL, 0},
+#ifdef FUNC_LVTS//显示16进制
+	{(CTRL_TYPE)(CT_EDIT|CT_E_HEX),	5,	6,				20, NULL,			NULL,	NULL,	NULL, 12},
+#else
 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	5,	6,				20, NULL,			NULL,	NULL,	NULL, 12},
+#endif
 	{CT_STATIC,			7|PS_ROW_CENT,	PS_WIN_CENT,	0,	"!!地址全0时,地址无效!!",NULL,	NULL,	NULL, 0},
 	{CT_BTN,			10,				PS_WIN_LEFT|6,	6, "确定",			NULL,	OnBtnOk,  NULL, 0},
 	{CT_BTN_CANCEL,		10,				PS_WIN_RIGT|6,	6, "取消",			NULL,	NULL,  NULL, 0},
@@ -153,6 +160,12 @@ TLcdMPSelectCfg *pCfg=(TLcdMPSelectCfg *)(((size_t)pWin->hWinVar)+_meter_getWinS
 			else
 				MsgBoxAutoClose("提示","测量点不应为0!",2);
 		}
+#ifdef PV_CTRL
+		else if (funcType == MS_MP_PVSET)
+		{
+			GfParamSelectMp(MPNo);
+		}
+#endif
 	}
 }
 
@@ -164,7 +177,7 @@ void OnBtnOk(HPARA hObj)
 
 	pCfg	= (TLcdMPSelectCfg *)(((size_t)pWin->hWinVar) + _meter_getWinSize()*sizeof(PARA_WIN_STRUCT));
 	
-	if((strlen(pCfg->szAddr) != 12)||(check_dataSame(pCfg->szAddr,12,'0'))||(_meter_checkSetFunc()))
+	if((strlen(pCfg->szAddr) != 12)||(check_dataSame((uint8 *)pCfg->szAddr,12,'0'))||(_meter_checkSetFunc()))
 	{
 		mpNo = (uint16)ASCII2INT(pCfg->szMpNo, 4);
 		if (mpNo > CSG_MAX_MP_NUM)
@@ -175,6 +188,8 @@ void OnBtnOk(HPARA hObj)
 #if(APP_SEL != APP_FK)
 				&&((mpNo != 2000)||(funcType != MS_MP_REAL))
 #endif
+				
+				&&(!((mpNo == 0)&&(funcType == MS_MP_DIRECT))) //立即抄表:测量点0为交采
 				)
 			{
 				MsgBox(NULL, "测量点无效");

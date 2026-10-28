@@ -13,15 +13,25 @@
 #include "gy.h"
 extern void gy_SWeiHu(HPARA hPara);
 #define MD_MDLT645_CSG
+#define MD_MGDW698
+#define MD_VPP645
+
 #ifdef MD_MDLT645_CSG
 extern void gy_MDLT645(HPARA hPara);
 #else
 #define gy_MDLT645		NULL
 #endif
+
 #ifdef MD_SGDW698
 extern void gy_SGDW698(HPARA hPara);
 #else
 #define gy_SGDW698		NULL
+#endif
+
+#ifdef MD_VPP645
+extern void gy_VPP645(HPARA hPara);
+#else
+#define gy_VPP645		NULL
 #endif
 
 extern void gy_CSG2019(HPARA hPara);
@@ -116,6 +126,7 @@ const TProCfg MProCfgTab[]={
 	{"MModBus",	    55,		gy_MModBus	},		//山东
 	{"DLMS",        201,    gy_DLMS     },		//兰吉尔DLMS 山东201
 	{"IEC1107",     202,    gy_IEC1107  },		//兰吉尔1107 山东202
+	{"vpp645",		203,    gy_VPP645  },		//虚拟电厂
 //100以后为特殊采集规约(100号规约被山东用户绑定为TTU通信,不要使用)
 	{"MLcMonitor",	110,	gy_MLcMonitor},		//回路巡检
 	{"MGDW698_DM",	240,	gy_MGDW698	},		//江苏点名

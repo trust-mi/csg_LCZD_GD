@@ -95,18 +95,28 @@ const TDI2Size afn13DI2Size[] = {
 	{0xE2000062,sizeof(TCSG_E2000062)},        //终端模块更换告警
 	{0xE2000064,sizeof(TCSG_E2000064)},        //电能表计量芯片故障
 	{0xE2000057,sizeof(TCSG_E2000057)},	       //终端远程模块更换告警
-	{0xE20000A1,sizeof(TCSG_E20000A1)},        //停电告警
+	{0xE20000A1,sizeof(TCSG_E20000A1)},        //停电告警 电瓶车充电告警
 	{0xE2000070,sizeof(TCSG_E2000070)},        //操作系统异常告警
 	{0xE2000071,sizeof(TCSG_E2000071)},        //微应用异常告警
+	#ifdef FUNC_NEW_BD
+	{0xE2000073,sizeof(TCSG_E2000073)},        //开关状态异常
+	#endif
+	{0xE200007A,sizeof(TCSG_E200007A)},        //电流逆相序告警
+	{0xE200007B,sizeof(TCSG_E200007B)},        //零线电流异常告警
 	{0xE2000081,sizeof(TCSG_E2000081)},        //A相电能质量告警
 	{0xE2000082,sizeof(TCSG_E2000082)},        //B相电能质量告警
 	{0xE2000083,sizeof(TCSG_E2000083)},        //C相电能质量告警
+	{0xE2000084,sizeof(TCSG_E2000084)},        //电表管理单元透传上送告警
 	{0xE2000085,sizeof(TCSG_E2000085)},        //A相暂态电压异常告警
 	{0xE2000086,sizeof(TCSG_E2000086)},        //B相暂态电压异常告警
 	{0xE2000087,sizeof(TCSG_E2000087)},        //C相暂态电压异常告警
 #ifdef PEE_DEEP_APP
 	{0xE200009A,sizeof(TCSG_E200009A)},        //入网设备台区识别告警
 #endif
+#ifdef FUNC_CURDROP
+	{0xE20000A2,sizeof(TCSG_E20000A2)},        //电流骤降
+#endif
+	{0xE20000FC,sizeof(TCSG_E20000FC)},        //节点停电
 	{0xE20010FF,DI_SETS(0,0x1,0x4E)},
 	{0xE200FFFF,DI_SETS(1,0x1,0x4E)},		   //前面有个数据集所以跳跃1.
 	{UNLIGAL_DI,0}
@@ -114,11 +124,24 @@ const TDI2Size afn13DI2Size[] = {
 static uint8 Buf[4096];
 uint32 GetAfn13DISize(TCSG_DATA_SHELL_BASE *pShBase, uint32 dwDI )
 {
+	uint32 AttachSize = 0;
 	if (NULL == pShBase)
 	{
 		return (uint32)(GetDISize(afn13DI2Size,dwDI)+((dwDI == 0xE200004C)?20*sizeof(TSMeter):0));		//最大化需求
 	}
-	 return (uint32)(GetDISize(afn13DI2Size,dwDI)+((dwDI == 0xE200004C)?GetAttachSize():0));		//获得变长部分长度
+	//获得变长部分长度
+	switch(dwDI)
+	{
+	case 0xE200004C:
+	case 0xE2000084:
+	case 0xE20000FC:
+		AttachSize = GetAttachSize();
+		break;
+	default: 
+		AttachSize = 0;
+		break;
+	}
+	return (uint32)(GetDISize(afn13DI2Size,dwDI)+AttachSize);	
 }
 
 void MoveNextAfn13( TCSG_DATA_SHELL_BASE *pShBase, uint32 dwDI )
@@ -147,6 +170,7 @@ uint16 wI;
 uint8 *pBuf;
 TCsgAlm *pCsgAlm;
 uint8 next=0;
+uint32 len=0;
 
 	CHECKPTR0( p );
 	if(!SmockReadAFNdwn( pAfnBaseDwn, &shBaseDwn, AT_AFN_13 ))
@@ -182,10 +206,25 @@ uint8 next=0;
 						{
 							for (wI=0;wI<wNum;wI++)
 							{
+								pCsgAlm = (TCsgAlm *)pBuf;
+
 								AddUnitID(pAfnBaseDwn,&shBaseUp,DUId.dwDI,p->pnArray[wPn],GetAfn13DISize(NULL,DUId.dwDI));
 								MoveNext(&shBaseUp,ATE_UNIT_ID,0);
+								if(DUId.dwDI == 0xE200004C)
+									len = pCsgAlm->Ard.Ard22.byNum*sizeof(TSMeter);
+								else if(DUId.dwDI == 0xE2000084)
+									len =pCsgAlm->Ard.Ard42.wFrameLen;
+								else if(DUId.dwDI == 0xE20000FC)
+									len =pCsgAlm->Ard.Ard97.wNum*sizeof(TTdInfo);
+								else
+									len = 0;
+								if (!CSGBufIsEnough(&shBaseUp,GetAfn13DISize(NULL,DUId.dwDI)+len))
+								{
+									StartNewFrame(pAfnBaseDwn,&shBaseUp);
+									AddUnitID(pAfnBaseDwn,&shBaseUp,DUId.dwDI,p->pnArray[wPn],GetAfn13DISize(NULL,DUId.dwDI));
+									MoveNext(&shBaseUp,ATE_UNIT_ID,0);
+								}
 								
-								pCsgAlm = (TCsgAlm *)pBuf;
 								if((LLBYTE(DUId.dwDI) == 0x81) || (LLBYTE(DUId.dwDI) == 0x82) ||(LLBYTE(DUId.dwDI) == 0x83)\
 									|| (LLBYTE(DUId.dwDI) == 0x85) || (LLBYTE(DUId.dwDI) == 0x86) ||(LLBYTE(DUId.dwDI) == 0x87))
 								{
@@ -196,8 +235,8 @@ uint8 next=0;
 									Sec2Time(pCsgAlm->Head.dwTime+1,&tStart);
 								} 
 								Alm2Buf(pCsgAlm,(uint8*)Data(&shBaseUp));
-								if(DUId.dwDI == 0xE200004C)
-									SetAttachSize(pCsgAlm->Ard.Ard22.byNum*sizeof(TSMeter));
+								if(len)
+									SetAttachSize(len);							
 								MoveNext(&shBaseUp,AT_AFN_13,DUId.dwDI);
 								pBuf += GetAlmSize(pCsgAlm);
 							}

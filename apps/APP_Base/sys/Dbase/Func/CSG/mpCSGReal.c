@@ -17,6 +17,7 @@
 
 extern void csgWriteAlm(uint16 wMPNo,TCsgAlm *pAlm);
 extern void csgWriteEvent(uint16 wMPNo,TCsgEvent *pEvent);
+extern void csgWriteEvent_Update(uint16 wMPNo,TCsgEvent *pEvent);
 extern BOOL JC_GetStaData(uint8 byType,uint8 byNo,uint8 *pData);
 extern BOOL JC_GetVolFluc(uint32 dwNo,uint32 *pVal);
 extern BOOL JC_GetVolFlick(uint8 byType,uint32 dwNo,uint32 *pVal);
@@ -25,6 +26,7 @@ extern uint8 get_jcsta_datatype(uint8 byNo);
 extern uint16 dualchan_getMpno(uint8 index);
 extern uint8 dualchan_result(uint8 index);
 extern void write_soe(uint16 mpno,uint8 type,uint8 status);
+extern uint16 Pn2DA(uint16 pn);
 
 void mpCSGWriteAlmARD1(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus)
 {
@@ -131,9 +133,6 @@ uint8 byI;
 			dwData[0] = dwCurTime;
 			memset(&dwData[1],0xff,5*sizeof(uint32));
 #if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_FK))
-			{//发生没有结束时间，台子读记录判不合格
-				//mpCSGWriteERD3(0x15,wMPNo,dwData);
-			}
 #else
 			{
 				mpCSGWriteERD3(0x15,wMPNo,dwData);
@@ -390,7 +389,7 @@ uint8 byI;
 	{
 		if(!mpReadCI(wMPNo,byI*5,&tmpEvent.ERD.ERD9.DD[byI]))
 		{
-			tmpEvent.ERD.ERD3.DD[byI] = 0xFFFFFFFF;
+			tmpEvent.ERD.ERD9.DD[byI] = 0xFFFFFFFF;
 		}
 	}
 	csgWriteEvent(wMPNo,&tmpEvent);
@@ -426,6 +425,42 @@ void mpCSGWriteERD15(uint8 byEventNo,uint8 slot,HPARA hBefore,HPARA hAfter)
 	memcpy(&tmpEvent.ERD.ERD15.after,hAfter,sizeof(tmpEvent.ERD.ERD15.after));
 	csgWriteEvent(0,&tmpEvent);
 }
+
+#ifdef FUNC_NEW_BD
+void mpCSGWriteERD16(uint8 byEventNo,uint16 wMPNo)
+{
+	TCsgEvent tmpEvent;
+	
+	tmpEvent.byType = 16;
+	tmpEvent.byEventNo = byEventNo;
+	tmpEvent.dwTime = GetSec();
+	tmpEvent.wMPNo = wMPNo;
+	tmpEvent.ERD.ERD16.dwTime = GetSec();
+	
+	csgWriteEvent(wMPNo,&tmpEvent);
+}
+
+void mpCSGWriteERD17(uint8 byEventNo,uint16 wMPNo,uint32 dwStime,uint32 dwEtime)
+{
+	TCsgEvent tmpEvent;
+
+	tmpEvent.byType = 17;
+	tmpEvent.byEventNo = byEventNo;
+	tmpEvent.dwTime = dwStime;
+	tmpEvent.wMPNo = wMPNo;
+	tmpEvent.ERD.ERD17.dwSTime = dwStime;
+	if (dwEtime == 0)
+	{
+		tmpEvent.ERD.ERD17.dwETime = 0xFFFFFFFF;
+		csgWriteEvent(wMPNo,&tmpEvent);
+	}
+	else
+	{
+		tmpEvent.ERD.ERD17.dwETime = dwEtime;
+		csgWriteEvent_Update(wMPNo,&tmpEvent);
+	}
+}
+#endif
 
 void mpCSGWriteAlmARD3(uint16 wMPNo,uint8 byAlmNo,uint32 dwDDNo,uint32 dwNewDD)
 {
@@ -549,6 +584,22 @@ uint8 byI;
 	Event.wMPNo = wMPNo;
 	Event.ERD.ERD2.dwTime = Event.dwTime;
 	csgWriteEvent(wMPNo,&Event);
+}
+
+void mpCSGWriteAlmARD9(uint8 status,uint8 almNo,uint32 almTime,uint32 valid,uint32 oldStatus,uint32 nowStatus)
+{
+	TCsgAlm Alm;
+
+	memset(&Alm,0,sizeof(TCsgAlm));
+	Alm.Head.byStatus	= status;//台体测试必须为1//(uint8)(!(p->yxInfo.sysShakeSta & flag));
+	Alm.Head.dwTime		= almTime;
+	Alm.Head.wMPNo		= 0;
+	Alm.Head.byType		= 9;
+	Alm.Head.byAlmNo	= almNo;
+	Alm.Ard.Ard9.valid		= valid;
+	Alm.Ard.Ard9.dwOldYX	= oldStatus;
+	Alm.Ard.Ard9.dwNewStatus= nowStatus;
+	csgWriteAlm(0,&Alm);
 }
 
 void mpCSGWriteAlmARD10(uint16 wMPNo,uint8 byAlmNo,uint32 dwData)
@@ -741,6 +792,30 @@ void mpCSGWriteAlmARD30(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint8 *pInfo)
 	csgWriteAlm(wMPNo,&Alm);
 }
 
+#ifdef FUNC_CURDROP
+void mpCSGWriteAlmARD33(uint16 wMPNo,uint8 byAlmNo,uint8 flag, int32 lastdata[6],int32 data[6])
+{
+	TCsgAlm Alm;
+	uint8 i = 0;
+	
+	memset(&Alm,0,sizeof(TCsgAlm));
+	Alm.Head.dwTime		= GetSec();
+	Alm.Head.wMPNo		= wMPNo;
+	Alm.Head.byType		= 33;
+	Alm.Head.byAlmNo	= byAlmNo;
+	Alm.Head.byStatus	= 1;
+	
+	Alm.Ard.Ard33.flag = flag;
+	for (i = 0;i < 12; i++)
+	{
+		if (i < 6)
+			Alm.Ard.Ard33.data[i] = lastdata[i];
+		else
+			Alm.Ard.Ard33.data[i] = data[i-6];
+	}
+	csgWriteAlm(wMPNo,&Alm);
+}
+#else
 void mpCSGWriteAlmARD33(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint16 wVal,uint8 install)
 {
 	TCsgAlm Alm;
@@ -756,6 +831,7 @@ void mpCSGWriteAlmARD33(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus,uint16 wVal,ui
 	Alm.Ard.Ard33.byInstall = install;
 	csgWriteAlm(wMPNo,&Alm);
 }
+#endif
 
 void mpCSGWriteAlmARD36(uint16 wMPNo,uint8 byAlmNo,uint8 *byMAC)
 {
@@ -900,6 +976,71 @@ void mpCSGWriteAlmARD40(uint8 byAlmNo,BOOL bOn,char *name,char *version,char *fa
 	Alm.Ard.Ard40.memory[2] = HLBYTE(tmp);
 	Alm.Ard.Ard40.memory[3] = HHBYTE(tmp);
 	
+	csgWriteAlm(0,&Alm);
+}
+
+#ifdef FUNC_NEW_BD
+#if (1) //固定使用老保电结构
+void mpCSGWriteAlmARD73(BOOL bOn,uint16 wMPNo,uint8 byAlmNo,uint8 byNum,uint16 wMpNo,uint32 dwBef,uint32 dwAft)
+{
+	TCsgAlm Alm;
+	
+	memset(&Alm,0,sizeof(TCsgAlm));
+	Alm.Head.byStatus	= bOn?1:0;
+	Alm.Head.dwTime		= GetSec();
+	Alm.Head.wMPNo		= wMPNo;
+	Alm.Head.byType		= 73;
+	Alm.Head.byAlmNo	= byAlmNo;
+	
+	Alm.Ard.Ard73.byNum = byNum;
+	Alm.Ard.Ard73.wMpNo = wMpNo;
+	Alm.Ard.Ard73.dwDatabef = dwBef;
+	Alm.Ard.Ard73.dwDataaft = dwAft;
+	csgWriteAlm(wMPNo,&Alm);
+}
+#else
+void mpCSGWriteAlmARD73(BOOL bOn,uint16 wMPNo,uint8 byAlmNo,uint16 wYxData,uint32 dwBef,uint32 dwAft)
+{
+	TCsgAlm Alm;
+	
+	memset(&Alm,0,sizeof(TCsgAlm));
+	Alm.Head.byStatus	= bOn?1:0;
+	Alm.Head.dwTime		= GetSec();
+	Alm.Head.wMPNo		= wMPNo;
+	Alm.Head.byType		= 73;
+	Alm.Head.byAlmNo	= byAlmNo;
+	
+	Alm.Ard.Ard73.wYxData = wYxData;
+	Alm.Ard.Ard73.dwDatabef = dwBef;
+	Alm.Ard.Ard73.dwDataaft = dwAft;
+	csgWriteAlm(wMPNo,&Alm);
+}
+#endif
+#endif
+
+void mpCSGWriteAlmARD97(uint8 byAlmNo,uint16 wmpno,uint8 *addr,uint8 type)
+{
+	TCsgAlm Alm;
+	TTime tTime;
+	
+	memset(&Alm,0,sizeof(TCsgAlm));
+	Alm.Head.dwTime		= GetSec();
+	Alm.Head.wMPNo		= 0;
+	Alm.Head.byType		= 97;
+	Alm.Head.byAlmNo	= byAlmNo;
+	Alm.Head.byStatus	= 1;
+	
+	Alm.Ard.Ard97.wNum = 1;
+	Alm.Ard.Ard97.Data[0].wMpNo = Pn2DA(wmpno);
+	memcpy(Alm.Ard.Ard97.Data[0].addr,addr,6);
+	GetTime(&tTime);
+	Alm.Ard.Ard97.Data[0].bySec = Bin2Bcd(tTime.Sec);
+	Alm.Ard.Ard97.Data[0].byMin = Bin2Bcd(tTime.Min);
+	Alm.Ard.Ard97.Data[0].byHour = Bin2Bcd(tTime.Hour);
+	Alm.Ard.Ard97.Data[0].byDay = Bin2Bcd(tTime.Day);
+	Alm.Ard.Ard97.Data[0].byMon = Bin2Bcd(tTime.Mon);
+	Alm.Ard.Ard97.Data[0].byYear = (uint8)(WBin2Bcd(tTime.wYear)-0x2000);
+	Alm.Ard.Ard97.Data[0].type = type;
 	csgWriteAlm(0,&Alm);
 }
 
@@ -1723,7 +1864,10 @@ BOOL getAppInfo(uint8 *pData,uint8 type)
 	if(NULL == pData)
 		return FALSE;
 	total = appInfo_getNum();
-	pData[0] = total;
+	if (type == 1)
+		pData[0] = total;
+	else
+		pData[0] = Bin2Bcd(total);
 	if(type == 0)
 	{
 		TCSGAppInfo *pAppInfo = (TCSGAppInfo *)&pData[1];
@@ -1839,15 +1983,9 @@ BOOL mpCSGReadDiffStat(uint16 wMPNo,uint32 dwDI,uint8 *pBuf)
 			
 			if ((byAttr==0xFF) || (byAttr==4))
 			{
-				wTmp = tDiffStat.Freq_Diff;
-				if (tDiffStat.Freq_Diff < 0)
-					wTmp = (uint16)(0-tDiffStat.Freq_Diff);
-				wTmp = WBin2Bcd(wTmp);
+				wTmp = WBin2Bcd(tDiffStat.Freq_Diff);
 				pBuf[wLen ++] = LOBYTE(wTmp);
-				pBuf[wLen ] = HIBYTE(wTmp);
-				if (tDiffStat.Freq_Diff < 0)
-					pBuf[wLen ] |= BIT7;
-				wLen += 1;
+				pBuf[wLen ++] = HIBYTE(wTmp);
 			}
 			
 			if ((byAttr==0xFF) || (byAttr==5))
@@ -1859,21 +1997,21 @@ BOOL mpCSGReadDiffStat(uint16 wMPNo,uint32 dwDI,uint8 *pBuf)
 			
 			if ((byAttr==0xFF) || (byAttr==6))
 			{
-				wTmp = WBin2Bcd(tDiffStat.U_Pos);
+				wTmp = WBin2Bcd(tDiffStat.U_Seq[0]);
 				pBuf[wLen ++] = LOBYTE(wTmp);
 				pBuf[wLen ++] = HIBYTE(wTmp);
 			}
 			
 			if ((byAttr==0xFF) || (byAttr==7))
 			{
-				wTmp = WBin2Bcd(tDiffStat.U_Neg);
+				wTmp = WBin2Bcd(tDiffStat.U_Seq[1]);
 				pBuf[wLen ++] = LOBYTE(wTmp);
 				pBuf[wLen ++] = HIBYTE(wTmp);
 			}
 			
 			if ((byAttr==0xFF) || (byAttr==8))
 			{
-				wTmp = WBin2Bcd(tDiffStat.U_Zero);
+				wTmp = WBin2Bcd(tDiffStat.U_Seq[2]);
 				pBuf[wLen ++] = LOBYTE(wTmp);
 				pBuf[wLen ++] = HIBYTE(wTmp);
 			}			
@@ -1887,21 +2025,21 @@ BOOL mpCSGReadDiffStat(uint16 wMPNo,uint32 dwDI,uint8 *pBuf)
 
 			if ((byAttr==0xFF) || (byAttr==10))
 			{
-				wTmp = WBin2Bcd(tDiffStat.I_Pos);
+				wTmp = WBin2Bcd(tDiffStat.I_Seq[0]);
 				pBuf[wLen ++] = LOBYTE(wTmp);
 				pBuf[wLen ++] = HIBYTE(wTmp);
 			}
 
 			if ((byAttr==0xFF) || (byAttr==11))
 			{
-				wTmp = WBin2Bcd(tDiffStat.I_Neg);
+				wTmp = WBin2Bcd(tDiffStat.I_Seq[1]);
 				pBuf[wLen ++] = LOBYTE(wTmp);
 				pBuf[wLen ++] = HIBYTE(wTmp);
 			}
 			
 			if ((byAttr==0xFF) || (byAttr==12))
 			{
-				wTmp = WBin2Bcd(tDiffStat.I_Zero);
+				wTmp = WBin2Bcd(tDiffStat.I_Seq[2]);
 				pBuf[wLen ++] = LOBYTE(wTmp);
 				pBuf[wLen ++] = HIBYTE(wTmp);
 			}

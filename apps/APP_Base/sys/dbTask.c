@@ -8,6 +8,7 @@
 //	备    注 :
 //	历史记录 :
 ///////////////////////////////////////////////////////////////
+#include <stdlib.h>
 #include "app_base.h"
 #include "SdataCenter.h"
 #include "Sappmanager.h"
@@ -15,6 +16,9 @@
 #include "./Ctrl/northFunc.h"
 #include "./CSGRouter/router.h"
 #include "./CSG2019/CSG2019.h"
+#ifdef FUNC_LVTS
+#include "Smeter.h"
+#endif
 #define MTID_YX			101				//遥信采集
 #define MTID_USER	    111
 #define MTID_CHK        112
@@ -35,12 +39,18 @@ extern void LoadDbaseReal(void);
 #ifdef FUNC_DATASHARE
 extern void checkDBPdDev(void);
 #endif
-#if(MUSER == MAR_GUI_ZHOU)
 extern BOOL mpTime_checkOverFlag(uint16 mpno);
 extern BOOL mpTime_getDiff(uint16 mpno,int32 *diffTime);
+#ifdef FUNC_CURDROP
+extern void curDrop_daemon(void);
 #endif
-
 static BOOL gbFreshTdSta=FALSE;
+
+#ifdef FUNC_LVTS
+extern FZSta FzStatus;
+extern BOOL cllMeter_GetPortSumInfo(uint8 *pOutData,uint16 wMaxLen);
+extern void change_Fz_meterParam(void);
+#endif
 
 typedef struct
 {
@@ -625,6 +635,9 @@ static void _dataFresh(void)
 	mpFreshDataDaemon();
 	_broadcastDaemon();
 	AuxVolDaemon();
+#ifdef FUNC_CURDROP
+	curDrop_daemon();
+#endif // FUNC_CURDROP
 }
 
 static BOOL _is_otherDay(uint8 type)
@@ -795,7 +808,7 @@ static void _dataSave(void)
 }
 
 #define TD_SHARK_COUNT	10
-//贵州要去：在增加辅助电源的情况下， 通过判断交流采样电压数据确定是否停电
+//贵州要求：在增加辅助电源的情况下， 通过判断交流采样电压数据确定是否停电
 static void _check_power(void)
 {
 //	static BOOL bMainPwr=FALSE;
@@ -823,7 +836,7 @@ static void _check_power(void)
 		lastTime = nowTime;
 	if(IsACSupply())
 	{//交流电生效
-		int32 ratedV=gVars.ACSCfg.byStdVolt*10;
+		int32 ratedV=gVars.ACSCfg.wStdVolt;
 		int32 value,maxU=0;
 		uint8 i,flag=0;
 
@@ -1012,6 +1025,66 @@ static void _check_ac_mp(void)
 		InitMPParas();
 }
 
+#ifdef FUNC_LVTS
+static void checkFzStatus()//检索分支状态
+{
+	CLL_PORTSUM_T presp;
+	uint8 i;
+    const uint16 mask_branch1 = 0x001F;  // bit0~4  // 定义每个分支对应的 Fzmp_valid 掩码（仅操作低12位）
+    const uint16 mask_branch2 = 0x0060;  // bit5~6
+    const uint16 mask_branch3 = 0x0F80;  // bit7~1
+
+	memset(&presp,0,sizeof(CLL_PORTSUM_T));
+	cllMeter_GetPortSumInfo((uint8*)&presp,sizeof(CLL_PORTSUM_T));
+	
+	if(presp.portnum == 0)
+		return;
+	else
+		FzStatus.lasttime = GetSec();
+
+	// ----- 先清除所有分支相关位 -----
+    FzStatus.Fzmp_valid &= ~(mask_branch1 | mask_branch2 | mask_branch3);
+
+	for(i=0; i<presp.portnum; i++)
+	{
+		if(presp.chginfo[i].portid == 0x34)
+		{//本体分支
+			if(presp.chginfo[i].state == e_cll_state_online)//分支在线
+			{
+				FzStatus.Fzmp_valid |= mask_branch1; //对应地址有效
+			}
+			else if(presp.chginfo[i].state == e_cll_state_offline)
+			{
+				FzStatus.Fzmp_valid &= ~mask_branch1; //对应地址无效
+			}
+		}
+		else if(presp.chginfo[i].portid == 0x36)
+		{//扩展坞分支1
+			if(presp.chginfo[i].state == e_cll_state_online)
+			{
+				FzStatus.Fzmp_valid |= mask_branch2;
+			}
+			else if(presp.chginfo[i].state == e_cll_state_offline)
+			{
+				FzStatus.Fzmp_valid &= ~mask_branch2;
+			}
+		}
+		else if(presp.chginfo[i].portid == 0x37)
+		{//扩展坞分支2
+			if(presp.chginfo[i].state == e_cll_state_online)
+			{
+				FzStatus.Fzmp_valid |= mask_branch3;
+			}
+			else if(presp.chginfo[i].state == e_cll_state_offline)
+			{
+				FzStatus.Fzmp_valid &= ~mask_branch3;
+			}
+		}
+	}
+	return;
+}
+#endif
+
 static void _OnTimeOut(uint32 dwTimerID)
 {
 	if(dwTimerID == MTID_YX)
@@ -1040,6 +1113,13 @@ static void _OnTimeOut(uint32 dwTimerID)
 		}
 #ifdef FUNC_DATASHARE
 		checkDBPdDev();
+#endif
+#ifdef FUNC_LVTS
+		if((GetSec() - FzStatus.lasttime) > 60)
+		{
+			checkFzStatus();//一分钟查询一次端口信息
+			change_Fz_meterParam();//更新测量点状态
+		}
 #endif
 	}
 	else if(dwTimerID == MTID_CHK)

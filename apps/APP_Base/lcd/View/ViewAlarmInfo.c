@@ -154,7 +154,9 @@ static TAlmType tAlmType[]=
 	{0x53,	1,	"恒定磁场干扰告警"},		//ard1
 	{0x54,	1,	"负荷开关误动作告警"},		//ard1
 	{0x55,	1,	"电源异常告警"},		    //ard1
+#ifndef FUNC_CURDROP
 	{0x56,	2,	"备用电池异常告警"},		//ard33
+#endif
 	{0x57,	2,	"SIM卡更换告警"},			//ard27
 	{0x58,	2,	"电表通信模块更换告警"},	//ard36
 	{0x60,	2,	"安全监测告警"},			//ard29
@@ -419,6 +421,8 @@ uint8 byI;
 
 	AlmNum = readAlm();
 	byI = getIndex(LLBYTE(pCfg->dwDI));
+	if (byI == 0xFF)
+		AlmNum = 0;
 	if (AlmNum)
 		SetPageMax(tAlmType[byI].byPageNum*AlmNum);
 }
@@ -1572,6 +1576,7 @@ void DispArd32(TCsgAlm *pAlm,int nPage)
 
 void DispArd33(TCsgAlm *pAlm,int nPage)
 {
+#ifndef FUNC_CURDROP
 TWin *pWin = GetActiveWin();
 TLcdAlarmInfo *pCfg = (TLcdAlarmInfo *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
 int nInd = 0;
@@ -1582,6 +1587,7 @@ int nInd = 0;
 		DF_sprintf(pCfg->Buf[nInd++], "备用电池电压:%d.%02d", pAlm->Ard.Ard33.wVal/100,pAlm->Ard.Ard33.wVal%100);
 		DF_sprintf(pCfg->Buf[nInd++], "电池是否安装:%d", pAlm->Ard.Ard33.byInstall);
 	}	
+#endif
 }
 
 void DispArd34(TCsgAlm *pAlm,int nPage)
@@ -1837,7 +1843,7 @@ uint8 getIndex(uint8 byType)
 	}
 	if (i>=ArraySize(tAlmType))
 	{
-		return 1;
+		return 0xFF;
 	}
 	return (uint8)i;
 }

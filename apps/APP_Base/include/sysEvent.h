@@ -163,10 +163,17 @@ typedef struct _TCsgArd30{
 	MODULE_SLOT_T2 moduleInfo[5];		//功能模块信息
 }TCsgArd30;
 
+#ifdef FUNC_CURDROP
+typedef struct _TCsgArd33{
+	uint8 flag;
+	int32 data[12];
+}TCsgArd33;
+#else
 typedef struct _TCsgArd33{
 	uint16	wVal;					//备用电池电压
 	uint8	byInstall;              //是否安装
 }TCsgArd33;
+#endif
 
 typedef struct _TCsgArd34{
 	uint8	byNum;				//新增停电次数
@@ -222,6 +229,11 @@ typedef struct _TFaultData{
 	int P;
 }TFaultData;
 
+typedef struct _TCsgArd42{ //电表管理单元透传上送告警
+	uint16	wFrameLen;   //报文长度
+	uint8   Buf[1800];
+}TCsgArd42;
+
 typedef struct _TCsgArd43{
 	uint8	byType;				//事件类型
 	uint16	wDurationpe;		//持续时间
@@ -233,12 +245,57 @@ typedef struct _TCsgArd43{
 	TFaultData RecWave[20];		//结束时刻前、后各5个周波有效值
 }TCsgArd43;
 
+#ifdef FUNC_NEW_BD
+#if (1) //固定使用老保电结构
+typedef struct _TCsgArd73{
+	uint8	byNum;
+	uint16	wMpNo;
+	uint32  dwDatabef;				
+	uint32  dwDataaft;
+}TCsgArd73;
+#else
+typedef struct _TCsgArd73{
+	uint16	wYxData;			//遥信状态数据源
+	uint32  dwDatabef;				
+	uint32  dwDataaft;
+}TCsgArd73;
+#endif
+#endif
+
+typedef struct _TCsgArd72{
+	char	appId[128];			//appId
+	uint8	signType;			//app验签类型
+	uint8	signTime;			//app验签时刻
+	uint8	errMsg;				//告警类型内容
+}TCsgArd72;
+
 typedef struct _TSZone{
 	uint16	wZoneMPNo;			//第N块跨台区测量点号
 	uint8	MaterAddr[6];		//电表地址
 	uint8	DcuAddr[6];			//电表所属集中器地址
 	uint8	byTime[6];			//发生时间
 }TZone;
+#if (MOS_MSVC)
+#pragma pack(1)
+#endif
+typedef struct _TTdInfo{
+	uint16 wMpNo;
+	uint8 addr[6];
+	uint8 bySec;
+	uint8 byMin;
+	uint8 byHour;
+	uint8 byDay;
+	uint8 byMon;
+	uint8 byYear;
+	uint8 type;
+}PACK TTdInfo;
+#if (MOS_MSVC)
+#pragma pack()
+#endif
+typedef struct _TCsgArd97       {
+	uint16 wNum;
+	TTdInfo Data[32];
+}TCsgArd97;
 
 typedef struct _TCsgArd99       {
 	uint8	byNum;				//跨台区电表块数
@@ -292,7 +349,13 @@ typedef union _UCsgAlm{
 	TCsgArd38	Ard38;
 	TCsgArd39	Ard39;
 	TCsgArd40	Ard40;
+	TCsgArd42   Ard42;
 	TCsgArd43	Ard43;
+#ifdef FUNC_NEW_BD
+	TCsgArd73	Ard73;
+#endif
+	TCsgArd72	Ard72;
+	TCsgArd97	Ard97;
 	TCsgArd99	Ard99;
 	TCsgArd9A	Ard9A;
 }UCsgAlmArd;
@@ -416,6 +479,17 @@ typedef struct _TCsgERD15{
 	MODULE_SLOT_T2	after;
 }TCsgERD15;
 
+#ifdef FUNC_NEW_BD
+typedef struct _TCsgERD16{
+	uint32		dwTime;
+}TCsgERD16;
+
+typedef struct _TCsgERD17{
+	uint32		dwSTime;
+	uint32		dwETime;
+}TCsgERD17;
+#endif
+
 typedef struct _TCsgERD99{
 	uint32		dwSTime;
 	uint32		dwETime;
@@ -438,6 +512,10 @@ typedef union _UCsgEvent2{
 	TCsgERD13	ERD13;
 	TCsgERD14	ERD14;
 	TCsgERD15	ERD15;
+#ifdef FUNC_NEW_BD
+	TCsgERD16	ERD16;
+	TCsgERD17	ERD17;
+#endif
 	TCsgERD99	ERD99;
 }UCsgEvent2;
 

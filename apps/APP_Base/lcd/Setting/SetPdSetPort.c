@@ -55,8 +55,8 @@ static const WIN_STRUCT g_wsSec[] =
 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	0,10,4,NULL,	 NULL,	NULL,	NULL, 3},
 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	3,10,4,NULL,	 NULL,	NULL,	NULL, 3},
 
-	{CT_BTN,	9,PS_WIN_LEFT|4,6, "确定", NULL, OnSerOk, NULL, 0},
-	{CT_BTN_CANCEL,	9,PS_WIN_RIGT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	9,PS_WIN_LEFT|6,6, "确定", NULL, OnSerOk, NULL, 0},
+	{CT_BTN_CANCEL,	9,PS_WIN_RIGT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static int _switch_status(char *status, int32 *nselect, bool b12)
@@ -160,10 +160,10 @@ static const WIN_STRUCT g_wsPort[] =
 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	0,10,6,NULL,	 NULL,	NULL,	NULL,5},
 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),	3,10,4,NULL,	 NULL,	NULL,	NULL, 3},
 
-	{CT_BTN,   9,PS_WIN_LEFT|4,6, "查询",  NULL,  OnBtnCheck,  NULL, 0},
-	{CT_BTN,   9,PS_WIN_RIGT|4,6, "禁止",  NULL,  OnBtnDel,  NULL, 0},
-	{CT_BTN,	12,PS_WIN_LEFT|4,6, "启用", NULL, OnBtnOKSer, NULL, 0},
-	{CT_BTN_CANCEL,	12,PS_WIN_RIGT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,   9,PS_WIN_LEFT|6,6, "查询",  NULL,  OnBtnCheck,  NULL, 0},
+	{CT_BTN,   9,PS_WIN_RIGT|6,6, "禁止",  NULL,  OnBtnDel,  NULL, 0},
+	{CT_BTN,	12,PS_WIN_LEFT|6,6, "启用", NULL, OnBtnOKSer, NULL, 0},
+	{CT_BTN_CANCEL,	12,PS_WIN_RIGT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static void OnBtnCheck(HPARA hPara)
@@ -274,8 +274,8 @@ static const WIN_STRUCT g_wsvideo[] =
 	{CT_STATIC,   0|PS_ROW_CENT,0,0, "网关",  NULL,  NULL,  NULL, 0},
 	{(CTRL_TYPE)(CT_EDIT|CT_E_IPS),	2,0,28,NULL,	 NULL,	NULL,	NULL, 45},
 
-	{CT_BTN,	8,PS_WIN_LEFT|4,6, "确定", NULL, OnBtnOkVideo, NULL, 0},
-	{CT_BTN_CANCEL,	8,PS_WIN_RIGT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	8,PS_WIN_LEFT|6,6, "确定", NULL, OnBtnOkVideo, NULL, 0},
+	{CT_BTN_CANCEL,	8,PS_WIN_RIGT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static void OnCtrlSel(HPARA hObj)

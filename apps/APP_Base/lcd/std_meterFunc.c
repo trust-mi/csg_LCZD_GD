@@ -191,11 +191,18 @@ TListInfo *p=(TListInfo *)hObj;
 	case 5: p->pszMsg = "15版表";   break;
 	case 6: p->pszMsg = "21版表";	break;
 	case 7: p->pszMsg = "24版表";	break;
+#if(MUSER == MAR_GUANG_ZHOU)
+	case 8: p->pszMsg = "分支数据监测单元";	break;
+#else
 	case 8: p->pszMsg = "15高精度";break;
+#endif
 	case 9: p->pszMsg = "光伏逆变器";break;
 	case 10: p->pszMsg = "充电桩";	break;
 	case 11: p->pszMsg = "空调";	break;
 	case 12: p->pszMsg = "基站";	break;
+	case 13: p->pszMsg = "虚拟电厂交易单元";	break;
+	case 14: p->pszMsg = "光伏协议转换器";    break;
+    case 15: p->pszMsg = "光伏智能断路器";    break;
 	}
 }
 
@@ -217,7 +224,7 @@ TListInfo *p=(TListInfo *)hObj;
     case 3:  p->pszMsg = "其他类型";	break;
 #else
     case 3: p->pszMsg = "分支装置";		break;
-	case 5: p->pszMsg = "其他类型";		break;
+	case 5: p->pszMsg = "网关表管理单元";	break;
 #endif
 	case 4: p->pszMsg = "智能量测";		break;
 	case 6:	p->pszMsg = "高精度表";		break;
@@ -226,6 +233,17 @@ TListInfo *p=(TListInfo *)hObj;
 	case 9: p->pszMsg = "空调";			break;
 	case 10: p->pszMsg = "基站";		break;
 	case 11: p->pszMsg = "协议转换单元"; break;
+	case 12: p->pszMsg = "分支数据监测单元";  break;
+#ifdef FUNC_VPP
+	case 13: p->pszMsg = "负荷类日前响应型";  break;
+	case 14: p->pszMsg = "负荷类小时响应型";  break;
+	case 15: p->pszMsg = "负荷类直控型";  break;
+	case 16: p->pszMsg = "发电类";  break;
+#endif
+	case 17: p->pszMsg = "分支监测模块";  break;
+	case 18: p->pszMsg = "分支电压感应模块";  break;
+	case 19: p->pszMsg = "光伏协议转换器";    break;
+    case 20: p->pszMsg = "光伏智能断路器";    break;
 	default: p->pszMsg = "未知类型";	break;
 	}
 }
@@ -239,17 +257,20 @@ TListInfo *p=(TListInfo *)hObj;
 
 	switch(p->nSelectID)
 	{
-	case 0: p->pszMsg = "RS485I";	break;
-	case 1: p->pszMsg = "RS485II";	break;
-	case 2: p->pszMsg = "RS485IV";	break;
-	case 3: p->pszMsg = "RS485V";	break;
-	case 4: p->pszMsg = "RS485VI";	break;
-	case 5: p->pszMsg = "RS485VII";	break;
+	case 0: p->pszMsg = "RS485-01";	break;
+	case 1: p->pszMsg = "RS485-02";	break;
+	case 2: p->pszMsg = "RS485-04";	break;
+	case 3: p->pszMsg = "RS485-05";	break;
+	case 4: p->pszMsg = "RS485-06";	break;
+	case 5: p->pszMsg = "RS485-07";	break;
 	case 6: p->pszMsg = "载波";		break;
 	case 7: p->pszMsg = "无线";		break;
 	case 8: p->pszMsg = "光纤";     break;
 	case 9: p->pszMsg = "混合";     break;
-	case 10: p->pszMsg = "其他";	break;
+	case 10: p->pszMsg = "本体分支";	break;
+	case 11: p->pszMsg = "扩展槽位1分支";	break;
+	case 12: p->pszMsg = "扩展槽位2分支";	break;
+	case 13: p->pszMsg = "其他";	break;
 	}
 }
 
@@ -362,13 +383,16 @@ void OnMasterSel(HPARA hObj)
 {///总分类型：0，用户表；1，总表
 TListInfo *p=(TListInfo *)hObj;
 
-	if (p->nSelectID)
+	switch(p->nSelectID)
 	{
-		p->pszMsg = "总表";
-	}
-	else
-	{
-		p->pszMsg = "用户表";
+	case 0: p->pszMsg = "用户表";		break;
+	case 1: p->pszMsg = "总表";			break;
+#ifdef FUNC_VPP
+	case 2: p->pszMsg = "参加需求响应";	break;
+	case 3: p->pszMsg = "参与电能量";	break;
+	case 4: p->pszMsg = "参与辅助服务";	break;
+#endif
+	default: p->pszMsg = " ";			break;
 	}
 }
 

@@ -141,6 +141,9 @@ typedef union _pDI{
 #ifdef FUNC_FLEXIBLE_CTRL
 	DIpDeclare(E1800100);
 #endif
+#ifdef FUNC_VPP
+	DIpDeclare(02250XFF);
+#endif
 //0D
 	DIpDeclare(E1006000);
 	DIpDeclare(E1006003);
@@ -177,6 +180,10 @@ typedef union _pDI{
 	EventpDeclare(13);
 	EventpDeclare(14);
 	EventpDeclare(15);
+	#ifdef FUNC_NEW_BD
+	EventpDeclare(16);
+	EventpDeclare(17);
+	#endif
 //0F
 	DIpDeclare(E3010001);			//FD1
 	DIpDeclare(E3010002);			//FD2
@@ -224,7 +231,12 @@ typedef union _pDI{
 	AlmpDeclare(38);
 	AlmpDeclare(39);
 	AlmpDeclare(40);
+	AlmpDeclare(42);
 	AlmpDeclare(43);
+	#ifdef FUNC_NEW_BD
+	AlmpDeclare(73);
+	#endif
+	AlmpDeclare(97);
 	AlmpDeclare(99);
 	AlmpDeclare(9A);
 	DIpDeclare(E0000230);

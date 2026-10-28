@@ -7,6 +7,8 @@
 #define LEN_645FM_HEAD		10
 #define LEN_645FM_TAIL		2
 #define	MAX_RX645FM_SIZE	(230+LEN_645FM_HEAD+LEN_645FM_TAIL)
+#define LOAD_GAP_CLASS_MAX  11
+#define LOAD_GAP_RETRY_SEC  (4*3600)  //没抄到4小时重试一次
 
 //控制字
 #define NODATA				0x40
@@ -123,13 +125,32 @@ typedef struct _TMDLT645 {
 	//采集过程信息
 	uint8   isReceveDayTime; //是否收到日冻结时标响应帧
 	uint32  last_cj_dataid;
+	uint32  ccoRequestIds[9]; 	  /* 整个分段采集窗口内请求的数据标识。 */
+	uint8   ccoValidPoints[9];    /* 各请求数据标识累计收到的有效数据点数。 */
+	uint8   ccoRequestNum;        /* 曲线分帧：1-0610按任务间隔逐点，2-0612每帧2点 */
+	uint8   curveSplitMode;       /* 曲线拆帧模式：0-未拆帧，1-0610单点拆帧，2-0612每帧最多2点 */
+	uint8   curveSplitIndex;      /* 当前拆分帧序号，从0开始 */
+	uint8   curveSplitTotal;      /* 本轮需要发送的拆分帧总数 */
+	uint8   curveSplitPointNum;   /* 每个拆分帧计划采集的曲线点数 */
+	uint16  curveSplitFlag;       /* 0610拆帧对应的采集标志，用于置位并触发下一帧 */
+	uint16  curveSplitGapMin;     /* 相邻任务采集点的时间间隔，单位：分钟 */
+	uint16  curveSplitMpNo;       /* 当前拆帧所属的测量点编号 */
+	uint32  curveSplitTaskTime;   /* 当前拆帧所属任务的执行时间，用于识别是否为同一轮任务 */
+	uint32  curveSplitDataId;     /* 当前拆帧采集的数据标识DI */
+	uint8   curveRequestNum;      /* 本次实际请求的点数 */
+	uint8   curveSplitValid;      /* 正常任务拆帧中已完整回复的点数 */
+	uint32  curveSplitBaseTime;   /* 本轮拆帧第一个采集点的存储时间，单位：分钟时间戳 */
     TLoadDDInfo ddInfo;      //暂存06100601数据
 	//全事件采集临时数据
     uint32  event_flag;      //事件标识
     uint8   event_inc_num;   //事件新增数量
 	uint8   event_cur_idx;   //事件采集当前索引
-
 }TMDLT645;
+typedef struct _TLoadGapMap {
+	uint32 dwCurveDI;   /* 任务中的0610数据标识 */
+	uint32 dwGapDI;     /* 0x04000A02..0x04000A13 */
+	uint8  byGapClass;  /* 1..13 */
+}TLoadGapMap;
 
 uint8 Tx_M645_07_Read(BOOL bAddPrefix,uint32 dwDI,uint8 *pData,uint8 byDataLen,uint8 *pAddr,uint8 *pOutBuf);
 uint32 Search645_07Frame(uint8 byDirect,BOOL bForce,HPARA hBuf,uint32 dwLen,uint32 *pdwOffset);
@@ -139,6 +160,10 @@ uint8 Tx_M645_07_Write(BOOL bAddPrefix,uint8 byCtrl,uint32 dwDI,uint8 *pData,uin
 void _SetEventIncInfo(TMasterFramePara *pPara,uint32 dataflag,uint8 incNum);
 BOOL _IsEventID(uint8 type,uint32 dataId);
 uint32 _EventProcess(TMasterFramePara *pPara,uint32 dataFlag,uint32 dataId);
+BOOL M645_IsCurvePointValid(uint16 mpno,uint32 id,uint32 time);
+void M645_ResetAllLoadGap(void);
+void M645_ResetLoadGap(uint16 wMPNo);
+BOOL M645_LoadLoadGapFromDb(uint16 wMPNo, uint8 byClass);
 
 extern void WriteDD(uint16 wMPNo,uint32 dwNo,uint32 dwValue);
 extern void  WriteYC(uint16 wMPNo,uint32 dwNo,int32 nValue);

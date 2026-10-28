@@ -21,6 +21,9 @@ extern BOOL JC_GetClockBattery(uint16 *pBattery);
 extern BOOL JC_GetPfSecSta(uint8 byType,uint8 byNo,uint8 *pData);
 extern BOOL JC_GetVol_Aux(uint16 *pVol);
 
+#ifdef FUNC_CURDROP
+static TCurInfo g_CurDrop={0};
+#endif
 static uint32 batErrTime = 0;
 
 TSysData *pGetSysData(void)
@@ -359,8 +362,10 @@ void sys_WriteAI(uint32 dwNo,uint32 dwVal)
 			{				
 				if((uint32)(nowTime - batErrTime) >= (uint32)(3*24*60*60))	//持续3天处于欠压状态判断为电池异常
 				{
+#ifndef FUNC_CURDROP
 					if(CSGAlmIsCheck(0x56))
 						mpCSGWriteAlmARD33(0,0x56,1,(uint16)dwVal,1);
+#endif
 					p->byAlmStatus |= BIT5;
 				}
 			}
@@ -524,8 +529,8 @@ uint32 dwStartTime;
 	{
 		byYear--;
 		byMon	= 12;
-		dwTime2	= MDW(byYear,byMon,0,0);
 	}
+	dwTime2	= MDW(byYear,byMon,0,0);
 
 	dwStartTime = p->dwStartTime;
 	dwStopTime = p->dwStopTime;
@@ -533,16 +538,6 @@ uint32 dwStartTime;
 	p->dwStartTime = dwStartTime;
 	p->dwStopTime = dwStopTime;
 
-	GetTime(&Time);
-	Time.Mon++;
-	Time.Day	= 1;
-	Time.Hour	= 0;
-	Time.Min	= 0;
-	if(Time.Mon > 12)
-	{
-		Time.Mon = 1;
-		Time.wYear++;
-	}
 	p->dwLastMinSTM = (dwTime/15)*15;
 	p->dwLastDSTM	= (dwTime/1440)*1440;
 	p->dwLastMSTM	= dwTime2;
@@ -662,3 +657,189 @@ BOOL dport_getDelay(uint16 mpno,uint32 *delay)
 }
 
 
+#ifdef FUNC_CURDROP
+static void curDrop_Data(void)
+{
+	int32 value;
+	uint8 i;
+	BOOL bOK=FALSE;
+
+	memset(g_CurDrop.Data[g_CurDrop.index],0,sizeof(int32)*6);
+	for (i=0;i<6;i++)
+	{
+		if(mpReadAI(0,i,&value))
+		{
+			g_CurDrop.Data[g_CurDrop.index][i] = value;
+			bOK = TRUE;
+		}
+	}
+//	printf("index %d value %d \n",g_loadDrop.index,g_loadDrop.loadData[g_loadDrop.index][0]);
+	if(bOK)
+	{
+		if(++g_CurDrop.index >= MAX_CURDROP_NUM)
+		{
+			g_CurDrop.index = 0;
+			g_CurDrop.allFlag = 1;
+		}
+	}
+}
+
+static BOOL _curDrop_value(uint8 step,uint8 inter,int32 *value)
+{
+	uint16 i,j=0,k,num;
+	float loadValue[6]={0};
+
+	num = (inter*60)/step;
+	num = max(num,1);
+	num = min(num,MAX_CURDROP_NUM);
+	if(g_CurDrop.allFlag)
+	{//已循环
+		for (i=0;i<num;i++)
+		{
+			j = g_CurDrop.index+MAX_CURDROP_NUM-i;
+			j %= MAX_CURDROP_NUM;
+			for (k=0;k<6;k++)
+			{
+				loadValue[k] += g_CurDrop.Data[j][k];
+			}
+		}
+		for (k=0;k<6;k++)
+			loadValue[k] /= num;
+	}
+	else
+	{
+		if(num < g_CurDrop.index)
+		{
+			for (i=0;i<num;i++)
+			{
+				j = g_CurDrop.index-1-i;
+				for (k=0;k<6;k++)
+					loadValue[k] += g_CurDrop.Data[j][k];
+			}
+			for (k=0;k<6;k++)
+				loadValue[k] /= num;
+		}
+		else
+		{
+			return FALSE;
+		}
+	}
+
+//	printf("num %d allflag %d now %d star %d end %d loadValue %f\n",num,g_loadDrop.allFlag,g_loadDrop.index,first,j,loadValue[0]);
+
+	if(value)
+	{
+		for (i=0;i<6;i++)
+		{
+			value[i] = (int)loadValue[i];
+		}
+	}
+	return TRUE;
+}
+
+static void curDrop_deal(uint8 inter,uint8 thresHold,uint32 lastrange)
+{
+	//uint32 nowTime = GetMSecs();
+	int32 interValue[6]={0},value[6]={0};
+	uint8 i,flag=0;
+	BOOL V[3],I[3];
+	
+	if (thresHold == 0)
+		return;
+
+	if (!_curDrop_value(2,inter,interValue))
+		return;
+
+	Trace("curDrop_deal IA %d IB %d IC %d",interValue[3],interValue[4],interValue[5]);
+	for (i=0;i<6;i++)
+	{
+		if(mpReadAI(0,i,&value[i]))
+		{
+			if (i < 3)
+			{
+				if ((uint32)(value[i]*100) > (uint32)(gVars.ACSCfg.wStdVolt*60))
+					V[i] = TRUE;
+				else
+					V[i] = FALSE;
+			}
+			else
+			{
+				if ((uint32)interValue[i] > lastrange)
+					I[i-3] = TRUE;
+				else
+					I[i-3] = FALSE;
+			}
+		}
+	}
+
+
+	for (i=0;i<3;i++)
+	{
+		if (V[i] && I[i])
+		{
+			Trace("curDrop_deal %d %d %d",i,value[i+3],thresHold);
+			if (g_CurDrop.happenFlag[i] != 0x5A)
+			{
+				if ((value[i+3]*100) < (interValue[i+3]*(100-thresHold)))
+				{
+					if (g_CurDrop.happenTime[i] == 0)
+						g_CurDrop.happenTime[i] = GetMSecs();
+					if ((GetMSecs() - g_CurDrop.happenTime[i]) > (6*1000))
+					{
+						g_CurDrop.happenFlag[i] = 0x5A;
+						g_CurDrop.happenTime[i] = 0;
+						flag |= (1 << i);
+					}
+				}
+				else
+				{
+					g_CurDrop.happenTime[i] = 0;
+					g_CurDrop.happenFlag[i] = 0xA5;
+				}
+			}
+			else
+			{
+				if ((value[i+3]*100) > (interValue[i+3]*(100-thresHold)))
+				{
+					g_CurDrop.happenTime[i] = 0;
+					g_CurDrop.happenFlag[i] = 0xA5;
+				}
+			}
+		}
+	}
+
+	if (flag != 0)
+	{
+		Trace("curDrop ON");
+		mpCSGWriteAlmARD33(0,0xA2,flag,interValue,value);
+	}
+}
+
+void curDrop_daemon(void)
+{
+	uint32 nowTime = GetMSecs();
+	uint8 thresHold = 0,inter = 0;
+	uint32 lastRange = 0;
+
+	if(!sys_curDrop(&thresHold,&inter,&lastRange))
+	{
+		thresHold = 95;
+		inter= 1;
+		lastRange = 200;	//0.2A
+	}
+
+	if(inter == 0)
+		inter = 1;
+	if(lastRange==0)
+		lastRange = 200;
+
+//	app_Trace("load drop step %d inter %d hold %d duration %d",step,inter,thresHold,duration);
+	if((uint32)(nowTime - g_CurDrop.lastTime) >= (uint32)(2*1000))
+	{
+		g_CurDrop.lastTime = nowTime;
+		curDrop_Data();
+	}
+	curDrop_deal(inter,thresHold,lastRange);
+}
+
+#endif // FUNC_CURDROP

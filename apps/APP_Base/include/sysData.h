@@ -102,6 +102,18 @@ typedef struct{
 	uint16	dealmp;				//处理的测点
 }TBTSubData;
 
+#ifdef FUNC_CURDROP
+#define MAX_CURDROP_NUM	120	//负荷数据
+typedef struct {
+	uint32	lastTime;			//最近刷新周期
+	int32	Data[MAX_CURDROP_NUM][6];
+	uint8	index;				//负荷数据序号
+	uint8	allFlag;			//满数据
+	uint8	happenFlag[3];		//0x5A
+	uint32	happenTime[3];
+	int32	happenValue[6];
+}TCurInfo;
+#endif // FUNC_CURDROP
 typedef struct{
 	uint8	blockFlag;			//是否开启分段广播对时功能
 	uint8	blockCount;			//分段校时次数
@@ -151,6 +163,21 @@ typedef struct {
 	TMoniotorInfo infoList[SAFE_MONIOTOR_NUM];
 }TSafeMoniotor;
 
+typedef struct  
+{
+	uint8	byStatus;					//告警状态0x5A:发生 0xA5:恢复 其他:未发生
+	uint32  dwStime;
+	uint32  dwEtime;
+}TCommLoss;
+
+typedef struct  
+{
+	uint8	byStatus;					//告警状态0x5A:发生 0xA5:恢复 其他:未发生
+	uint32  dwTime;
+	uint32  swdata;
+}TSwAbnormol;
+
+
 #define MAX_SYSAI_NUM			(16)	//系统数据
 
 typedef struct _TSysData{
@@ -175,12 +202,20 @@ typedef struct _TSysData{
 	uint8	byTimeFlag[192];			//校时标志
 	uint8	byFDJSFlag;					//分段校时标志
 	TProgram Program;					//编程键信息
-	uint8   sys_securityflag;			//系统安全监测
+	uint8   sys_securityflag;			//系统安全监测 BIT4-22端口 BIT5-35520 BIT6-USB
 	TBroadTime	broadTime;				//广播校时
     uint32  lastDataInitTime;           //上一次数据初始化时间
 	uint8	bak[40+144];
 	uint32	dwLastMinSTM;               //存盘时间
-	uint8	Reserved[15*1024+898];		//25-11-10 深圳程序已发布，增加dwLastMinSTM
+	TCommLoss tCommLoss;				//通信中断
+	uint16	wSwValid;					//开关异常检测标识
+#if (1) //固定使用老保电结构
+	TSwAbnormol tSwAbnormol[12];		//开关状态异常
+	uint8	Reserved[15*1024+740];		//25-11-10 深圳程序已发布，增加dwLastMinSTM
+#else
+	TSwAbnormol tSwAbnormol;			//开关状态异常
+	uint8	Reserved[15*1024+872];		//25-11-10 深圳程序已发布，增加dwLastMinSTM
+#endif
 	uint32	dwImagicE;
 }TSysData;
 

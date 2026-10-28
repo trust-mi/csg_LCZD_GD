@@ -363,11 +363,6 @@ BOOL popMsgShow(void)
 	}
 	pCtrActMsg	= pInfo->Info;
 	pCtrActMsg[299]	= 0;
-	if(!IsBackLight())
-	{
-		OpenBackLight();
-		g_LCDAlmFlag|=(BIT1|BIT7);
-	}
 	return TRUE;
 }
 
@@ -411,11 +406,6 @@ BOOL popInfoShow(void)
 		return FALSE;
 	pCtrActMsg	= pInfo->Info;
 	pCtrActMsg[299]	= 0;
-	if(!IsBackLight())
-	{
-		OpenBackLight();
-		g_LCDAlmFlag|=(BIT1|BIT7);
-	}
 	return TRUE;
 }
 
@@ -449,11 +439,6 @@ BOOL almInfoShow(void)
 	p->byAlmPtr++;
 	pCtrActMsg	= pInfo->Info;
 	pCtrActMsg[99]	= 0;
-	if(!IsBackLight())
-	{
-		OpenBackLight();
-		g_LCDAlmFlag|=(BIT1|BIT7);
-	}
 	return TRUE;
 }
 
@@ -482,17 +467,16 @@ static void OnPaint(HPARA hPara,BOOL bActive)
 			if(!almInfoShow())
 			{
 				g_LCDAlmFlag&= ~BIT1;
-				ClearWin();
-				WinClose();
+ 				ClearWin();
+ 				WinClose();
 				return;
 			}
 		}
 	}
-	if((showType)&&((uint32)(GetMSecs()-dwLastKeyTime) < 60000))
+	if(!IsBackLight())
 	{
-		ClearWin();
-		WinClose();
-		return;
+		OpenBackLight();
+		g_LCDAlmFlag|=(BIT1|BIT7);
 	}
 	ClearWin();
 	GotoCursor(16,0);
@@ -527,10 +511,19 @@ TLcdInfo *p=gpLcdInfo;
 
 	if(NULL == p)
 		return FALSE;
-	if(p->wPopStatus || p->wAlmStatus
-		||((p->msgValid)&&((p->msg.type == 1)||(p->msg.type == 0)||(p->msg.type == 3))))
+	if((p->msgValid)&&((p->msg.type == 1)||(p->msg.type == 0)||(p->msg.type == 3)))
+	{//重要信息
 		PopMsgWin();
-	if(p->wPopStatus||p->wAlmStatus||(p->msgValid&&p->msg.type == 1))
+	}
+	else if(p->wPopStatus || p->wAlmStatus)
+	{//其他信息按键60秒内不显示
+		if((uint32)(GetMSecs()-dwLastKeyTime) >= 60000)
+		{
+			PopMsgWin();
+			return TRUE;
+		}
+	}
+	if((p->msgValid&&p->msg.type == 1))
 	{
 		return TRUE;
 	}

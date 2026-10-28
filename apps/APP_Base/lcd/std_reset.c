@@ -110,6 +110,9 @@ static void _ResetSystem(uint8 byType)
 	switch(byType)
 	{
 	case 0:
+	#ifdef FUNC_NEW_BD
+		mpCSGWriteERD16(0x1A,0);
+	#endif
 		SystemReset("reboot");
 		break;
 	case 1: //数据初始化	
@@ -130,6 +133,9 @@ static void _ResetSystem(uint8 byType)
 		InitFKData(FALSE);
 		InitPara(0);
 		gVars.byParaInitIng = 0;
+		#ifdef FUNC_NEW_BD
+		mpCSGWriteERD16(0x1A,0);
+		#endif
 		SystemReset("reboot_init");
 		break;
 	case 3: //清除表档案

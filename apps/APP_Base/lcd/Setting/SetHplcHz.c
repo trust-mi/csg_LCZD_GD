@@ -5,7 +5,7 @@
 //	创建时间 : 2025年10月05日
 //	项目名称 : 南网基础应用
 //	操作系统 : 
-//	备    注 : 
+//	备    注 : 恢复航天中电路由功率，需要复位路由生效
 //	历史记录 : 
 ///////////////////////////////////////////////////////////////
 #include "app_base.h"
@@ -14,6 +14,8 @@
 static void OnHzBtnOk(HPARA hObj);
 static void OnHplcSet(HPARA hObj);
 static void OnPwBtnOk(HPARA hObj);
+static void OnPwHplc(HPARA hObj);
+static void OnPwHrf(HPARA hObj);
 static void OnPwSet(HPARA hObj);
 static void OnModuleFac(HPARA hObj);
 extern BOOL router_setParam(uint8 afn,uint32 dataId,uint8 *buf,uint8 len);
@@ -29,8 +31,8 @@ static const WIN_STRUCT g_wsHplcFunc[] =
 	{CT_STATIC, 6|PS_ROW_CENT,0,0, "工作频段:", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,6,9,17, NULL,	NULL, OnHplcSet, NULL, 0},
 	
-	{CT_BTN_OK,	12,PS_WIN_LEFT|4,6, "设置", NULL, OnHzBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,	12,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN_OK,	12,PS_WIN_LEFT|6,6, "设置", NULL, OnHzBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,	12,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 static void OnHplcSet(HPARA hObj)
@@ -91,7 +93,9 @@ void MenuHplcHzSet(HPARA hUser)
 
 /*******************************************分界线*******************************************/
 typedef struct _TLcdPowerBtn{
-	TListCtrl pw;
+//	TListCtrl pw;
+	TListCtrl hplc;
+	TListCtrl hrf;
 	TListCtrl fac;
 }TLcdCcoPw;
 
@@ -99,23 +103,43 @@ static const WIN_STRUCT g_wsPwFunc[] =
 {
 	{CT_STATIC, 0|PS_ROW_CENT,PS_WIN_CENT,0, "本地通信发射功率", NULL, NULL, NULL, 0},
 		
-// 	{CT_STATIC, 2|PS_ROW_CENT,0,0, "HPLC:", NULL, NULL, NULL, 0},
-// 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),2,9,10, NULL,NULL, NULL, NULL, 3},
-// 	{CT_STATIC, 2|PS_ROW_CENT,20,0, "SBuv", NULL, NULL, NULL, 0},
-// 	
-// 	{CT_STATIC, 4|PS_ROW_CENT,0,0, "HRF:", NULL, NULL, NULL, 0},
-// 	{(CTRL_TYPE)(CT_EDIT|CT_E_DIT),4,9,10, NULL,NULL, NULL, NULL, 3},
-// 	{CT_STATIC, 4|PS_ROW_CENT,20,0, "dBM", NULL, NULL, NULL, 0},
+	{CT_STATIC, 3|PS_ROW_CENT,0,0, "载波:", NULL, NULL, NULL, 0},
+	{CT_LISTCTRL,3,9,10, NULL,	NULL, OnPwHplc, NULL, 0},
+ 	
+	{CT_STATIC, 6|PS_ROW_CENT,0,0, "无线:", NULL, NULL, NULL, 0},
+	{CT_LISTCTRL,6,9,10, NULL,	NULL, OnPwHrf, NULL, 0},
 
-	{CT_STATIC, 4|PS_ROW_CENT,0,0, "状态:", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,4,9,10, NULL,	NULL, OnPwSet, NULL, 0},
+//	{CT_STATIC, 4|PS_ROW_CENT,0,0, "状态:", NULL, NULL, NULL, 0},
+//	{CT_LISTCTRL,4,9,10, NULL,	NULL, OnPwSet, NULL, 0},
 
-	{CT_STATIC, 8|PS_ROW_CENT,0,0, "厂商:", NULL, NULL, NULL, 0},
-	{CT_LISTCTRL,8,9,10, NULL,	NULL, OnModuleFac, NULL, 0},
+	{CT_STATIC, 9|PS_ROW_CENT,0,0, "厂商:", NULL, NULL, NULL, 0},
+	{CT_LISTCTRL,9,9,10, NULL,	NULL, OnModuleFac, NULL, 0},
 	
-	{CT_BTN,	12,PS_WIN_LEFT|4,6, "确定", NULL, OnPwBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,	12,PS_WIN_CENT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	12,PS_WIN_LEFT|6,6, "确定", NULL, OnPwBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,	12,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
 };
+
+static void OnPwHplc(HPARA hObj)
+{
+	TListInfo *p=(TListInfo *)hObj;
+	
+	switch(p->nSelectID)
+	{
+	case 0: p->pszMsg = "抬高功率";	break;
+	case 1: p->pszMsg = "恢复默认";	break;
+	}
+}
+
+static void OnPwHrf(HPARA hObj)
+{
+	TListInfo *p=(TListInfo *)hObj;
+	
+	switch(p->nSelectID)
+	{
+	case 0: p->pszMsg = "抬高功率";	break;
+	case 1: p->pszMsg = "恢复默认";	break;
+	}
+}
 
 static void OnPwSet(HPARA hObj)
 {
@@ -158,9 +182,20 @@ static void OnPwBtnOk(HPARA hObj)
 
 			buf[0] = 0xBE;
 			buf[1] = 0xBA;
-			buf[11] = pLcdCfg->pw.nSelectID?0:5;
-			buf[12] = 137;
-			buf[13] = 15;
+			if(pLcdCfg->hplc.nSelectID!=1)
+			{//hplc
+				buf[11] |= BIT0;
+				if(pLcdCfg->hplc.nSelectID==0)
+					buf[12] = 0x89;
+			}
+			if(pLcdCfg->hrf.nSelectID!=1)
+			{//hrf
+				buf[11] |= BIT2;
+				if(pLcdCfg->hrf.nSelectID==0)
+					buf[13] = 0x0F;
+				else
+					buf[13] = 0x80;
+			}
 			router_setParam(0xF0,0xE802F0DB,buf,14);
 			MsgBoxAutoClose( "提示","设置成功!",2);
 		}
@@ -189,11 +224,22 @@ void MenuCcoPwSet(HPARA hUser)
 	pLcdCfg	= (TLcdCcoPw *)(((size_t)pWin->hWinVar) + ArraySize(g_wsPwFunc)*sizeof(PARA_WIN_STRUCT));
 	pWinPara	= (PARA_WIN_STRUCT *)pWin->hWinVar;
 	
-	pWinPara[2].adwPara[1] = (size_t)&(pLcdCfg->pw);
-	pWinPara[4].adwPara[1] = (size_t)&(pLcdCfg->fac);
+//	pWinPara[2].adwPara[1] = (size_t)&(pLcdCfg->pw);
+//	pWinPara[4].adwPara[1] = (size_t)&(pLcdCfg->fac);
 	
-	pLcdCfg->pw.nSelectID = 0;
-	pLcdCfg->pw.nMaxNum = 2;
+//	pLcdCfg->pw.nSelectID = 0;
+//	pLcdCfg->pw.nMaxNum = 2;
+
+
+	pWinPara[2].adwPara[1] = (size_t)&(pLcdCfg->hplc);
+	pWinPara[4].adwPara[1] = (size_t)&(pLcdCfg->hrf);
+	pWinPara[6].adwPara[1] = (size_t)&(pLcdCfg->fac);
+
+	pLcdCfg->hplc.nSelectID = 0;
+	pLcdCfg->hplc.nMaxNum = 2;
+
+	pLcdCfg->hrf.nSelectID = 1;
+	pLcdCfg->hrf.nMaxNum = 2;
 
 	pLcdCfg->fac.nSelectID = 0;
 	pLcdCfg->fac.nMaxNum = 2;
@@ -202,4 +248,21 @@ void MenuCcoPwSet(HPARA hUser)
 	SetLineInfoEx(FONT16, 0, p );
 	SetWinStruct( p, g_wsPwFunc, ArraySize(g_wsPwFunc), 1 );
 	WinOnActive(pWin);
+}
+
+/*******************************************分界线*******************************************/
+//路由复位
+static void OnCRBtnOk(HPARA hObj)
+{
+	uint8 buf[1] = {0x01};
+
+	if(router_setParam(0xF0,0xE8020101,buf,1))
+		MsgBoxAutoClose("提示","复位命令已发送!",2);
+	else
+		MsgBoxAutoClose("提示","复位命令发送失败!",2);
+}
+
+void MenuCCOReboot(HPARA hUser)
+{
+	AckMsgBox("确认复位路由?",OnCRBtnOk,NULL,NULL,NULL);
 }

@@ -19,6 +19,12 @@ extern void ctrlInit(void);
 extern void yx_dataInit(void);
 extern void init_safeMonitor(void);
 extern void ccoInfoInit(void);
+extern void clear_meterdev_flag(void);
+extern void diffAlarmJcInit(uint8 id,uint32 dataId);
+extern void AddDefaultTask(uint8 type,BOOL bTaskValid);
+#ifdef FUNC_LVTS
+extern void init_Fz_meterParam(void);
+#endif
 
 #define MAX_MSG_TASK_NUM		8
 typedef struct _TSysUrgentMsgCtrl{
@@ -26,7 +32,7 @@ typedef struct _TSysUrgentMsgCtrl{
 	uint32	TasksList2[MAX_MSG_TASK_NUM];
 }TSysUrgentMsgCtrl;
 
-const DBC_ADDUSERDIC_T  default_user_dic[]={
+const DBC_ADDUSERDIC_T  user_dic_afn04[]={
 	{0x04,0xEFFFFFFD,1,1,1,0},
 	{0x04,0xE0000040,1,1,1,0},
 	{0x04,0xEFFFFFE8,1,1,1,0},
@@ -45,7 +51,6 @@ const DBC_ADDUSERDIC_T  default_user_dic[]={
 	{0x04,0xE1800040,1,1,2,0},
 	{0x04,0xE000FF00,CSG_MAX_MP_NUM,1,4,0},
 	{0x04,0xE080FF00,CSG_MAX_MP_NUM,1,4,0},
-	{0x0D,0x06120900,CSG_MAX_MP_NUM,90,41,0},
 #ifdef PEE_DEEP_APP
 	{0x04,0xE00012A0,1,1,2,0},
 	{0x04,0xE18000A0,1,1,2,0},
@@ -60,9 +65,14 @@ const DBC_ADDUSERDIC_T  default_user_dic[]={
 	{0x04,0xE0800216,1,1,2,0},
 	{0x04,0xE0800217,1,1,2,0},
 	{0x04,0xE0800218,1,1,2,0},
+#ifdef FUNC_CURDROP
+	{0x04,0xE00001A0,1,1,2,0},
+#endif
+};
 
-	{0x0D,0x0181FF01,CSG_MAX_MP_NUM,90,42,0},
-	{0x0D,0x0182FF01,CSG_MAX_MP_NUM,90,42,0},
+const DBC_ADDUSERDIC_T  user_dic_afn0d[]={
+	{0x0D,0x06120900,CSG_MAX_MP_NUM,90,41,0},
+	{0x0D,0x05600001,CSG_MAX_MP_NUM,90,41,0},
 //云南光伏
 #ifdef	PV_CTRL
 	{0x0D,0x02E601FF,CSG_MAX_MP_NUM,30,41,0},
@@ -81,8 +91,22 @@ const DBC_ADDUSERDIC_T  default_user_dic[]={
 	{0x0D,0x02E60F09,CSG_MAX_MP_NUM,30,41,0},
 	{0x0D,0x02E60F0A,CSG_MAX_MP_NUM,30,41,0},
 	{0x0D,0x02E60F0B,CSG_MAX_MP_NUM,30,41,0},
-	{0x0D,0x02E60F0C,CSG_MAX_MP_NUM,30,41,0}
+	{0x0D,0x02E60F0C,CSG_MAX_MP_NUM,30,41,0},
 #endif
+	//电碳日冻结
+	{0x0D,0xE1008080,CSG_MAX_MP_NUM,90,42,0},
+	{0x0D,0x05E10401,CSG_MAX_MP_NUM,90,42,0},
+	//负荷辨识
+	{0x0D,0x05E80001,CSG_MAX_MP_NUM,90,42,0},
+	{0x0D,0x06E80101,CSG_MAX_MP_NUM,90,41,0},
+	{0x0D,0x06E80001,CSG_MAX_MP_NUM,90,41,0},
+	{0x0D,0x02E00002,CSG_MAX_MP_NUM,90,41,0},
+	{0x0D,0x02E80002,CSG_MAX_MP_NUM,90,41,0},
+};
+
+const DBC_ADDUSERDIC_T  user_dic_acmeter[]={
+	{0x0D,0x0181FF01,CSG_MAX_MP_NUM,90,42,0},
+	{0x0D,0x0182FF01,CSG_MAX_MP_NUM,90,42,0},
 };
 
 extern void TK_BaseMaster(HPARA hArg);
@@ -96,7 +120,10 @@ extern BOOL InitTaskRunInfo(void);
 extern void DefTaskCheck(BOOL bInit);
 extern void sys_AddSta(uint32 dwNo,uint32 dwInc);
 extern void TK_mdeviceTask(HPARA hArg);
-extern void init_terCfg(uint8 *stdVol,uint16 *stdCur,uint16 *pulse);
+extern void init_terCfg(uint16 *stdVol,uint16 *stdCur,uint16 *pulse);
+extern void _init_taskcfg_E1009D00(void);
+extern void _init_taskcfg_sgz_jzq(void);
+extern void _init_twoway_interact_task(void);
 
 #ifdef SOFTWARE_PLAT_EULER
 #define HWCLK_SYNC_EXE "/data/ac_hwclk_sync/ac_hwclk_sync start"
@@ -107,9 +134,7 @@ extern void init_terCfg(uint8 *stdVol,uint16 *stdCur,uint16 *pulse);
 
 void Init_vars(void)
 {//初始化全局变量的初始值
-	TTime tTime;
-	uint16 rateI=0,pluse=0;
-	uint8 volt=0;
+	uint16 rateI=0,pluse=0,volt;
 
 	gpPorts		= MemAlloc(MAX_VPORT_NUM*sizeof(TPort));
 	memset(&gVars,0,sizeof(TVars));
@@ -130,19 +155,13 @@ void Init_vars(void)
 	os_Sleep(500);
 #endif
 	gVars.dwStartUpTime = GetSec();
-	GetSoftBuildTime(&tTime);
-	gVars.appinfo[0] = Bin2Bcd((uint8)(tTime.wYear-2000));
-	gVars.appinfo[1] = Bin2Bcd(tTime.Mon);
-	gVars.appinfo[2] = Bin2Bcd(tTime.Day);
-	gVars.appinfo[3] = Bin2Bcd(tTime.Hour);
-	gVars.appinfo[4] = Bin2Bcd(tTime.Min);
-	gVars.appinfo[5] = Bin2Bcd(tTime.Sec);
-
 	gVars.byUserType = MAR_STANDARD;
 	//初始化终端参数
 	init_terCfg(&volt,&rateI,&pluse);
+	if(volt == 570)
+		volt = 577;
 	app_Trace("volt %d rateI %d pluse %d",volt,rateI,pluse);
-	gVars.ACSCfg.byStdVolt = volt?volt:220;
+	gVars.ACSCfg.wStdVolt = volt?volt:2200;
 	gVars.ACSCfg.wRate_I = rateI?rateI:1;
 	gVars.ACSCfg.wConst = pluse?pluse:5000;
 }
@@ -261,6 +280,21 @@ void InitOTPCfg(void)
 		||(pCfg->dwImagicE != 0x87654321))
 	{
 		memset(pCfg,0,sizeof(TOTPCfg));
+	}
+	else
+	{
+		//初始化资产号是否存在数据中心
+		uint8 buf[25];
+		BOOL bSet=TRUE;
+
+		memset(buf,0,sizeof(buf));
+		if(CSG_PARAM_SUCCESS == sys_CSGxxParaRead(0,0xE0000B03,(uint8 *)buf,sizeof(buf)))
+		{
+			if((memcmp(pCfg->sys_assetnumer,buf,sizeof(pCfg->sys_assetnumer)) == 0)&&(strlen((char *)buf) == sizeof(pCfg->sys_assetnumer)))
+				bSet = FALSE;
+		}
+		if(bSet)
+			db_WriteNormalData(0,0x04,0xE0000B03,pCfg->sys_assetnumer,sizeof(pCfg->sys_assetnumer));
 	}
 }
 
@@ -536,7 +570,6 @@ void InitDiffPara(void)
 	TCSG_E0000800 *pCSG_E0000800;
 	TCSG_E0000801 *pCSG_E0000801;
 	TCSG_E00008FE *pCSG_E00008FE;
-	TCSG_E00008FF *pCSG_E00008FF;
 
 	pData = MemAlloc(4096);
 	if (pData)
@@ -651,9 +684,193 @@ void InitOverLoadPara(void)
 	}
 }
 
+#ifdef FUNC_VPP
+static void _user_dicVpp_unit(uint8 step,uint8 afn)
+{
+	DBC_ADDUSERDIC_T userDic[35];
+	uint8 size=0;
+	uint8 i,maxIndex;
+	uint32 dataId=0;
+
+	if(step == 0)
+	{
+		i=0;
+		maxIndex = 29;
+		dataId = 0x02250100;
+	}
+	else if(step == 1)
+	{
+		i=0;
+		maxIndex = 34;
+		dataId = 0x02250200;
+	}
+	else if(step == 2)
+	{
+		i=0;
+		maxIndex = 34;
+		dataId = 0x02250300;
+	}
+	else if(step == 3)
+	{
+		i=0;
+		maxIndex = 34;
+		dataId = 0x02250700;
+	}
+	else
+		return;
+	if(maxIndex>ArraySize(userDic))
+	{
+		app_Trace("user dir data place over max");
+		return;
+	}
+	for (;i<maxIndex;i++)
+	{
+		userDic[i].afn = afn;
+		userDic[i].dataid = dataId+i;
+		userDic[i].maxmetidnum = CSG_MAX_MP_NUM;
+		if(afn == 0x0C)
+		{
+			userDic[i].maxsavenum = 1;
+			userDic[i].idclass = 30;
+		}
+		else
+		{
+			userDic[i].maxsavenum = 90;
+			userDic[i].idclass = 41;
+		}
+		userDic[i].exattr=0;
+		size++;
+	}
+	dataCenter_AddUserDic(userDic,size,NULL,0);
+}
+
+static void _user_dicVpp_block(void)
+{
+	DBC_ADDUSERDIC_T userDic[6];
+	uint8 i;
+
+	for (i=0;i<6;i++)
+	{
+		userDic[i].afn = 0x0D;
+		userDic[i].dataid = 0x022502FF+i*0x100;
+		userDic[i].maxmetidnum = CSG_MAX_MP_NUM;
+		userDic[i].maxsavenum = 90;
+		userDic[i].idclass = 41;
+		userDic[i].exattr=0;
+	}
+	dataCenter_AddUserDic(userDic,7,NULL,0);
+}
+
+static void _user_dir(void)
+{
+	uint8 i;
+
+	for (i=0;i<4;i++)
+	{
+		_user_dicVpp_unit(i,0x0D);
+	}
+	for (i=1;i<4;i++)
+	{
+		_user_dicVpp_unit(i,0x0C);
+	}
+	_user_dicVpp_block();
+}
+
+#endif
+
+#ifdef FUNC_FLEXIBLE_CTRL
+static void _flexible_ari(void)
+{
+	DBC_ADDUSERDIC_T userDic[10];
+	uint8 i,index=0;
+	
+	for (i=0;i<2;i++)
+	{
+		userDic[index].afn = 0x0D;
+		userDic[index].dataid = 0x08000201+i*0x10;
+		userDic[index].maxmetidnum = CSG_MAX_MP_NUM;
+		userDic[index].maxsavenum = 90;
+		userDic[index].idclass = 41;
+		userDic[index].exattr=0;
+		index++;
+	}
+
+	for (i=0;i<7;i++)
+	{
+		userDic[index].afn = 0x0D;
+		userDic[index].dataid = 0x08000401+i;
+		userDic[index].maxmetidnum = CSG_MAX_MP_NUM;
+		userDic[index].maxsavenum = 90;
+		userDic[index].idclass = 41;
+		userDic[index].exattr=0;
+		index++;
+	}
+	dataCenter_AddUserDic(userDic,index,NULL,0);
+}
+
+static void _flexible_cn(void)
+{
+	DBC_ADDUSERDIC_T userDic[11];
+	uint8 i,index=0;
+	
+	for (i=0;i<4;i++)
+	{
+		userDic[index].afn = 0x0D;
+		userDic[index].dataid = 0x00E00001+i;
+		userDic[index].maxmetidnum = CSG_MAX_MP_NUM;
+		userDic[index].maxsavenum = 90;
+		userDic[index].idclass = 41;
+		userDic[index].exattr=0;
+		index++;
+	}
+	
+	for (i=0;i<2;i++)
+	{
+		userDic[index].afn = 0x0D;
+		userDic[index].dataid = 0x00E00201+i;
+		userDic[index].maxmetidnum = CSG_MAX_MP_NUM;
+		userDic[index].maxsavenum = 90;
+		userDic[index].idclass = 41;
+		userDic[index].exattr=0;
+		index++;
+	}
+
+	for (i=0;i<3;i++)
+	{
+		userDic[index].afn = 0x0D;
+		userDic[index].dataid = 0x00E00205+i;
+		userDic[index].maxmetidnum = CSG_MAX_MP_NUM;
+		userDic[index].maxsavenum = 90;
+		userDic[index].idclass = 41;
+		userDic[index].exattr=0;
+		index++;
+	}
+	for (i=0;i<2;i++)
+	{
+		userDic[index].afn = 0x0D;
+		userDic[index].dataid = 0x00E00102+i*2;
+		userDic[index].maxmetidnum = CSG_MAX_MP_NUM;
+		userDic[index].maxsavenum = 90;
+		userDic[index].idclass = 41;
+		userDic[index].exattr=0;
+		index++;
+	}
+	dataCenter_AddUserDic(userDic,index,NULL,0);
+}
+#endif
+
 static void _default_userDic(void)
 {
-	dataCenter_AddUserDic(default_user_dic,(uint8)ArraySize(default_user_dic),NULL,0);
+	dataCenter_AddUserDic(user_dic_afn04,(uint8)ArraySize(user_dic_afn04),NULL,0);
+	dataCenter_AddUserDic(user_dic_afn0d,(uint8)ArraySize(user_dic_afn0d),NULL,0);
+//	dataCenter_AddUserDic(user_dic_acmeter,(uint8)ArraySize(user_dic_acmeter),NULL,0);
+#ifdef FUNC_VPP
+	_user_dir();
+#endif
+#ifdef FUNC_FLEXIBLE_CTRL
+	_flexible_ari();
+	_flexible_cn();
+#endif
 }
 
 void VerCheck(void)
@@ -680,8 +897,6 @@ void VerCheck(void)
 		bRc = TRUE;
 	if(bRc)
 	{//变更
-		SET_DBC_WriteData_T(&dbWr,0,4,0xE0000B01,6,verbuf_new);
-		dataCenter_WriteNormalData(&dbWr,NULL,0);
 #if(MUSER == MAR_YUN_NAN)
 		InitTaskParas(FALSE);
 		os_Sleep(100);
@@ -725,6 +940,30 @@ void VerCheck(void)
 #endif
 			app_Trace("version change !!!");
 		}
+#elif (MUSER == MAR_GUANG_ZHOU)
+		if(0x010090 == dwVersion)
+		{//广州更新1分钟任务参数
+			_init_taskcfg_guangzhou();
+		}
+#if(APP_SEL == APP_JZQ)
+		if (0x010080 == dwVersion)
+		{
+			TCSG_E00001A0 t2;
+			t2.curRange = 0x95;
+			t2.curTime = 0x01;
+			t2.lastRange[0] = 0;
+			t2.lastRange[1] = 0x02;
+			t2.lastRange[2] = 0;
+			sys_CSGxxParaWrite(0,0xE00001A0,(uint8*)&t2,sizeof(TCSG_E00001A0));
+		}
+#ifdef FUNC_LVTS
+		if (0x010090 == dwVersion)
+		{//初始化分支测量点
+			init_Fz_meterParam();
+		}
+#endif
+
+#endif
 #endif
 
 #if(APP_SEL == APP_STTU)
@@ -736,8 +975,25 @@ void VerCheck(void)
 			SET_DBC_WriteData_T(&dbWr,0,4,0xEFFFFFF6,1,&dataShare);
 			dataCenter_WriteNormalData(&dbWr,NULL,0);
 		}
+
+// #ifdef FUNC_TWOWAY_INTERACTION
+// 		_init_twoway_interact_task();//双向互动任务
+// #endif
+		/*if(0x010050 == dwVersion)
+		{//广东现场临时测试使用
+			_init_taskcfg_E1009D00();
+		}*/
 #endif
 #endif
+
+#ifdef FUNC_DATASHARE //清模型，清设备注册标志
+		del_pdshare_model(FALSE);
+		clear_meterdev_flag();
+#endif
+
+	SET_DBC_WriteData_T(&dbWr,0,4,0xE0000B01,6,verbuf_new);
+	dataCenter_WriteNormalData(&dbWr,NULL,0);
+	app_Trace("Version change to %d",dwVersion);
 	}
 }
 
@@ -940,10 +1196,65 @@ void installPlcTasks(void)
 	}
 }
 
+#ifdef FUNC_LVTS
+void installFZTasks(void)
+{//分支端口安装采集任务
+	TTKI tki;
+	uint32 dwPortID;
+	TPort *pPort;
+	UCommInfo info;
+	TMasterPara *pPara;
+	int nPortNo;
+	uint8 i;
+	char szName[32]={0};
+	uint8 FZNoArry[]={PORT_FZ1_NO,PORT_FZ2_NO,PORT_FZ3_NO};
+
+	for(i=0;i<ArraySize(FZNoArry);i++)
+	{
+		memset(&info,0,sizeof(info));
+		dwPortID	= MDW2(PORT_SERIAL,FZNoArry[i]);
+		info.Serial.byCharSize	= 8;
+		info.Serial.dwBaud		= 9600;
+		info.Serial.dwFlags		= 0x20;
+#if(!MOS_MSVC)
+		info.Serial.byType		= MT_UART_MANG;
+#else
+		info.Serial.byType = MT_UART_MANG;
+#endif
+		info.Serial.fGetSerDevName = NULL;
+		info.Serial.byMode = MODE_MASTER; //主模式
+		nPortNo		= _AddPort(dwPortID,&info);
+		if(nPortNo >= 0)
+		{
+			tki.bNoDetached	= NO;
+			tki.ifTaskEntry	= (FV_H)TK_BaseMaster;
+			tki.iPri		= TP_NORMAL;
+			tki.idwStackSize= 0x30000;
+			tki.iArg		= (HPARA)(size_t)nPortNo;
+			sprintf(szName,"Master%d",FZNoArry[i]);
+			tki.iszName		= szName;
+			pPara	= MemAlloc(sizeof(TMasterPara));
+			// 			pPara->wUsrType		= gVars.byUsrType;
+			pPara->fGetGyInfo	= (FB_DH)GetMGyInfo;
+			pPara->fGetDeviceCfg= (FB_DH)_GetDeviceCfg;
+			pPara->fGetRealDevNum= _GetRealDevNum;
+			pPara->fGetRealDev	= (FB_DDH)_GetRealDev;
+			// 			pPara->wMaxDevNum	= MAX_MP_RS485;
+			pPort	= pGetPort((uint8)nPortNo);
+			pPort->hPara	= pPara;
+			os_tkInstall(&tki);
+		}
+	}
+}
+#endif
+
 void _installMasterTasks(void)
 {
 	installRS485Tasks();
 	installPlcTasks();
+#ifdef FUNC_LVTS
+	installFZTasks();
+#endif
 }
 
 static BOOL _GetRS232DevName(uint32 dwPortNo,HPARA hName)

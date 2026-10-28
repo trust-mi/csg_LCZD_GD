@@ -445,7 +445,7 @@ BOOL appm_deal_proxy(HPARA hData,HPARA hCache,uint32 attr,uint32 fid)
 }
 
 //应用管理
-BOOL ondeal_appCtrl(uint16 mNo,uint32 dataid,uint8 *pData)
+BOOL ondeal_appCtrl(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 {
 	uint8 *pBuf = pData;
 	uint8 num,i;

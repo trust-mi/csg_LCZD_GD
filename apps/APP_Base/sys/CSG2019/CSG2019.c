@@ -26,6 +26,10 @@ extern uint32 channel2SysPortID(char* pChannel);
 extern uint8 GetGlobalPortIndex(uint32 dwPortID);
 extern uint32 GetMonCycle(TTime *pTime);
 extern void SystemReset(char *Msg);
+extern void TimeInOrder(TTask_Para *pTaskPara,uint8 byTaskNo,uint8 byTaskType,TTime *pSTime,TTime *pETime,TTime *pUpTime);
+#ifdef FUNC_VPP
+extern BOOL check_taskHaveVpp(uint16 taskNo);
+#endif
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : IsUpComm
 //	函数功能 : 是否为上行帧
@@ -255,7 +259,7 @@ static uint32 _calcTxWaitTime(uint16 ptno,uint16 txlen)
 		else if(txlen < 1000)
 			delaytime = 500;
 		else 
-			delaytime = 800;		
+			delaytime = 1000;//qingyuanWKC800		
 	}
 /*	else
 	{
@@ -379,6 +383,10 @@ BOOL bZDSBFrameSuc = FALSE;	//主动上报组帧成功
 					SetAttachSize(tmpAlm.Ard.Ard22.byNum*sizeof(TSMeter));
 				else if (tmpAlm.Head.byType == 99)
 					SetAttachSize(tmpAlm.Ard.Ard99.byNum*sizeof(TZone));
+				else if(tmpAlm.Head.byType == 42)
+					SetAttachSize(tmpAlm.Ard.Ard42.wFrameLen);
+				else if(tmpAlm.Head.byType == 97)
+					SetAttachSize(tmpAlm.Ard.Ard97.wNum*sizeof(TTdInfo));
 				MoveNext( &shBaseUp, AT_AFN_13,dwDI);
 				dwJ++;
 			}
@@ -423,7 +431,7 @@ BOOL bZDSBFrameSuc = FALSE;	//主动上报组帧成功
 			if(TaskInfoGet(dwDI,&TaskPara,TaskType,sizeof(TaskPara)))
 			{
 				byTaskNo = LLBYTE(dwDI);
-				TimeInOrder(byTaskNo,byIndex,&StartTime,&EndTime,&UpTime);
+				TimeInOrder(&TaskPara,byTaskNo,byIndex,&StartTime,&EndTime,&UpTime);
 
 				bRc = FALSE;
 				if ((byTaskNo==0xFD) || (byTaskNo==0xFE))
@@ -447,6 +455,13 @@ BOOL bZDSBFrameSuc = FALSE;	//主动上报组帧成功
 						pReUpInfo = &pVar->cuvdata_reup[byTaskNo-0xFD][wI];
 						if (csg_mp_IsValid_Ex(pReUpInfo->mpno))
 						{
+#ifdef FUNC_LVTS
+							if (!csg_mp_NeedTaskReport(pReUpInfo->mpno))
+							{
+								memset(pReUpInfo,0xFF,sizeof(TCurveDataReup));
+								continue;
+							}
+#endif
 							validnum++;
 						}
 					}
@@ -457,7 +472,11 @@ BOOL bZDSBFrameSuc = FALSE;	//主动上报组帧成功
 						for (wI=0;wI<MAX_REUP_POINT;wI++)
 						{
 							pReUpInfo = &pVar->cuvdata_reup[byTaskNo-0xFD][wI];
-							if (csg_mp_IsValid_Ex(pReUpInfo->mpno))
+							if (csg_mp_IsValid_Ex(pReUpInfo->mpno)
+#ifdef FUNC_LVTS
+								&& csg_mp_NeedTaskReport(pReUpInfo->mpno)
+#endif
+								)
 							{
 								dwTmp += sizeof(TCSG_DATA_UNIT_ID);
 								dwTmp += GetAfn0DDISize(&shBaseUp,pReUpInfo->dataId);
@@ -505,6 +524,18 @@ BOOL bZDSBFrameSuc = FALSE;	//主动上报组帧成功
 
 					bRc = FALSE;
 				}
+#ifdef FUNC_VPP
+				if(TaskType == COMMTASK)
+				{//虚拟电厂几个特定任务，如果没有指定测量点，则不进行上报
+					if(!check_taskHaveVpp(byTaskNo))
+					{
+						Trace("up task %d have no mp data",byTaskNo);
+						bRc = FALSE;
+					}
+					else
+						bRc = TRUE;
+				}
+#endif
 				else
 					bRc = TRUE;
 				if(bRc)
@@ -681,7 +712,9 @@ uint32 dwCurTime=GetSec();
 static BOOL csg_Init(HPARA hArg)
 {//初始化
 	TCSG2019 *p=(TCSG2019*)GethGy();
+#if((MUSER == MAR_GUANG_DONG)||(MUSER == MAR_GUANG_ZHOU))
 	TProtocol *pProtocol=(TProtocol *)GethProtocol();
+#endif
 	uint8 i;
 
 	memset(p,0,sizeof(TCSG2019));
@@ -711,8 +744,8 @@ static BOOL csg_Init(HPARA hArg)
 #if((MUSER == MAR_GUANG_DONG)||(MUSER == MAR_GUANG_ZHOU))
 	if(pProtocol->wPortNo == 11)
 	{//以太网接口,东莞光纤-超1460时发送不出去
-		p->AckInfo.pTxCtrl->cacheLen = min(1400,CSG_BUF_SIZE);
-		p->UpInfo.pTxCtrl->cacheLen = min(1400,CSG_BUF_SIZE);
+		p->AckInfo.pTxCtrl->cacheLen = CSG_BUF_SIZE;//min(1400,CSG_BUF_SIZE);
+		p->UpInfo.pTxCtrl->cacheLen = CSG_BUF_SIZE;//min(1400,CSG_BUF_SIZE);
 	}
 	else
 #endif
@@ -761,7 +794,9 @@ void csg_RxMonitor(void)
 			}
 			else
 			{
+#if(MOS_LINUX)
 				return;
+#endif
 			}
 		}
 		if (dwSAddr == 0xFFFFFF)
@@ -1194,7 +1229,7 @@ static BOOL HaveAutoUpAlm(TCSG2019 *p,AFN_TYPE *pAt,uint32 *pDI)
 static BOOL HaveAutoUpTask(TCSG2019 *p,AFN_TYPE *pAt,uint32 *pDI)
 {
 	uint8 byI;
-
+	
 	//检查任务
 	if (CurTaskIsUpTime(p,&byI,COMMTASK))
 	{//普通任务
@@ -1284,6 +1319,9 @@ BOOL csg_TxMonitor(void)
 	}
 	if (p->bResetSystem & BIT0)
 	{
+	#ifdef FUNC_NEW_BD
+		mpCSGWriteERD16(0x1A,0);
+	#endif
 		p->bResetSystem &= ~BIT0;
 		SystemReset( "csg reboot" );
 		return FALSE;

@@ -131,9 +131,10 @@ void ondeal_search_finish(void);
 void ondeal_cco_minutedata(uint16 InLen,uint8 *pBuf);
 void ondeal_cco_minutefinish(void);
 BOOL IsMinuteDataInCache(uint16 mpno,uint32 frztime,uint32 dataId);
+uint16 _GetMinuteNumofFrztime(uint32 frztime);
 //
 void RouterDaemon(void);
-BOOL ondeal_CSGRouterCtrl(uint16 mNo,uint32 dataid,uint8 *pData);
+BOOL ondeal_CSGRouterCtrl(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len);
 //负荷曲线采集
 BOOL cco_loaddata_enable(void);
 //精准校时

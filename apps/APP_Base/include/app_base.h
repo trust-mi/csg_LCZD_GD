@@ -5,6 +5,7 @@
 #include "usrfunc.h"
 #include "usros.h"
 #include "usrdos.h"
+#include "userdb.h"
 #include "gy.h"
 #include "app_config.h"
 #include "mp.h"
@@ -22,7 +23,7 @@
 
 typedef struct _TTACSCfg{
 	uint8	byJCType;			//0x33-三相三线,0x55-无交采,0x34-三相四线   对应宏 MTP_JC
-	uint8	byStdVolt;			//标准电压									对应宏 STD_VOL
+	uint16	wStdVolt;			//标准电压									对应宏 STD_VOL
 	uint32	dwNEW_CAL_I;		//大电流校表点      
 	uint32	dwCAL_I_L;			//小电流校表点	   	
 	uint16	wStartPower;		//启动功率									对应宏START_POWER
@@ -79,7 +80,8 @@ typedef struct{
 	
 	uint8  curve_sta;       //---负荷曲线---
 
-	uint8  minute_sta;      //---分钟采集---
+	uint8  minute_CCO;      //---分钟采集---
+	uint8  minute_STA[(CSG_MAX_MP_NUM+7)/8];//STA是否支持分钟采集
 	uint8  minute_askcount; //查询次数（查询CCO是否支持分钟采集）
 	uint32 minute_lasttime;
 }TCCODeepenApp;
@@ -114,8 +116,6 @@ typedef struct _TVars{
 	uint8   byInitStatus;           //
 	uint8   byParaInitIng;          //参数初始化中
 	
-	uint8   appinfo[6];				//年月日时分  BCD码
-
 	uint32	dwStartUpTime;			//系统启动时间
 
 	TACSCfg	ACSCfg;
@@ -138,6 +138,11 @@ typedef struct _TVars{
 	uint8  csg_ctrl_stop;   //停止控制任务
 
 	uint8 appWait;
+
+	TMeterEvtInfo EvtInfo[CSG_MAX_MP_NUM];
+
+	uint8 gzTaskType;		//广州任务默认使用，0x10-加密，0x01-非加密，其他无效
+	uint8 EBikeStatus[(CSG_MAX_MP_NUM+7)/8];		//电动车充电桩状态，0-未充电，1-充电
 }TVars;
 
 extern TVars gVars;
@@ -163,6 +168,20 @@ typedef struct{
 	uint32	dwMaxRxTimeOut;			//最大接收超时时间
 	uint32  dwMaxCharTimeOut;		//最大字节超时
 }TCommCfg;
+
+typedef enum{
+    CYCLE_TYPE_1MIN,		//1分钟周期
+	CYCLE_TYPE_15MIN,		//15分钟周期
+	CYCLE_TYPE_60MIN		//60分钟周期
+}CycleType_t;
+
+typedef struct{
+    uint32 timestamp;           //周期起始时间戳（秒）
+    uint16 cycle_duration;      //本轮用时（秒）
+    uint16 avg_point_time;      //单点平均用时（秒）x10
+    uint16 total_points;        //测量点总数
+    uint16 valid_points;		//有效测量点个数
+}CycleData_t;//单个周期统计数据
 
 BOOL GetFileFullName(char *szfileName,char *szFullName);
 

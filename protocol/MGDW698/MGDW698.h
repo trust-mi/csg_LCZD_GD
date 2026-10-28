@@ -53,7 +53,9 @@ typedef struct _TMGDW698 {		//接受帧属性
 	uint8	framingType;		//分帧类型（FRAMING_LINK-链路层，FRAMING_APP-应用层）	
 	uint8	linkFrameCount;		
 	uint16	wLinkWPtr;			//链路写指针
-	uint8	LinkBuf[2048];
+	uint8	LinkBuf[2048];      //暂存APDU数据
+	uint16  wLinkFmWptr;        //链路写指针
+	uint8   LinkFrameBuf[2048]; //暂存整帧数据
 	uint8   byLastpiid;
 	uint8   byReportType;  //上报类型 06, 02
 	uint8	secStep;

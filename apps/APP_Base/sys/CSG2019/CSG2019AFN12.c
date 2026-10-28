@@ -12,7 +12,10 @@
 extern BOOL taskCSGReadFwd(TTime *pTime,uint8 byTaskNo,uint8 *pBuf,uint8 *pbyLen);
 extern BOOL IsAreaTask(uint32 DIArray[],uint8 DICnt);
 extern uint32 GetMonCycle(TTime *pTime);
-
+extern BOOL IsMinuteDataInCache(uint16 mpno,uint32 frztime,uint32 dataId);
+#ifdef FUNC_VPP
+extern BOOL IsVppTask(uint32 DIArray[],uint8 DICnt);
+#endif
 void DealAfn12(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 {
 TCSG2019 *pCSG2019 =  NULL;
@@ -345,6 +348,154 @@ void DealTaskData(TCSG_DATA_SHELL_BASE *pShBaseUp,TCSG_FULL_FRAME_AFN_BASE *pAfn
 							MoveNext(pShBaseUp,ATE_DTIME,0);									//处理新帧
 						}
 					}
+#ifdef FUNC_VPP
+					else if(IsVppTask(DI,byDICnt))
+					{//变长
+						uint8 index;
+						BOOL bFinish=FALSE;
+
+						pSelfDes = (TCSG_DATA_SELF_DES *)Data(pShBaseUp);
+						pShBaseUp->_pCursor = (void*)((size_t)pShBaseUp->_pCursor + sizeof(TCSG_DATA_SELF_DES));
+						pSelfDes->byType = 0;
+						pSelfDes->byPn = 0;																		//初始化Pn数量
+						pSelfDes->byDI = 0;																		//初始化DI数量
+						
+						for (byI=0;byI<byPnCnt;byI++)
+						{
+							//通过任务号获取测量点个数
+							wMpNum = GetVppNumOfTASK(byTaskNo,Pn[byI],p->pnArray);
+							for (wK=0;wK<wMpNum;wK++)
+							{
+								bRc = TRUE;								
+								wPn = p->pnArray[wK];
+								for (index = 0;index<33;index++)
+								{
+									pSelfDes->byPn = 0;															//初始化Pn数量
+									pSelfDes->byDI = 0;															//初始化DI数量
+									for (byJ=0;byJ<byDICnt;byJ++)
+									{
+										uint8 unitSize,unitMax;
+										uint32 dealID;
+										TSize_dataset sds;
+										DATA_SET_UNION uDataSet;
+										TCSG_POINT afnPoint;
+										uint16 infoLen,recordLen;
+										uint8 *pBuf = NULL,*pOutBuf;
+
+										bFinish=FALSE;
+										dwDI = DI[byJ];
+										pDataUnit = (TCSG_DATA_UNIT_ID *)Data(pShBaseUp);
+										MoveNext(pShBaseUp,ATE_UNIT_ID,0);										//信息点、数据标识填充
+										
+										wDA = Pn2DA(wPn);
+										pDataUnit->byDA1 = LLBYTE(wDA);
+										pDataUnit->byDA2 = HIBYTE(wDA);
+										pDataUnit->dwDI = dwDI;
+
+										if((dwDI==0x022502FF)||(dwDI == 0x022503FF)||(dwDI == 0x022507FF))
+										{
+											if(dwDI == 0x022502FF)
+												unitSize = 16;
+											else if(dwDI == 0x022503FF)
+												unitSize = (16+11);
+											else if(dwDI == 0x022507FF)
+											{
+												unitSize = (16+32*3+11*3);
+												unitMax = 10;
+											}
+											else
+												break;
+
+											//获取次数
+											bRc = sys_afn0d_GetDataIdInfo(dwDI,&sds);
+											afnPoint.pDI02250XFF = (TCSG_02250XFF *)Data(pShBaseUp);
+											if(bRc)
+											{
+												dealID = dwDI&0xFFFFFF00;
+												if(!cache_checkIn(wPn,0x0D,dealID,Time2Sec(pTime)))
+												{//数据不在缓冲区内
+													readRecord(wPn,Time2Sec(pTime),Time2Sec(pETime),0x0D,dealID,2,0);
+												}
+												pBuf = (uint8 *)cache_getTimeRecord(wPn,Time2Sec(pTime),dealID,&recordLen);
+												if(pBuf)
+												{
+													csg_dbasebuf_2_structdata(sds.data_type,pBuf,recordLen,(HPARA)&uDataSet);
+													infoLen = csg_structdata_2_gybuf(sds.data_type,0,0,(HPARA)&uDataSet,(uint8 *)&afnPoint.pDI02250XFF->total);
+
+													pOutBuf = (uint8 *)(afnPoint.pDI02250XFF+1);
+													dealID = (dwDI&0xFFFFFF00)+1+index;
+													if(!cache_checkIn(wPn,0x0D,dealID,Time2Sec(pTime)))
+													{//数据不在缓冲区内
+														readRecord(wPn,Time2Sec(pTime),Time2Sec(pETime),0x0D,dealID,2,0);
+													}
+													pBuf = (uint8 *)cache_getTimeRecord(wPn,Time2Sec(pTime),dealID,&recordLen);
+													if(pBuf)
+													{
+														csg_dbasebuf_2_structdata(sds.data_type,pBuf,recordLen,(HPARA)&uDataSet);
+														infoLen = csg_structdata_2_gybuf(sds.data_type,0,0,(HPARA)&uDataSet,pOutBuf);	
+														if(infoLen)
+														{
+															afnPoint.pDI02250XFF->now = Bin2Bcd((uint8)(infoLen/unitSize));
+															SetAttachSize(afnPoint.pDI02250XFF->now*unitSize);
+														}
+														if(index == ((afnPoint.pDI02250XFF->total+unitMax-1)/unitMax - 1))
+															bFinish = TRUE;
+													}
+													else
+														bFinish = TRUE;
+												}
+												else
+													bFinish = TRUE;
+											}
+											MoveNext(pShBaseUp,AT_AFN_0D,dwDI);
+										}
+										else
+										{
+											uint32 dataId;
+											BOOL bRc = FALSE;
+
+											if(index)
+												continue;
+												
+											sys_GetBlockDataIdAndIndex(dwDI,&dataId);
+											if(!cache_checkIn(wPn,0x0D,dataId,Time2Sec(pTime)) && !bRc)
+											{//数据不在缓冲区内
+												readRecord(wPn,Time2Sec(pTime),Time2Sec(pETime),0x0D,dataId,2,0);
+											}							
+											GetTaskData(wPn,dwDI,pTime,pShBaseUp);	
+										}
+										Trace("add data id %08X",dwDI);
+										pDataTime = (TCSG_DateTimeYMDHM_Positive*)Data(pShBaseUp);					//填充数据时间
+										CSG_DTToTimeYMDHM_Positive(pDataTime,pTime,TD21);
+										MoveNext(pShBaseUp,ATE_DTYMDHM,0);
+										pSelfDes->byDI++;
+									}
+									pSelfDes->byPn ++;																//当前测量点数据填充完毕
+
+									CSG_DTToTimeYYMDHm((TCSG_DateTimeYYMDHM*)Data(pShBaseUp),pTime,TD21);		//处理当前帧
+									MoveNext(pShBaseUp,ATE_DTIME,0);
+
+									if(bFinish)//最后一包
+										break;
+									else
+									{			
+										StartNewFrame(pAfnBaseDwn,pShBaseUp);										//开辟新帧
+										AddUnitID(pAfnBaseDwn,pShBaseUp,DataUnit.dwDI,DA2Pn(DataUnit.byDA1,DataUnit.byDA2),0);
+										MoveNext(pShBaseUp,ATE_UNIT_ID,0);											//处理新帧
+											
+										pSelfDes = (TCSG_DATA_SELF_DES *)Data(pShBaseUp);							//新帧自描述结构填充
+										pShBaseUp->_pCursor = (void*)((size_t)pShBaseUp->_pCursor + sizeof(TCSG_DATA_SELF_DES));
+										pSelfDes->byType = 0;
+											
+										pSelfDes->byPn = 0;															//初始化Pn数量
+										pSelfDes->byDI = 0;															//初始化DI数量
+									}
+								}
+							}
+						}
+						return;
+					}
+#endif
 					else
 					{
 						for (byJ=0;byJ<byDICnt;byJ++)

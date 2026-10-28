@@ -16,6 +16,9 @@
 #include "module.h"
 #include "transproxy.h"
 #include "../../protocol/MDLT645/MCSG645.h"
+#ifdef FUNC_VPP
+#include "../../protocol/VPP645/VPP645.h"
+#endif // FUNC_VPP
 extern BOOL getAreaDiscernSta(uint8 *pData);
 extern BOOL bGetNodePhaseInfo(uint16 wNo,uint8 *pData);
 extern BOOL bGetMPAreaSta(uint16 wNo,uint8 *pData);
@@ -33,6 +36,14 @@ extern BOOL flexible_checkDev(uint16 mpno);
 extern uint16 dualchan_getMpno(uint8 index);
 extern BOOL getMetDiffTime(uint16 mpno,uint32 *sendTime,uint32 *revTime,uint32 *metTime);
 extern void dealMetDiffTime(uint32 sendTime,uint32 revTime,uint32 metTime,uint32 *diffTime,uint8 *valid);
+extern BOOL JC_GetOtherStaData(uint8 byType, uint8 byNo, uint8* pData);
+
+#ifdef FUNC_LVTS
+extern FZSta FzStatus;
+extern FZData FzDatas;
+extern BOOL push_FzGetRealData(uint16 mpno,uint32 dwDI,uint32 dwMaxDelay);
+#endif
+
 
 #define MAX_DINUM			16				//组合抄读最大支持数据标识个数
 
@@ -161,8 +172,7 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 	{0x0208FF00,0x0208FF00,0,'R',MTP_NUL,sizeof(uint16) * 3},                        //电压波形失真度数据块
 	{0x02090100,0x02090300,1,'R',MTP_NUL,sizeof(uint16)},
 	{0x0209FF00,0x0209FF00,0,'R',MTP_NUL,sizeof(uint16) * 3},                        //电流波形失真度数据块
-	{0x02800001,0x02800001,0,'R',MTP_RR_I0,sizeof(T3Bytes)},                         //零线电流
-	{0x0220000D,0x0220000D,0,'R',MTP_NUL,sizeof(T3Bytes)},                         	//零序电流
+	{0x02800001,0x02800001,0,'R',MTP_RR_IN,sizeof(T3Bytes)},                         //零线电流
 	{0x02800002,0x02800002,0,'R',MTP_RR_HZ,sizeof(uint16)},                          //电网频率
 	{0x02800003,0x02800003,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //一分钟有功平均功率
 	{0x02800004,0x02800004,0,'R',MTP_NUL,sizeof(T3Bytes)},                           //当前有功需量
@@ -213,13 +223,24 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 	{0x020B0302,0x020B0315,0,'R',MTP_DXB,sizeof(uint16)},
 	{0x020B03FF,0x020B03FF,0,'R',MTP_DXB,sizeof(uint16) * 21},                       //C相电流谐波含量数据块
 
-	{0x020C01FF,0x020C01FF,0,'R',MTP_RR_PWR,sizeof(T3Bytes) * 21},                   //A相谐波有功功率数据块
-	{0x020C0100,0x020C0115,0,'R',MTP_RR_PWR,sizeof(T3Bytes)},						 //A相谐波有功功率
-	{0x020C02FF,0x020C02FF,0,'R',MTP_RR_PWR,sizeof(T3Bytes) * 21},                   //B相谐波有功功率数据块
-	{0x020C0200,0x020C0215,0,'R',MTP_RR_PWR,sizeof(T3Bytes)},						 //B相谐波有功功率
-	{0x020C03FF,0x020C03FF,0,'R',MTP_RR_PWR,sizeof(T3Bytes) * 21},                   //C相谐波有功功率数据块
-	{0x020C0300,0x020C0315,0,'R',MTP_RR_PWR,sizeof(T3Bytes)},						 //C相谐波有功功率
-	{0x020C04FF,0x020C04FF,0,'R',MTP_RR_PWR,sizeof(T3Bytes)},						//合相谐波有功功率数据块
+	{0x020C0100,0x020C0115,1,'R',MTP_XB_PWR,sizeof(T3Bytes)},						 //A相谐波有功功率
+	{0x020C01FF,0x020C01FF,0,'R',MTP_XB_PWR,sizeof(T3Bytes) * 21},                   //A相谐波有功功率数据块
+	{0x020C0200,0x020C0215,1,'R',MTP_XB_PWR,sizeof(T3Bytes)},						 //B相谐波有功功率
+	{0x020C02FF,0x020C02FF,0,'R',MTP_XB_PWR,sizeof(T3Bytes) * 21},                   //B相谐波有功功率数据块
+	{0x020C0300,0x020C0315,1,'R',MTP_XB_PWR,sizeof(T3Bytes)},						 //C相谐波有功功率
+	{0x020C03FF,0x020C03FF,0,'R',MTP_XB_PWR,sizeof(T3Bytes) * 21},                   //C相谐波有功功率数据块
+	{0x020C0400,0x020C0415,1,'R',MTP_XB_PWR,sizeof(T3Bytes)},					 	 //合相谐波有功功率
+	{0x020C04FF,0x020C04FF,0,'R',MTP_XB_PWR,sizeof(T3Bytes) * 21},					 //合相谐波有功功率数据块
+
+	{0x020D0102,0x020D0115,1,'R',MTP_XB_ANG,sizeof(uint16)},						 //A相谐波电压电流相角
+	{0x020D01FF,0x020D01FF,0,'R',MTP_XB_ANG,sizeof(uint16) * 20},                    //A相谐波电压电流相角数据块
+	{0x020D0202,0x020D0215,1,'R',MTP_XB_ANG,sizeof(uint16)},						 //B相谐波电压电流相角
+	{0x020D02FF,0x020D02FF,0,'R',MTP_XB_ANG,sizeof(uint16) * 20},                    //B相谐波电压电流相角数据块
+	{0x020D0302,0x020D0315,1,'R',MTP_XB_ANG,sizeof(uint16)},						 //C相谐波电压电流相角
+	{0x020D03FF,0x020D03FF,0,'R',MTP_XB_ANG,sizeof(uint16) * 20},                    //C相谐波电压电流相角数据块
+
+	{ 0x02E00002,0x02E00002,0,'R',MTP_GY,sizeof(uint8) },								//电瓶车充电标识
+	{ 0x02E80002,0x02E80002,0,'R',MTP_GY,sizeof(uint8) },								//电瓶车充电标识-GD 
 
 	{0x04000101,0x04000101,0,'R',MTP_DATE,sizeof(TCSG_DateTimeYMDW)},                //日期及星期
 	{0x04000102,0x04000102,0,'R',MTP_TIME,sizeof(TCSG_CurTimeHmS)},                  //时间
@@ -327,6 +348,7 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 	{0xE10002FF,0xE10002FF,0,'R',MTP_NUL,sizeof(uint16) * 20},
 	{0xE1000301,0xE1000314,0,'R',MTP_NUL,sizeof(uint16)},
 	{0xE10003FF,0xE10003FF,0,'R',MTP_NUL,sizeof(uint16) * 20},
+	/************** WARNING: 采集WSD电能表 0x031000xx 数据时会导致电能表异常 **************/
 	{0x03100000,0x03100000,0,'R',MTP_NUL,sizeof(TCSG_03100000)},                     //(本月)电压合格率统计数据
 	{0x03100100,0x03100100,0,'R',MTP_NUL,sizeof(TCSG_03100000)},                     //(本月)A相电压合格率统计数据
 	{0x03100200,0x03100200,0,'R',MTP_NUL,sizeof(TCSG_03100000)},                     //(本月)B相电压合格率统计数据
@@ -382,6 +404,15 @@ const TSize_dataset  csg_afnc_size_dataset[]={
 
 #ifdef FUNC_FLEXIBLE_CTRL
 	{0xE1800100,0xE1800100,0,'R',MTP_NUL,sizeof(TCSG_E1800100)},
+	{0x08000201,0x08000205,1,'R',MTP_GY, sizeof(uint8)},
+	{0x08000301,0x08000307,1,'R',MTP_GY, sizeof(uint8)},
+	{0x08000401,0x08000407,1,'R',MTP_GY,sizeof(uint16)},
+#endif
+
+#ifdef FUNC_VPP
+	{0x022502FF,0x022502FF,0,'R',MTP_GY, sizeof(TCSG_02250XFF)},
+	{0x022503FF,0x022503FF,0,'R',MTP_GY, sizeof(TCSG_02250XFF)},
+	{0x022507FF,0x022507FF,0,'R',MTP_GY, sizeof(TCSG_02250XFF)},
 #endif
     /*********************************WSD扩展分界线********************************/
 	{0xEEFFFFFF,0xEEFFFFFF,0,'R',MTP_NUL,sizeof(TCSG_EEFFFFFF)},
@@ -535,6 +566,7 @@ uint16 sys_flexibleDataLen(uint32 dataid,uint8 *unitLen)
 		||((dataid>=0x08000208)&&(dataid<=0x08000214))
 		||( dataid==0x08000301)
 		||((dataid>=0x08000313)&&(dataid<=0x08000326))
+		||(dataid==0x00E00001)
 		)
 		return 1;
 	//2字节
@@ -545,6 +577,8 @@ uint16 sys_flexibleDataLen(uint32 dataid,uint8 *unitLen)
 		||((dataid>=0x08000401)&&(dataid<=0x08000427))
 		||((dataid>=0x08000501)&&(dataid<=0x08000504))
 		||((dataid>=0x08000506)&&(dataid<=0x08000515))
+		||(dataid==0x00E00003)||(dataid==0x00E00004)||(dataid==0x00E00204)
+		||(dataid==0x00E00207)
 		)
 		return 2;
 	//3字节
@@ -556,7 +590,12 @@ uint16 sys_flexibleDataLen(uint32 dataid,uint8 *unitLen)
 		)
 		return 3;
 	//4字节
-	if(((dataid>=0x08030000)&&(dataid<=0x08032400))||(dataid == 0x08000107))
+	if(((dataid>=0x08030000)&&(dataid<=0x08032400))||(dataid == 0x08000107)
+		||((dataid>=0x00E00201)&&(dataid<=0x00E00203))
+		||(dataid==0x00E00205)||(dataid==0x00E00206)
+		||(dataid==0x00E00102)
+		||((dataid>=0x00E00104)&&(dataid<=0x00E00106))
+		)
 		return 4;
 	//5字节
 	if((dataid>=0x08040100)&&(dataid<=0x08042400))
@@ -571,6 +610,8 @@ uint16 sys_flexibleDataLen(uint32 dataid,uint8 *unitLen)
 		return 32;
 	if((dataid>=0x24360001)&&(dataid<=0x2436000A))
 		return 38;
+	if(dataid == 0x00E00002)
+		return 66;
 
 	//可变长度
 	//1字节
@@ -599,7 +640,7 @@ uint16 sys_flexibleDataLen(uint32 dataid,uint8 *unitLen)
 		if(len == 0xFF)
 			return 0;
 		else
-			return 1;
+			return 1;//返回当前长度
 	}
 	return 0xFFFF;
 }
@@ -624,6 +665,42 @@ BOOL sys_flexibleHaveNum(uint32 dataid,uint8 *total)
 }
 #endif
 
+#ifdef FUNC_VPP
+uint16 sys_vppDataLen(uint32 dataid,uint8 *unitLen)
+{
+	if(unitLen)//先至固定长度
+		*unitLen = 0;
+	//固定长度
+	if((dataid == 0x02250100)
+		|| ((dataid >= 0x02250105) && (dataid <= 0x02250107))
+		|| ((dataid >= 0x02250112) && (dataid <= 0x02250114))
+		|| ((dataid >= 0x02250119) && (dataid <= 0x0225011A))
+		)
+		return 3;
+	else if(((dataid >= 0x02250101) && (dataid <= 0x02250103))
+		|| ((dataid >= 0x02250108) && (dataid <= 0x0225010F))
+		|| ((dataid >= 0x0225011B) && (dataid <= 0x0225011C))
+		)
+		return 11;
+	else if(((dataid >= 0x02250110) && (dataid <= 0x02250111))
+		||   (dataid == 0x02250117)
+		)
+		return 8;
+	else if((dataid == 0x02250115) || (dataid == 0x02250118))
+		return 32;
+	else if((dataid == 0x02250116))
+		return 64;
+	else if(dataid == 0x022504ff)
+		return (64+32+32+11+11+2+2+11);
+	else if(dataid == 0x022505ff)
+		return (32+11*8);
+	else if(dataid == 0x022506ff)
+		return (32+11*4);
+	//可变长度--不再此处处理，需要分帧召测
+	return 0xFFFF;
+}
+#endif
+
 
 uint16 sys_afn0c_GetDataIdSize(uint32 dataid)
 {
@@ -631,8 +708,14 @@ uint16 sys_afn0c_GetDataIdSize(uint32 dataid)
 
 	if(i >= ArraySize(csg_afnc_size_dataset))
 	{
+		uint16 len;
 #ifdef FUNC_FLEXIBLE_CTRL
-		uint16 len = sys_flexibleDataLen(dataid,NULL);
+		len = sys_flexibleDataLen(dataid,NULL);
+		if(len != 0xFFFF)//有效数据
+			return (uint16)(len+GetAttachSize());
+#endif
+#ifdef FUNC_VPP
+		len = sys_vppDataLen(dataid,NULL);
 		if(len != 0xFFFF)//有效数据
 			return (uint16)(len+GetAttachSize());
 #endif
@@ -640,7 +723,11 @@ uint16 sys_afn0c_GetDataIdSize(uint32 dataid)
 	}
 	if((dataid == 0xE1800026)||(dataid == 0xE1800032)
 	||((dataid >= 0xE1800034)&&(dataid <= 0xE1800036))
-	||(dataid == 0xEEFFFFFF))
+	||(dataid == 0xEEFFFFFF)
+#ifdef FUNC_VPP
+	||(dataid == 0x022502FF)||(dataid == 0x022503FF)||(dataid == 0x022507FF)
+#endif
+	)
 		return (uint16)(csg_afnc_size_dataset[i].data_size+GetAttachSize());
 	return csg_afnc_size_dataset[i].data_size;
 }
@@ -651,9 +738,10 @@ BOOL sys_afn0c_GetDataIdInfo(uint32 dataid,TSize_dataset *pDataSet)
 
 	if(i == 0xFFFF)
 	{
+		uint8 dataLen=0;
+		uint16 len ;
 #ifdef FUNC_FLEXIBLE_CTRL
-		uint8 dataLen;
-		uint16 len = sys_flexibleDataLen(dataid,&dataLen);
+		len = sys_flexibleDataLen(dataid,&dataLen);
 		if((len != 0xFF) && (len != 0xFFFF))
 		{//非自定义
 			pDataSet->data_sid = dataid;
@@ -662,6 +750,19 @@ BOOL sys_afn0c_GetDataIdInfo(uint32 dataid,TSize_dataset *pDataSet)
 			pDataSet->frz_type = 'R';
 			pDataSet->data_type = MTP_GY;
 			pDataSet->data_size = MW(dataLen,(uint8)len);
+			return TRUE;
+		}
+#endif
+#ifdef FUNC_VPP
+		len = sys_vppDataLen(dataid,NULL);
+		if((len != 0xFF) && (len != 0xFFFF))
+		{//
+			pDataSet->data_sid = dataid;
+			pDataSet->data_eid = dataid;
+			pDataSet->data_idx = 0;
+			pDataSet->frz_type = 'R';
+			pDataSet->data_type = MTP_GY;
+			pDataSet->data_size = len;
 			return TRUE;
 		}
 #endif
@@ -1141,6 +1242,7 @@ static BOOL GetCurXLData(uint16 wMPNo,uint32 dwPoint ,uint8 *pXL)
 
 	startno = (dwNo-1)*5;
 	num		= (byRated == 0xFF) ? OOP_FULL_RATES : 1;
+	startno += (byRated == 0xFF) ? 0 : byRated;//兼容分费率读取
 	for(i=0; i<num; i++)
 	{
 		if(mpReadXL(wMPNo,startno+i,&XL))
@@ -1182,7 +1284,7 @@ static BOOL GetCurXLData(uint16 wMPNo,uint32 dwPoint ,uint8 *pXL)
 			pXL[len++]	= Bin2Bcd(XL.Time.Day);
 			pXL[len++]	= Bin2Bcd(XL.Time.Mon);
 			pXL[len++]	= Bin2Bcd((uint8)(XL.Time.wYear%100));
-            if((startno == 10) || (startno == 15))
+            if((startno >= 10) && (startno <= 19))
 			{
 				int32 lTmp;
 				lTmp = (int32)XL.dwValue;
@@ -1401,7 +1503,7 @@ static BOOL GetCurYC ( uint16 wMPNo,uint32 dwPoint ,uint8 *pYC)
 				uint8 buff[128]={0};
 				uint32 oad = 0x0207FF00;
 				uint8 *pangle = &buff[0];
-				if(bDirectGetData(wMPNo,&oad,1,buff))
+				if(bDirectGetData(wMPNo,&oad,1,buff,NULL))
 				{
 					uint16 wAngle;
 					uint8 byNo;
@@ -1458,7 +1560,7 @@ static BOOL GetCurYC ( uint16 wMPNo,uint32 dwPoint ,uint8 *pYC)
 	}
 	else if (dwPoint == 0x02800001)
 	{//零线电流
-		if(mpReadAI(wMPNo,18,&nYC))
+		if(mpReadAI(wMPNo,30,&nYC))
 		{
 			IsNegative = FALSE;
 			if(nYC < 0)
@@ -1712,6 +1814,20 @@ BOOL bRc = FALSE;
 	return bRc;
 }
 
+#ifdef FUNC_VPP
+static BOOL _vppUnDirectData(uint32 *pDIList,uint8 Num)
+{
+	uint8 byI;
+	
+	for (byI=0;byI<Num;byI++)
+	{
+		if((pDIList[byI] == 0x022502ff)||(pDIList[byI] == 0x022503ff)||(pDIList[byI] == 0x022507ff))
+			return TRUE;
+	}
+	return FALSE;
+}
+#endif
+
 static BOOL GetDirectData(uint32 *pDIList,uint8 Num)
 {//是否直抄表计数据
 	uint8 byI;
@@ -1754,6 +1870,37 @@ static BOOL GetDirectData(uint32 *pDIList,uint8 Num)
 		return TRUE;
 }
 
+#ifdef FUNC_VPP
+static uint8 _vpp_fnIndex(uint16 mpno,uint32 dataID)
+{
+	TCSG2019 *p = (TCSG2019*)GethGy();
+	uint8 index = 0;
+
+	if(p->vppInfo.dataId)
+	{
+		if((p->vppInfo.dataId == dataID)&&(p->vppInfo.mpno == mpno))
+		{
+			index = p->vppInfo.index;
+			p->vppInfo.index++;
+		}
+		else
+		{
+			p->vppInfo.index=0;
+			p->vppInfo.dataId = dataID;
+			p->vppInfo.mpno = mpno;
+		}
+	}
+	else
+	{
+		p->vppInfo.dataId = 1;
+		p->vppInfo.index=0;
+		p->vppInfo.dataId = dataID;
+		p->vppInfo.mpno = mpno;
+	}
+	return index;
+}
+#endif
+
 void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 {
 	TCSG2019 *p = (TCSG2019*)GethGy();
@@ -1763,7 +1910,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 	TCSG_POINT afnPoint;
 	FLAG_ARRAY_UNION uArray;
 	FatchMPandDIEx	*pDI = p->pMPandDI.DI2MP;
-	TCSG_EEEEEENN *pEN;
+	FatchMPandDIEx mpDI;
 	TTime tTime;
 	BOOL bRc = FALSE;
 	uint8 *pRx = NULL;													//pRx对应byRxBuf
@@ -1771,12 +1918,14 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 	uint8 *pData = NULL;
 	uint8 byRxBuf[512];													//透抄接收缓冲区
 	uint8 byI;
+	uint8 byBlockLen;
 	uint16 wMPNo;
 	uint16 wPn;
 	uint32 dwCurDI;
 	uint8 byEDC;
 	uint32 dwSecs;
 	uint32 dwTmp;
+	uint32 dwRxDI;
 
 	CHECKPTR0( pAfnBaseDwn );
 	CHECKPTR0( p );
@@ -1793,24 +1942,30 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 			{
 				byEDC = 0;
 				wMPNo = p->pnArray[wPn];								//获取当前测量点号
+				mpDI = pDI[wMPNo];
 				if (wMPNo == 0)
 					bRc = FALSE;
 				else if (wMPNo == 2000)
 					bRc = FALSE;
 				else if (csg_mp_IsGy97(wMPNo))
 					bRc = FALSE;
+#ifdef FUNC_VPP
+				else if(_vppUnDirectData(mpDI.DI,mpDI.byDINum))
+					bRc = FALSE;
+#endif
 				else
-					bRc = GetDirectData(pDI[wMPNo].DI,pDI[wMPNo].byDINum);
+					bRc = GetDirectData(mpDI.DI,mpDI.byDINum);
 
 				if(bRc)
 				{
-					if (bDirectGetData(wMPNo,pDI[wMPNo].DI,pDI[wMPNo].byDINum,byRxBuf))
+					memset(byRxBuf,0xFF,sizeof(byRxBuf));
+					if (bDirectGetData(wMPNo,mpDI.DI,mpDI.byDINum,byRxBuf,NULL))
 					{
 						pRx = byRxBuf;
-						if (pDI[wMPNo].byDINum == 1)
+						if (mpDI.byDINum == 1)
 						{
 							uint32 len = GetAttachSize();
-							dwCurDI = pDI[wMPNo].DI[0];
+							dwCurDI = mpDI.DI[0];
 
 							AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
 							MoveNext(&shBaseUp,ATE_UNIT_ID,0);
@@ -1827,12 +1982,23 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 						}
 						else
 						{
-							for (byI=0;byI<pDI[wMPNo].byDINum;byI++)
+							for (byI=0;byI<mpDI.byDINum;byI++)
 							{
-								pEN = (TCSG_EEEEEENN *)pRx;
-								pData = (uint8 *)(pEN+1);
+								byBlockLen = pRx[0];
+								memcpy(&dwRxDI,pRx+1,sizeof(dwRxDI));
 
-								dwCurDI = pDI[wMPNo].DI[byI];
+								if (byBlockLen < sizeof(uint32))
+								{
+									bRc = FALSE;
+									break;
+								}
+								if (dwRxDI != mpDI.DI[byI])
+								{
+									bRc = FALSE;
+									break;
+								}
+
+								dwCurDI = mpDI.DI[byI];
 								AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
 								MoveNext( &shBaseUp, ATE_UNIT_ID, 0 );
 
@@ -1842,23 +2008,25 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 									MoveNext(&shBaseUp,ATE_RATECNT,0);
 								}
 
-								memcpy(Data(&shBaseUp),pData,pEN->byLen-sizeof(uint32));
+								pData = pRx + 1 + sizeof(uint32);
+								memcpy(Data(&shBaseUp),pData,byBlockLen-sizeof(uint32));
 
-								pRx += (uint32)(pEN->byLen+sizeof(uint8));
-								if ((uint8)(pDI[wMPNo].byDINum-byI) > 1)
+								pRx += (uint32)(byBlockLen+sizeof(uint8));
+								if ((uint8)(mpDI.byDINum-byI) > 1)
 									pRx += sizeof(uint8);							//跳过BB
 
 								MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
 							}
 						}
 					}
-					else if (pDI[wMPNo].byDINum >= 2)
+					else if (mpDI.byDINum >= 2)
 					{
 						uint32 dwLen;
-						for (byI=0;byI<pDI[wMPNo].byDINum;byI++)
+						for (byI=0;byI<mpDI.byDINum;byI++)
 						{
-							dwCurDI = pDI[wMPNo].DI[byI];
-							if (bDirectGetData(wMPNo,&dwCurDI,1,byRxBuf))
+							dwCurDI = mpDI.DI[byI];
+							memset(byRxBuf,0xFF,sizeof(byRxBuf));
+							if (bDirectGetData(wMPNo,&dwCurDI,1,byRxBuf,NULL))
 							{
 								pRx = byRxBuf;
 								dwLen = GetAttachSize();
@@ -1891,9 +2059,9 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 					}
 					else
 					{
-						for (byI=0;byI<pDI[wMPNo].byDINum;byI++)
+						for (byI=0;byI<mpDI.byDINum;byI++)
 						{
-							dwCurDI = pDI[wMPNo].DI[byI];
+							dwCurDI = mpDI.DI[byI];
 							AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
 							MoveNext(&shBaseUp,ATE_UNIT_ID,0);
 							if (HaveRate(dwCurDI))
@@ -1907,9 +2075,9 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 				}
                 else
 				{
-					for(byI = 0;byI <pDI[wMPNo].byDINum;byI++)
+					for(byI = 0;byI <mpDI.byDINum;byI++)
 					{
-						dwCurDI = pDI[wMPNo].DI[byI];					//DI值
+						dwCurDI = mpDI.DI[byI];						//DI值
 						AddUnitID( pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
 						MoveNext( &shBaseUp, ATE_UNIT_ID, 0 );			//上行帧滚动
 						if (HaveRate(dwCurDI))							//数据块添加费率数
@@ -2124,7 +2292,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
                             if(p->pnArray[wPn] == 0)
 							{
 								pBuf = (uint8*)Data(&shBaseUp);
-								pBuf[0] = gVars.deepenapp.minute_sta;
+								pBuf[0] = gVars.deepenapp.minute_CCO;
 							}
 							break;
 						case 0xE1800030: //系统运行信息
@@ -2177,7 +2345,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							{
 								afnPoint.pDIE1800032 = (TCSG_E1800032 *)Data(&shBaseUp);
 								if(getAppInfo((uint8 *)afnPoint.pDIE1800032,0))
-									SetAttachSize(afnPoint.pDIE1800032->num*sizeof(TCSGAppInfo));
+									SetAttachSize(Bcd2Bin(afnPoint.pDIE1800032->num)*sizeof(TCSGAppInfo));
 							}
 							break;
 						case 0xE1800033://台区识别状态
@@ -2276,7 +2444,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 								}
 							}
 							else
-								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							break;
 						case 0x04000102://电表时间
 							afnPoint.pTHmS = (TCSG_CurTimeHmS *)Data(&shBaseUp);
@@ -2290,7 +2458,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 								}
 							}
                             else
-								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							break;
 						case 0x0400010C:
 							afnPoint.pTYMDWHmS = (TCSG_DateTimeYMDWHMS *)Data(&shBaseUp);
@@ -2304,18 +2472,61 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 								}
 							}
                             else
-								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							break;
 						case 0x03010000:
 						case 0x030B0000:
 						case 0x030E0000:
 							//失压、失流、潮流反向
-							afnPoint.pDI03010000 = (TCSG_03010000*)Data(&shBaseUp);
-							bRc	= GetCurABCVCExc(p->pnArray[wPn],dwCurDI,(uint8*)afnPoint.pDI03010000);
+							if (p->pnArray[wPn] == 0)
+							{//交采
+								uint8* puint8;
+								uint8 byTyp=0;
+								uint8 byNo=0;
+
+								puint8 = (uint8*)Data(&shBaseUp);
+								if(dwCurDI == 0x03010000)
+								{ 
+									byTyp = 1;
+									bRc = JC_GetOtherStaData(byTyp, byNo, puint8);
+								}
+								else if(dwCurDI == 0x030B0000)
+								{
+									byTyp = 2;
+									bRc = JC_GetOtherStaData(byTyp, byNo, puint8);
+								}
+								else
+								{
+									bRc = FALSE;
+								}
+							}
+							else 
+							{
+								afnPoint.pDI03010000 = (TCSG_03010000*)Data(&shBaseUp);
+								bRc = GetCurABCVCExc(p->pnArray[wPn], dwCurDI, (uint8*)afnPoint.pDI03010000);
+							}
 							break;
 						case 0xE1004030:
-						case 0xE1000030:
-							{//断相
+						case 0xE1000030://断相
+							if (p->pnArray[wPn] == 0)
+							{
+								uint8* puint8;
+								uint8 byTyp=0;
+								uint8 byNo = 0;
+
+								puint8 = (uint8*)Data(&shBaseUp);
+								if(dwCurDI == 0xE1000030)
+								{
+									byNo = 1;
+								}
+								else
+								{
+									byNo = 2;
+								}
+								bRc = JC_GetOtherStaData(byTyp, byNo, puint8);
+							}
+							else
+							{
 								uint32 dwValue;
 								uint8 *puint8;
 								TTime theTime;
@@ -2323,7 +2534,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 								uint8 i;
 
 								puint8 = (uint8 *)Data(&shBaseUp);
-								for(i = 0; i <= 15; i++)
+								for(i = 0; i < 16; i++)
 								{
 									bRc = mpReadDxSySl(byType,p->pnArray[wPn],i,&dwValue);
 									if (bRc)
@@ -2334,6 +2545,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 										{
 											Sec2Time(dwValue,&theTime);
 											CSG_DTToTimeYMDHmS((TCSG_DateTimeYMDHmS*)puint8,&theTime,TD21);
+											InvertBuf(sizeof(TCSG_DateTimeYMDHmS), puint8);
 										}
 									}
 									if(i<8)
@@ -2344,8 +2556,26 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							}
 							break;
 						case 0xE1004031:
-						case 0xE1000031:
-							{//失压
+						case 0xE1000031://失压
+							if (p->pnArray[wPn] == 0)
+							{
+								uint8* puint8;
+								uint8 byTyp = 1;
+								uint8 byNo = 0;
+
+								puint8 = (uint8*)Data(&shBaseUp);
+								if (dwCurDI == 0xE1000031)
+								{
+									byNo = 1;
+								}
+								else
+								{
+									byNo = 2;
+								}
+								bRc = JC_GetOtherStaData(byTyp, byNo, puint8);
+							}
+							else
+							{
 								//0~3-断相次数、4~7断相累计时间(分)、8~11--最近一次断相起始时间(相对于2000年秒数),12~15--最近一次断相结束时间(相对于2000年秒数)
 								//16-18失压累计时间、19-22失压累计电量
 								//23-25失流累计时间、26-29失压累计电量
@@ -2376,6 +2606,10 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 									{
 										byQIndex = 16+(i-5);
 									}
+									if (i > 7)
+									{
+										byQIndex = 11 + i;
+									}
 									bRc = mpReadDxSySl(byType,p->pnArray[wPn],byQIndex,&dwValue);
 									if (bRc)
 									{
@@ -2383,6 +2617,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 											DataofDB2CSGBCD(sizeof(T3Bytes),puint8,&dwValue);
 										else
 										{
+											DataofDB2CSGBCD(sizeof(uint32), puint8, &dwValue);
 										}
 									}
 									if(i<8)
@@ -2393,8 +2628,26 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							}
 							break;
 						case 0xE1004032:
-						case 0xE1000032:
-							{//失流
+						case 0xE1000032://失流
+							if (p->pnArray[wPn] == 0)
+							{
+								uint8* puint8;
+								uint8 byTyp = 2;
+								uint8 byNo = 0;
+
+								puint8 = (uint8*)Data(&shBaseUp);
+								if (dwCurDI == 0xE1000032)
+								{
+									byNo = 1;
+								}
+								else
+								{
+									byNo = 2;
+								}
+								bRc = JC_GetOtherStaData(byTyp, byNo, puint8);
+							}
+							else
+							{
 								uint32 dwValue;
 								uint8 *puint8;
 								uint8 byQIndex;
@@ -2416,6 +2669,10 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 									{
 										byQIndex = 23+(i-5);
 									}
+									if (i > 7)
+									{
+										byQIndex = 18 + i;
+									}
 									bRc = mpReadDxSySl(byType,p->pnArray[wPn],byQIndex,&dwValue);
 									if (bRc)
 									{
@@ -2423,6 +2680,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 											DataofDB2CSGBCD(sizeof(T3Bytes),puint8,&dwValue);
 										else
 										{
+											DataofDB2CSGBCD(sizeof(uint32), puint8, &dwValue);
 										}
 									}
 									if(i<8)
@@ -2635,7 +2893,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 									DataofDB2CSGBCD(sizeof(uint16),Data(&shBaseUp),&dwValue);
 							}
 							else
-								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							break;
 						case 0x02800009://停电抄表电池电压 (外部)
 							if(wMPNo == 0)
@@ -2651,7 +2909,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							else
 							{
 								bRc = TRUE;
-								//bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+								//bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							}
 							break;
 						case 0x0280000A://内部电池工作时间
@@ -2725,10 +2983,10 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 						case 0x07000005: //信息监测扩展状态字
 						case 0x07000006: //水表用水量
 						case 0x07000007: //燃气消耗量
-							bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+							bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							break;
 						case 0x06E00001: //用户负荷识别数据
-							bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+							bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							break;
 
 
@@ -2802,7 +3060,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 						{//电能数据
 #ifdef FUNC_FLEXIBLE_CTRL
 							if(flexible_checkDev(p->pnArray[wPn]))
-								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							else
 #endif
 							bRc	= GetCurEnergyData(p->pnArray[wPn],dwCurDI,Data(&shBaseUp));
@@ -2844,13 +3102,13 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 						//	if (csg_mp_IsGy97(p->pnArray[wPn]))
 								bRc	= GetCurXLData(p->pnArray[wPn],dwCurDI,Data(&shBaseUp));
 						//	else
-						//		bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+						//		bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 						}
 						else if ((dwCurDI >=0x04000501)&&(dwCurDI <= 0x04000507))
 						{//电表状态字
 #ifdef FUNC_FLEXIBLE_CTRL
 							if(flexible_checkDev(p->pnArray[wPn]))
-								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							else
 #endif
 							bRc	= GetCurMeterSW(p->pnArray[wPn],dwCurDI,Data(&shBaseUp));
@@ -2863,14 +3121,14 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 						{//遥测数据
 #ifdef FUNC_FLEXIBLE_CTRL
 							if(flexible_checkDev(p->pnArray[wPn]))
-								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 							else
 #endif
 							bRc	= GetCurYC(p->pnArray[wPn],dwCurDI,Data(&shBaseUp));
 						}
 
 						else if (dwCurDI == 0x0280010D)
-						{
+						{//零序电流
 							bRc	= GetCurYC(p->pnArray[wPn],dwCurDI,Data(&shBaseUp));
 						}
 						else if ((dwCurDI == 0xE1000003) || (dwCurDI == 0xE1000004))
@@ -2886,6 +3144,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 						{
 							uint16 wHarm[21];
 							uint16 *pBuf;
+							uint8 byHarm;
 
 							memset(wHarm,0xFF,sizeof(wHarm));
 							if (LLBYTE(dwCurDI) == 0xFF)
@@ -2893,8 +3152,8 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 								pBuf = (uint16 *)Data(&shBaseUp);
 								if (mpReadXB(p->pnArray[wPn],dwCurDI,wHarm))
 								{
-									for (byI=0;byI<ArraySize(wHarm);byI++)
-										DataofDB2CSGBCD(sizeof(uint16),&pBuf[byI],&wHarm[byI]);
+									for (byHarm=0;byHarm<ArraySize(wHarm);byHarm++)
+										DataofDB2CSGBCD(sizeof(uint16),&pBuf[byHarm],&wHarm[byHarm]);
 								}
 							}
 							else
@@ -2910,6 +3169,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 						{
 							int32 nHarm[21];
 							T3Bytes *pBuf;
+							uint8 byHarm;
 							
 							memset(nHarm,0xFF,sizeof(nHarm));
 							pBuf = (T3Bytes *)Data(&shBaseUp);
@@ -2917,23 +3177,13 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							{
 								if (mpReadHarmP(p->pnArray[wPn],dwCurDI,nHarm))
 								{
-									if (LHBYTE(dwCurDI) == 0x04)
+									for (byHarm=0;byHarm<ArraySize(nHarm);byHarm++)
 									{
-										dwTmp = Long2CSGSignBcd(nHarm[0],sizeof(T3Bytes),1);
+										dwTmp = Long2CSGSignBcd(nHarm[byHarm],sizeof(T3Bytes),1,TRUE);
 										pBuf->by3Bytes[0] = LLBYTE(dwTmp);
 										pBuf->by3Bytes[1] = LHBYTE(dwTmp);
 										pBuf->by3Bytes[2] = HLBYTE(dwTmp);
-									}
-									else
-									{
-										for (byI=0;byI<ArraySize(nHarm);byI++)
-										{
-											dwTmp = Long2CSGSignBcd(nHarm[byI],sizeof(T3Bytes),1);
-											pBuf->by3Bytes[0] = LLBYTE(dwTmp);
-											pBuf->by3Bytes[1] = LHBYTE(dwTmp);
-											pBuf->by3Bytes[2] = HLBYTE(dwTmp);
-											pBuf ++;
-										}
+										pBuf ++;
 									}
 								}
 							}
@@ -2941,10 +3191,43 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							{
 								if (mpReadHarmP(p->pnArray[wPn],dwCurDI,nHarm))
 								{
-									dwTmp = Long2CSGSignBcd(nHarm[0],sizeof(T3Bytes),1);
+									dwTmp = Long2CSGSignBcd(nHarm[0],sizeof(T3Bytes),1,TRUE);
 									pBuf->by3Bytes[0] = LLBYTE(dwTmp);
 									pBuf->by3Bytes[1] = LHBYTE(dwTmp);
 									pBuf->by3Bytes[2] = HLBYTE(dwTmp);
+								}
+							}
+						}
+						else if ((dwCurDI==0x020D01FF) || ((dwCurDI>=0x020D0102) && (dwCurDI<=0x020D0115))
+							||	 (dwCurDI==0x020D02FF) || ((dwCurDI>=0x020D0202) && (dwCurDI<=0x020D0215))
+							||	 (dwCurDI==0x020D03FF) || ((dwCurDI>=0x020D0302) && (dwCurDI<=0x020D0315)))
+						{
+							uint16 nHarm[21];
+							uint16 wTmp;
+							uint8 byHarm;
+							
+							memset(nHarm,0xFF,sizeof(nHarm));
+							pBuf = (uint8 *)Data(&shBaseUp);
+							if (LLBYTE(dwCurDI) == 0xFF)
+							{
+								if (mpReadHarmAng(p->pnArray[wPn],dwCurDI,nHarm))
+								{
+									for (byHarm=0;byHarm<ArraySize(nHarm);byHarm++)
+									{
+										wTmp = WBin2Bcd(nHarm[byHarm]);
+										pBuf[0] = LOBYTE(wTmp);
+										pBuf[1] = HIBYTE(wTmp);
+										pBuf+=2;
+									}
+								}
+							}
+							else
+							{
+								if (mpReadHarmAng(p->pnArray[wPn],dwCurDI,nHarm))
+								{
+									wTmp = WBin2Bcd(nHarm[0]);
+									pBuf[0] = LOBYTE(wTmp);
+									pBuf[1] = HIBYTE(wTmp);
 								}
 							}
 						}
@@ -3037,7 +3320,7 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 							||((dwCurDI>=0x03110001)&&(dwCurDI<=0x0311000A))
 							||((dwCurDI>=0x03300D01)&&(dwCurDI<=0x03300D0A)))
 						{
-							bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+							bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 						}
 						else if ((dwCurDI==0xE10001FF) || ((dwCurDI>=0xE1000101) && (dwCurDI<=0xE1000114))
 							||	 (dwCurDI==0xE10002FF) || ((dwCurDI>=0xE1000201) && (dwCurDI<=0xE1000214))
@@ -3045,12 +3328,79 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 						{
 							bRc = mpCSGReadDiffStat(p->pnArray[wPn],dwCurDI,(uint8 *)Data(&shBaseUp));
 						}
+#ifdef FUNC_VPP
+						else if((dwCurDI == 0x022502FF)||(dwCurDI == 0x022503FF)||(dwCurDI == 0x022507FF))
+						{//虚拟电厂数据，需要特殊处理
+							TSize_dataset sds;
+							DATA_SET_UNION uDataSet;
+							uint16 infoLen,unitSize=0,total=0;
+							uint8 *pOutBuf=NULL;
+							uint8 index=0,unitMax=40;
+							
+							if(dwCurDI == 0x022502FF)
+								unitSize = 16;
+							else if(dwCurDI == 0x022503FF)
+								unitSize = (16+11);
+							else if(dwCurDI == 0x022507FF)
+							{
+								unitSize = (16+32*3+11*3);
+								unitMax = 10;
+							}
+							else
+								break;
+							bRc = sys_afn0c_GetDataIdInfo(dwCurDI,&sds);
+							if(bRc)
+							{
+								memset((uint8*)&uDataSet,0,sizeof(uDataSet));
+								//先获取总数量
+								bRc = mpReadRealData(p->pnArray[wPn],sds.data_type,dwCurDI&0xFFFFFF00,(HPARA)&uDataSet);
+								csg_structdata_2_gybuf(sds.data_type,0,0,(HPARA)&uDataSet,(uint8 *)&total);
+								if(bRc)
+								{
+									memset(Data(&shBaseUp),0,sizeof(TCSG_02250XFF));
+									if(total)
+									{
+										for (index = 0;index < (total+unitMax-1)/unitMax;index++)
+										{//开始分帧
+											afnPoint.pDI02250XFF = (TCSG_02250XFF *)Data(&shBaseUp);
+											//获取送数量
+											afnPoint.pDI02250XFF->total = WBin2Bcd(total);
+
+											pOutBuf = (uint8 *)(afnPoint.pDI02250XFF+1);
+											bRc = mpReadRealData(p->pnArray[wPn],sds.data_type,(uint32)((dwCurDI&0xFFFFFF00)+1+index),(HPARA)&uDataSet);
+											infoLen = csg_structdata_2_gybuf(sds.data_type,0,0,(HPARA)&uDataSet,pOutBuf);
+											if(infoLen)
+											{
+												afnPoint.pDI02250XFF->now = Bin2Bcd((uint8)(infoLen/unitSize));
+												SetAttachSize(afnPoint.pDI02250XFF->now*unitSize);
+												if(index != ((total+unitMax-1)/unitMax - 1))
+												{//最后一帧不分包
+													MoveNext( &shBaseUp, AT_AFN_0C, dwCurDI );
+													StartNewFrame(pAfnBaseDwn,&shBaseUp);										//开辟新帧		
+													AddUnitID( pAfnBaseDwn, &shBaseUp,dwCurDI, 0,  GetAfn0CDISize(&shBaseUp,dwCurDI));
+													MoveNext( &shBaseUp, ATE_UNIT_ID, 0 );	
+												}
+											}											
+										}
+									}
+								}
+							}
+						}
+#endif
 						else
 						{
+							uint16 extmp = 0xFFFF;
+
 #ifdef FUNC_FLEXIBLE_CTRL
-							if(sys_flexibleDataLen(dwCurDI,NULL) != 0xFFFF)
-								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp));
+							if(extmp == 0xFFFF)
+								extmp = sys_flexibleDataLen(dwCurDI,NULL);
 #endif
+#ifdef FUNC_VPP
+							if(extmp == 0xFFFF)
+								extmp = sys_vppDataLen(dwCurDI,NULL);
+#endif
+							if(extmp != 0xFFFF)
+								bRc = bDirectGetData(p->pnArray[wPn],&dwCurDI,1,Data(&shBaseUp),NULL);
 						}
 						MoveNext( &shBaseUp, AT_AFN_0C, dwCurDI );//上行帧滚动
 						if(!bRc)
@@ -3179,6 +3529,9 @@ uint8 i;
 	{
 		CHECKPTR(p_mp,0);
 		memcpy(pTxFm->Addr,p_mp->cfg.basic.addr.szaddr,6);
+#ifdef FUNC_LVTS
+		csg_mp_fzAddr(wMPNo,&pTxFm->Addr[0]);
+#endif
 		if ((dwDI==0) && (((byCtrl>=0) && (byCtrl<=3)) || (byCtrl==0x09)))
 		{
 			pTxFm->byCtrl = 0x1C;
@@ -3274,6 +3627,36 @@ uint8 i;
 	return (uint8)(byIndex+sizeof(TMDlt645Fm));
 }
 
+#ifdef FUNC_VPP
+static uint8 Make645vppFrame(uint16 wMPNo,uint8 *pBuf,uint32 dwDI)
+{
+TVPP645Fm *pTxFm = NULL;
+uint8 *pData = NULL;
+CSG_METER_T *p_mp = pGetMeter(wMPNo);
+uint8 byIndex=0;
+uint8 byCS;
+
+	CHECKPTR(pBuf,0);
+	pTxFm = (TVPP645Fm *)pBuf;
+	pData = (uint8 *)(pTxFm+1);
+	pTxFm->byS68 = 0x68;
+	pTxFm->byE68 = 0x68;
+	CHECKPTR(p_mp,0);
+	memcpy(pTxFm->Addr,p_mp->cfg.basic.addr.szaddr,6);
+	pTxFm->byCtrl = 0x1F;
+	pTxFm->wDataLen = 4;
+	pData[byIndex++] = LLBYTE(dwDI)+0x33;
+	pData[byIndex++] = LHBYTE(dwDI)+0x33;
+	pData[byIndex++] = HLBYTE(dwDI)+0x33;
+	pData[byIndex++] = HHBYTE(dwDI)+0x33;
+	byCS = CheckSum(&pTxFm->byS68,(uint32)(byIndex+sizeof(TVPP645Fm)));
+	pData[byIndex++]	= byCS;
+	pData[byIndex++]	= 0x16;
+
+	return (uint8)(byIndex+sizeof(TVPP645Fm));
+}
+#endif
+
 ////////////////////////////////////////////
 //	函 数 名 : bDirectGetData
 //	函数功能 : 立即采集电能表数据
@@ -3285,7 +3668,7 @@ uint8 i;
 //	参数说明 : wMPNo 测量点号  pDIList数据标识列表
 //           : pOutBuf 返回数据缓冲区指针
 ////////////////////////////////////////////
-BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
+BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,uint8 *status)
 {
 	TProxyInfo proxy;
 	HPARA hData=NULL;
@@ -3293,7 +3676,7 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 	TTime tTime = {0};
 	uint32 hash=0xFFFFFFFF;
 	uint16 len;
-	uint8 i,num = 0,dataLen,pack,res;
+	uint8 i,diNumReq,num = 0,dataLen,pack,res;
 	uint8 *pRec,*pData = NULL;
 	uint8 Data[256];
 	BOOL bRc=FALSE;
@@ -3309,10 +3692,17 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 		proxy_mpParam(wMPNo,&proxy,0,200);
 		proxy.taskWord = 0x80;
 
+		//通讯状态，先置无效
+		if(status)
+			*status = 0;
+
 		if(diNum > 1)	//组合抄读
 		{
 			if(csg_mp_IsGy97(wMPNo))
 				return FALSE;
+			if(diNum > MAX_DINUM)
+				return FALSE;
+			diNumReq = diNum;
 			len = 0;
 			//限制下行透抄报文长度
 			for(i = 0;i < diNum;i++)
@@ -3321,6 +3711,8 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 				if(len > 165)
 					break;
 			}
+			if(i < diNumReq)
+				return FALSE;							//不能完整组合时退回单抄
 			diNum = i;
 			proxy.len = Make645CombFrame(wMPNo,Data,pDIList,diNum);
 		}
@@ -3330,6 +3722,13 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 				dwDI2 = 0x03700000 + (pDIList[0] - 0xe1000060) * 0x100;
 			else
 				dwDI2 = pDIList[0];
+#ifdef FUNC_VPP
+			if((proxy.protocol == 1)&&(csg_mp_checkCategory(wMPNo,0x48)))
+			{
+				proxy.len = Make645vppFrame(wMPNo,Data,dwDI2);
+			}
+			else
+#endif
 			proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,dwDI2,&tTime,NULL,0);
 		}
 
@@ -3343,30 +3742,40 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 		}
 		if(hData)
 		{
+#ifdef FUNC_VPP
+			if((proxy.protocol == 1)&&(csg_mp_checkCategory(i,0x48)))
+				dwRc = searchVpp645Frame(FALSE,TRUE,pRec,(uint32)len,&dwOffset);
+			else
+#endif
 			dwRc	= Search645_07Frame(FALSE,TRUE,pRec,(uint32)len,&dwOffset);
 			if((dwRc & FM_SHIELD) == FM_OK)
 			{
 				pHead = (TMDlt645Fm *)&pRec[dwOffset];
 
+				//接收到数据
+				if(status)
+					*status = 1;
 				if((pHead->byCtrl&BIT7) && ((pHead->byCtrl&BIT6)==0))
 				{
+					if(status)
+						*status = 2;
 					pData = (uint8 *)(pHead+1);
 					Sub33(pData,pHead->byDataLen);
 					dataLen = pHead->byDataLen;
 					if (csg_mp_IsGy97(wMPNo))
 					{
-						if (dataLen >= sizeof(uint16))
+						if (dataLen > sizeof(uint16))
 						{
 							dataLen -= sizeof(uint16);
 							pData += sizeof(uint16);
 							if(pOutBuf)
 								memcpy(pOutBuf,pData,dataLen);
-							bRc = TRUE;
+							bRc = (dataLen > 0);
 						}
 					}
 					else
 					{
-						if (dataLen >= sizeof(uint32))
+						if (dataLen > sizeof(uint32))
 						{
 							if(diNum > 1) //组合抄读
 							{
@@ -3375,7 +3784,7 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 								memcpy(&dwDI1,pData,sizeof(uint32));
 								pData += sizeof(uint32);
 								num = Bcd2Bin(LLBYTE(dwDI1))&0xFF;
-								if(num == diNum)					//数据标识个数正确
+								if((num == diNum) && (dataLen > 0))					//数据标识个数正确
 								{
 									if(pOutBuf)
 										memcpy(pOutBuf,pData,dataLen);
@@ -3458,14 +3867,18 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 										}
 									}
 								}
-								bRc = TRUE;
+								bRc = (dataLen > 0);
+								if ((HHBYTE(pDIList[0])==0x01) && (HLBYTE(pDIList[0]) <= 0x46))
+									bRc = (pack > 0);
 							}
 						}
 					}
 				}
 			}
 			else
+			{
 				bRc = FALSE;
+			}
 		}
 		//销毁
 		proxy_distory(hash);
@@ -3484,7 +3897,7 @@ BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf)
 //	参数说明 :
 //           :
 ////////////////////////////////////////////
-BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,TTime tTime)
+BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,TTime *tTime)
 {
 	TProxyInfo proxy;
 	HPARA hData=NULL;
@@ -3506,7 +3919,7 @@ BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,
 		proxy_mpParam(wMPNo,&proxy,0,200);
 		proxy.taskWord = 0x80;
 
-		proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,pDIList[0],&tTime,NULL,0);
+		proxy.len = Make645CtrlFrame(wMPNo,0x11,Data,pDIList[0],tTime,NULL,0);
 
 		proxy.hData = Data;
 		if(proxy_send(&proxy,&hash) == PROXY_ERR_SUCCESS)
@@ -3540,10 +3953,16 @@ BOOL bDirectGetCurvData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,
 					}
 					else
 					{
-						dataLen -= (sizeof(uint32) + 5);
-						pData += (sizeof(uint32) + 5);
-						if (dataLen >= sizeof(uint32))
+						if (dataLen >= (sizeof(uint32) +5))
 						{
+							pData += sizeof(uint32);//解时间
+							tTime->Min = Bcd2Bin(pData[0]);
+							tTime->Hour =Bcd2Bin(pData[1]);
+							tTime->Day = Bcd2Bin(pData[2]);
+							tTime->Mon = Bcd2Bin(pData[3]);
+							tTime->wYear = 2000 + Bcd2Bin(pData[4]);
+							pData +=  5;//数据
+							dataLen -= (sizeof(uint32) + 5);
 							if(pOutBuf)
 								memcpy(pOutBuf,pData,dataLen);
 							bRc = TRUE;
@@ -3567,8 +3986,8 @@ BOOL bDirectWriteData(uint16 wMPNo,uint32 pDIList,uint8 *pInBuf,uint8 InBufLen)
 	TMDlt645Fm *pHead = NULL;
 	uint32 hash=0xFFFFFFFF;
 	uint16 len;
-	uint8 dataLen,res;
-	uint8 *pRec,*pData = NULL;
+	uint8 res;
+	uint8 *pRec;
 	uint8 Data[256];
 	BOOL bRc=FALSE;
 	uint32 dwRc;

@@ -35,6 +35,9 @@ const WIN_STRUCT g_wsVRM[] = {
 	{CT_FIXED_MENU, 0, 0, 0, "停电统计",				NULL, PowerCutStat,   NULL, 0},
 	{CT_FIXED_MENU, 0, 0, 0, "失败列表",				NULL, FailListView,	  NULL, 0},
 	{CT_FIXED_MENU, 0, 0, 0, "立即抄表",				NULL, MeterSelectMp,  NULL, MS_MP_DIRECT},
+#ifdef PV_CTRL
+	{CT_FIXED_MENU, 0, 0, 0, "光伏协议转换器",			NULL, MeterSelectMp,  NULL, MS_MP_PVSET},
+#endif
 };
 
 void ViewRealMenu(HPARA hUser)

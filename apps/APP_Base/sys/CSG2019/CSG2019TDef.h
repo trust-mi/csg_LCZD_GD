@@ -87,6 +87,7 @@ typedef enum _DA_SELECT_TYPE{ //信息点标识数组的选择方式
 	DA_VIP_LIST,  //按重点用户选择（E0800006）-云南扩展，数据结构方式=2时使用
 	DA_TYPE,      //按电能表类型选择（E0800004）
 	DA_TYPE_LIST, //按电能表类型选择（E0800004）-数据结构方式=2时使用
+	DA_CONTROL,   //按调控设备选择（E0020205）-广州扩展
 }DA_SELECT_TYPE;
 
 typedef enum _PARA_TYPE {PARA_SYS0,PARA_SYS1,PARA_MET0,PARA_TSK0,PARA_TSK1,PARA_TSK2,PARA_TSK3,PARA_TSK4,PARA_EVNT,PARA_PV} PARA_TYPE;

@@ -43,24 +43,24 @@ static void _mpWritePowSta(uint16 wmpno, uint32 id,uint32 dwTime,TMM2 max,TMM2 m
 	uint8 pBuf[128];
 	uint8 *p = pBuf;
 	uint16 len;
-	
+
 	*p++	= dt_structure;
 	*p++	= 4;
-	
+
 	*p++	= dt_double_long;
 	p	+= gdw698Buf_double_long(p,(int32*)&max.dwVal,TD21);				//最高功率
-	
+
 	*p++	= dt_double_long_unsigned;
 	p	+= gdw698Buf_double_long_unsigned(p,&max.dwTime,TD21);//最高功率出现时间
-	
+
 	*p++	= dt_double_long;
 	p	+= gdw698Buf_double_long(p,(int32*)&min.dwVal,TD21);				//最低功率
-	
+
 	*p++	= dt_double_long_unsigned;
 	p	+= gdw698Buf_double_long_unsigned(p,&min.dwTime,TD21);//最低功率出现时间
-	
+
 	len = (uint16)(p - pBuf);
-	
+
 	db_WriteRecordData(wmpno,id,dwTime,pBuf,len);
 }
 
@@ -69,52 +69,82 @@ static void _mpWritePfSta(uint16 wmpno, uint32 id,uint32 dwTime,TMM2 max,TMM2 mi
 	uint8 pBuf[128];
 	uint8 *p = pBuf;
 	uint16 len;
-	
+
 	*p++	= dt_structure;
 	*p++	= 4;
-	
+
 	*p++	= dt_long;
 	p	+= gdw698Buf_long(p,(short*)&max.dwVal,TD21);						//最高功率因数
-	
+
 	*p++	= dt_double_long_unsigned;
 	p	+= gdw698Buf_double_long_unsigned(p,&max.dwTime,TD21);	//最高功率因数出现时间
-	
+
 	*p++	= dt_long;
 	p	+= gdw698Buf_long(p,(short*)&min.dwVal,TD21);						//最低功率因数
-	
+
 	*p++	= dt_double_long_unsigned;
 	p	+= gdw698Buf_double_long_unsigned(p,&min.dwTime,TD21);	//最低功率因数出现时间
-	
+
 	len = (uint16)(p - pBuf);
-	
+
 	db_WriteRecordData(wmpno,id,dwTime,pBuf,len);
 }
+
+//存储分钟级任务统计数据
+void _Save_MinCurv_Stats(uint32 dwTime,CycleData_t *pData)
+{
+	uint8 pBuf[128];
+	uint8 *p = pBuf;
+	uint16 len;
+
+	len = 0;
+	*p++	= dt_structure;
+	*p++	= 5;
+
+	*p++	= dt_double_long_unsigned;
+	p	+= gdw698Buf_double_long_unsigned(p,&pData->timestamp,TD21);
+
+	*p++	= dt_long;
+	p	+= gdw698Buf_long(p,(short*)&pData->cycle_duration,TD21);
+
+	*p++	= dt_long;
+	p	+= gdw698Buf_long(p,(short*)&pData->avg_point_time,TD21);
+
+	*p++	= dt_long;
+	p	+= gdw698Buf_long(p,(short*)&pData->total_points,TD21);
+
+	*p++	= dt_long;
+	p	+= gdw698Buf_long(p,(short*)&pData->valid_points,TD21);
+
+	len = (uint16)(p - pBuf);
+	db_WriteRecordData(0, 0xE1800060, dwTime, pBuf, len);
+}
+
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : _mpSaveDDSta
 //	函数功能 : 存储电表日统计数据
-//	处理过程 : 
+//	处理过程 :
 //	备    注 :
-//	作    者 : 
+//	作    者 :
 //	时    间 : 2025年12月6号
-//	返 回 值 : 
-//	参数说明 : 
+//	返 回 值 :
+//	参数说明 :
 ///////////////////////////////////////////////////////////////
 static void _mpSaveDaySta(uint32 dwTime)
 {
 	TMPSData *p=gMPSData;
 	TMPAIDaySta *pAIDaySta;
-	TMM2 min = {0};
 	uint16 i;
-	
+
 	for (i=1;i<CSG_MAX_MP_NUM;i++)
 	{
 		if (csg_mp_IsValid(i)&&csg_mp_IsPublic(i))
 		{
 			pAIDaySta	= &p->mpData1[i].AIDaySta;
-			_mpWriteCurSta(i,0xE1008015,dwTime,pAIDaySta->MM[6],min);//A
-			_mpWriteCurSta(i,0xE1008016,dwTime,pAIDaySta->MM[7],min);//B
-			_mpWriteCurSta(i,0xE1008017,dwTime,pAIDaySta->MM[8],min);//C
-			_mpWriteCurSta(i,0xE100801D,dwTime,pAIDaySta->MM[9],min);//0
+			_mpWriteCurSta(i,0xE1008015,dwTime,pAIDaySta->MM[6], pAIDaySta->MM[32]);//A
+			_mpWriteCurSta(i,0xE1008016,dwTime,pAIDaySta->MM[7], pAIDaySta->MM[33]);//B
+			_mpWriteCurSta(i,0xE1008017,dwTime,pAIDaySta->MM[8], pAIDaySta->MM[34]);//C
+			_mpWriteCurSta(i,0xE100801D,dwTime,pAIDaySta->MM[9], pAIDaySta->MM[35]);//0
 			_mpWritePowSta(i,0xE1008018,dwTime,pAIDaySta->MM[10],pAIDaySta->MM[18]);
 			_mpWritePowSta(i,0xE1008019,dwTime,pAIDaySta->MM[22],pAIDaySta->MM[26]);
 			_mpWritePfSta(i,0xE100801A,dwTime,pAIDaySta->MM[30],pAIDaySta->MM[31]);
@@ -595,7 +625,7 @@ static void csg_dbasebuf_voltage_pv(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *p
 	int i,j;
 	uint16 len;
 	uint8 datBuf[512];
-	
+
 	for(i=0; i<(pBuf[1]/3); i++)
 	{//逆变器数量
 		for(j=0; j<3; j++)
@@ -616,7 +646,7 @@ static void csg_dbasebuf_current_pv(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *p
 	int i,j;
 	uint16 len;
 	uint8 datBuf[512];
-	
+
 	for(i=0; i<(pBuf[1]/3); i++)
 	{
 		for(j=0; j<3; j++)
@@ -637,7 +667,7 @@ static void csg_dbasebuf_power_pv(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pds
 	int i,j;
 	uint16 len;
 	uint8 datBuf[512];
-	
+
 	for(i=0; i<(pBuf[1]/4); i++)
 	{
 		for(j=0; j<4; j++)
@@ -657,9 +687,8 @@ static void csg_dbasebuf_factor_pv(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pd
 {
 	int i,j;
 	uint16 len;
-	short stmp;
 	uint8 datBuf[512];
-	
+
 	for(i=0; i<(pBuf[1]/4); i++)
 	{
 		for(j=0; j<4; j++)
@@ -845,10 +874,21 @@ static void csg_dbasebuf_harmonic(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pds
 		memset(datBuf,0,sizeof(datBuf));
 		if(!get_X_data_of_buf(pBuf,(uint8)(i+1),datBuf,&len))
 			continue;
-		if(datBuf[0] != dt_long)
-			continue;
-		gdw698Buf_long(&datBuf[1],(short*)&pdsu->dxbt.xbdata[i],TD12);
-		pdsu->dxbt.validflag |= (1<<i);
+		if(datBuf[0] == dt_long)
+		{
+			gdw698Buf_long(&datBuf[1],(short*)&pdsu->dxbt.xbdata[i],TD12);
+			pdsu->dxbt.validflag |= (1<<i);
+		}
+		else if(datBuf[0] == dt_double_long)
+		{
+			gdw698Buf_double_long(&datBuf[1],(int32*)&pdsu->dxbt.xbdata[i],TD12);
+			pdsu->dxbt.validflag |= (1<<i);
+		}
+		else if(datBuf[0] == dt_long_unsigned)
+		{
+			gdw698Buf_long_unsigned(&datBuf[1],&pdsu->dxbt.xbdata[i],TD12);
+			pdsu->dxbt.validflag |= (1<<i);
+		}
 	}
 }
 
@@ -864,25 +904,25 @@ static BOOL csg_dbasebuf_mm_current_ex(uint8 *pBuf,uint32 datalen,DATA_SET_UNION
 			errcnt++;
 		tmp += gdw698Buf_double_long(&pBuf[tmp],&nTmp,TD12);
 		pdsu->dcmmet.maxcurrent = (uint32)((nTmp>0) ? nTmp : (0 - nTmp));
-		
+
 		if (pBuf[tmp ++] != dt_double_long_unsigned)
 			errcnt++;
 		tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->dcmmet.maxtime,TD12);
-		
+
 		if (pBuf[tmp ++] != dt_double_long)
 			errcnt++;
 		tmp += gdw698Buf_double_long(&pBuf[tmp],&nTmp,TD12);
 		pdsu->dcmmet.mincurrent = (uint32)((nTmp>0) ? nTmp : (0 - nTmp));
-		
+
 		if (pBuf[tmp ++] != dt_double_long_unsigned)
 			errcnt++;
 		tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->dcmmet.mintime,TD12);
-		
+
 		if (pBuf[tmp ++] != dt_double_long_unsigned)
 			errcnt++;
 		tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],(uint32 *)&nTmp,TD12);
 		pdsu->dcmmet.avgcurrent = (uint32)nTmp;
-		
+
 		if(errcnt == 0)
 		{
 			pdsu->dcmmet.validflag = TRUE;
@@ -1189,7 +1229,92 @@ static BOOL csg_dbasebuf_quality_stat(uint8 *pBuf,uint32 datalen,DATA_SET_UNION 
 			return TRUE;
 		}
 	}
-	pdsu->dat.validflag = FALSE;
+	pdsu->dquality.validflag = FALSE;
+	memset(pdsu->buff,0,sizeof(pdsu->buff));
+	return FALSE;
+}
+
+static BOOL csg_dbasebuf_dx_stat(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
+{
+	uint16 tmp = 1;
+	uint8 errcnt = 0,i;
+
+	if (pBuf[tmp++] == 16)
+	{
+		for(i=0;i<4;i++)
+		{
+			if (pBuf[tmp ++] != dt_double_long_unsigned)
+				errcnt++;
+			tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->ddx.count[i],TD12);
+		}
+
+		//时间
+		for(i=0;i<4;i++)
+		{
+			if (pBuf[tmp ++] != dt_double_long_unsigned)
+				errcnt++;
+			tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->ddx.accTime[i],TD12);
+		}
+		//最近一次断相起始时刻
+		for(i=0;i<4;i++)
+		{
+			if (pBuf[tmp ++] != dt_double_long_unsigned)
+				errcnt++;
+			tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->ddx.sTime[i],TD12);
+		}
+
+		//最近一次断相结束时刻
+		for(i=0;i<4;i++)
+		{
+			if (pBuf[tmp ++] != dt_double_long_unsigned)
+				errcnt++;
+			tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->ddx.eTime[i],TD12);
+		}
+		if(errcnt == 0)
+		{
+			pdsu->ddx.validflag = TRUE;
+			return TRUE;
+		}
+	}
+	pdsu->ddx.validflag = FALSE;
+	memset(pdsu->buff,0,sizeof(pdsu->buff));
+	return FALSE;
+}
+
+static BOOL csg_dbasebuf_syl_stat(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
+{
+	uint16 tmp = 1;
+	uint8 errcnt = 0,i;
+
+	if (pBuf[tmp++] == 12)
+	{
+		for(i=0;i<4;i++)
+		{
+			if (pBuf[tmp ++] != dt_double_long_unsigned)
+				errcnt++;
+			tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->dsyl.count[i],TD12);
+		}
+
+		//时间
+		for(i=0;i<4;i++)
+		{
+			if (pBuf[tmp ++] != dt_double_long_unsigned)
+				errcnt++;
+			tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->dsyl.accTime[i],TD12);
+		}
+		for(i=0;i<4;i++)
+		{
+			if (pBuf[tmp ++] != dt_double_long_unsigned)
+				errcnt++;
+			tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->dsyl.accEnergy[i],TD12);
+		}
+		if(errcnt == 0)
+		{
+			pdsu->dsyl.validflag = TRUE;
+			return TRUE;
+		}
+	}
+	pdsu->dsyl.validflag = FALSE;
 	memset(pdsu->buff,0,sizeof(pdsu->buff));
 	return FALSE;
 }
@@ -1198,7 +1323,7 @@ static BOOL csg_dbasebuf_metstatus(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pd
 {
 	uint16 tmp = 1;
 	uint8 i,errcnt = 0;
-	
+
 	if ((pBuf[tmp] == 0x07) || (pBuf[tmp] == 0x09))
 	{
 		uint8 num = pBuf[tmp++];
@@ -1216,6 +1341,125 @@ static BOOL csg_dbasebuf_metstatus(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pd
 	}
 	pdsu->dmetstat.validflag = FALSE;
 	memset(pdsu->buff,0,sizeof(pdsu->buff));
+	return FALSE;
+}
+static BOOL csg_mincurv_statis_vol(uint8 *pBuf,uint32 datalen,DATA_SET_UNION *pdsu)
+{
+	uint16 tmp = 1;
+	uint8 errcnt = 0;
+
+	if (pBuf[tmp++] == 0x05)
+	{
+		if (pBuf[tmp ++] != dt_double_long_unsigned)
+			errcnt++;
+		tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp],&pdsu->dmst.timestamp,TD12);
+
+		if (pBuf[tmp ++] != dt_long)
+			errcnt++;
+		tmp += gdw698Buf_long(&pBuf[tmp],(short*)&pdsu->dmst.cycle_duration,TD12);
+
+		if (pBuf[tmp ++] != dt_long)
+			errcnt++;
+		tmp += gdw698Buf_long(&pBuf[tmp],(short*)&pdsu->dmst.avg_point_time,TD12);
+
+		if (pBuf[tmp ++] != dt_long)
+			errcnt++;
+		tmp += gdw698Buf_long(&pBuf[tmp],(short*)&pdsu->dmst.total_points,TD12);
+
+		if (pBuf[tmp ++] != dt_long)
+			errcnt++;
+		tmp += gdw698Buf_long(&pBuf[tmp],(short*)&pdsu->dmst.valid_points,TD12);
+
+		if(errcnt == 0)
+		{
+			pdsu->dmst.validflag = TRUE;
+			return TRUE;
+		}
+	}
+	pdsu->dfluc.validflag = FALSE;
+	memset(pdsu->buff,0,sizeof(pdsu->buff));
+	return FALSE;
+}
+
+static BOOL csg_dbasebuf_ECDayDD(uint8* pBuf, uint32 datalen, DATA_SET_UNION* pdsu)
+{
+	uint16 tmp = 1;
+	uint8 errcnt = 0;
+	DATETIME_S dt;
+	TTime tTime;
+	if (pBuf[tmp++] == 0x05)
+	{
+		if (pBuf[tmp++] != dt_unsigned)
+			errcnt++;
+		pdsu->dECdd.byLen = pBuf[tmp++];
+		if (pBuf[tmp++] != dt_datetime_s)
+			errcnt++;
+		tmp += gdw698buf_DATETIME_S(&pBuf[tmp], &dt, TD12);
+		DATETIME_S_Time(&dt, &tTime, TD12);
+		pdsu->dECdd.dwTime = Time2Min(&tTime);
+		if (pBuf[tmp++] != dt_long64_unsigned)
+			errcnt++;
+		tmp += gdw698Buf_long64_unsigned(&pBuf[tmp], &pdsu->dECdd.EC_Quantity, TD12);
+		if (pBuf[tmp++] != dt_double_long_unsigned)
+			errcnt++;
+		tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp], &pdsu->dECdd.EC_Factor, TD12);
+		if (pBuf[tmp++] != dt_long64_unsigned)
+			errcnt++;
+		tmp += gdw698Buf_long64_unsigned(&pBuf[tmp], &pdsu->dECdd.EC_DD, TD12);
+		if (errcnt == 0)
+		{
+			pdsu->dECdd.validflag = TRUE;
+			return TRUE;
+		}
+	}
+	pdsu->dECdd.validflag = FALSE;
+	memset(pdsu->buff, 0, sizeof(pdsu->buff));
+	return FALSE;
+}
+static BOOL csg_dbasebuf_LOADIDF(uint8* pBuf, uint32 datalen, DATA_SET_UNION* pdsu)
+{
+	uint16 tmp = 1;
+	uint8 errcnt = 0, i;
+	DATETIME_S dt;
+	TTime tTime;
+	if (pBuf[tmp++] == 0x03)
+	{
+		if (pBuf[tmp++] != dt_unsigned)
+			errcnt++;
+		pdsu->dLoadIDF.byLen = pBuf[tmp++];
+		if (pBuf[tmp++] != dt_datetime_s)
+			errcnt++;
+		tmp += gdw698buf_DATETIME_S(&pBuf[tmp], &dt, TD12);
+		DATETIME_S_Time(&dt, &tTime, TD12);
+		pdsu->dLoadIDF.dwTime = Time2Min(&tTime);
+		if (pBuf[tmp++] != dt_array)
+			errcnt++;
+		if (pBuf[tmp++] != 0x06)
+			errcnt++;
+		for (i = 0; i < 6; i++)
+		{
+			if (pBuf[tmp++] != dt_structure)
+				errcnt++;
+			if (pBuf[tmp++] != 3)
+				errcnt++;
+			if (pBuf[tmp++] != dt_unsigned)
+				errcnt++;
+			pdsu->dLoadIDF.data[i].byType = pBuf[tmp++];
+			if (pBuf[tmp++] != dt_double_long_unsigned)
+				errcnt++;
+			tmp += gdw698Buf_double_long_unsigned(&pBuf[tmp], &pdsu->dLoadIDF.data[i].dwLoadData, TD12);
+			if (pBuf[tmp++] != dt_long_unsigned)
+				errcnt++;
+			tmp += gdw698Buf_long_unsigned(&pBuf[tmp], &pdsu->dLoadIDF.data[i].wLoadTime, TD12);
+		}
+		if (errcnt == 0)
+		{
+			pdsu->dLoadIDF.validflag = TRUE;
+			return TRUE;
+		}
+	}
+	pdsu->dLoadIDF.validflag = FALSE;
+	memset(pdsu->buff, 0, sizeof(pdsu->buff));
 	return FALSE;
 }
 ///////////////////////////////////////////////////////////////
@@ -1258,7 +1502,7 @@ void csg_dbasebuf_2_structdata(uint8 byType,uint8 *pBuf,uint32 datalen,HPARA hDa
 			csg_dbasebuf_voltage(pBuf,datalen,pdsu);
 			break;
 		case MTP_RR_CUR:
-		case MTP_RR_I0:
+		case MTP_RR_IN:
 		case MTP_AI_CUR:
 		case MTP_AI_I0:
 			csg_dbasebuf_current(pBuf,datalen,pdsu);
@@ -1288,6 +1532,8 @@ void csg_dbasebuf_2_structdata(uint8 byType,uint8 *pBuf,uint32 datalen,HPARA hDa
 			break;
 		case MTP_DXB:
 		case MTP_MXB:
+		case MTP_XB_ANG:
+		case MTP_XB_PWR:
 			csg_dbasebuf_harmonic(pBuf,datalen,pdsu);
 			break;
 		case MTP_METSTAT:
@@ -1362,6 +1608,21 @@ void csg_dbasebuf_2_structdata(uint8 byType,uint8 *pBuf,uint32 datalen,HPARA hDa
 			break;
 		case MTP_QUALITY_STAT:
 			csg_dbasebuf_quality_stat(pBuf,datalen,pdsu);
+			break;
+		case MTP_DX_STAT:
+			csg_dbasebuf_dx_stat(pBuf,datalen,pdsu);
+			break;
+		case MTP_SYL_STAT:
+			csg_dbasebuf_syl_stat(pBuf,datalen,pdsu);
+			break;
+		case MTP_MINCUR_STAT:
+			csg_mincurv_statis_vol(pBuf,datalen,pdsu);
+			break;
+		case MTP_EC_DD:
+			csg_dbasebuf_ECDayDD(pBuf, datalen, pdsu);
+			break;
+		case MTP_LOADIDF://负荷辨识
+			csg_dbasebuf_LOADIDF(pBuf, datalen, pdsu);
 			break;
 		default:
 			{
@@ -1443,7 +1704,7 @@ void csg_dbasebuf_2_structdata(uint8 byType,uint8 *pBuf,uint32 datalen,HPARA hDa
 
 		pdsu->commont.valid = 1;
 		len += gdw698Buf_Num(&pBuf[len],&size,TD12);
-		pdsu->commont.len = (uint8)min(64,size);
+		pdsu->commont.len = (uint8)min(sizeof(pdsu->commont.data),size);
 		memcpy(pdsu->commont.data,&pBuf[len],pdsu->commont.len);
 	}
 }
@@ -1458,7 +1719,7 @@ BOOL mpReadCurvData(uint16 wMPNo,uint8 byType,TTime *pTime,uint32 dwID,HPARA hDa
     if(HIWORD(dwID) == 0x0612)
 	{//广州分钟采集，先检查内存
 		uint8 curveBuf[64] = {0};
-		
+
         len = getMinuteData(wMPNo,Time2Min(pTime),LHBYTE(dwID),curveBuf);
 		if(len)
 		{

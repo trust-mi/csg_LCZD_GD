@@ -15,7 +15,7 @@ extern uint8 byLineShow;
 extern uint16 g_LCDMPNo;
 extern WIN_STRUCT g_hplc_wsTxt[WS_TXT_SIZE];
 extern void OnCycleKey(HPARA hPara,uint32 dwkey);
-extern BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf);
+extern BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 diNum,uint8 *pOutBuf,uint8 *status);
 extern void StartBoradCastTime(uint16 wDealyTime,uint16 wMPNo);
 extern void Rec_MetDateTime(uint8 *pData);
 extern void MeterSelectMp(HPARA hPara);
@@ -142,8 +142,8 @@ uint32 di1 = 0x04000101;
 uint32 di2 = 0x04000102;
 	MsgBoxAutoClose("提示", "开始查询...",2);
 	memset(&gTime,0,sizeof(TTime));
-	bDateTime = bDirectGetData(g_LCDMPNo,&di1,1,&byRxBuf[0]);
-	bDateTime = bDirectGetData(g_LCDMPNo,&di2,1,&byRxBuf[4]);
+	bDateTime = bDirectGetData(g_LCDMPNo,&di1,1,&byRxBuf[0],NULL);
+	bDateTime = bDirectGetData(g_LCDMPNo,&di2,1,&byRxBuf[4],NULL);
 	if(bDateTime)
 	{
 		gTime.wYear = (uint16)(2000+Bcd2Bin(byRxBuf[3]));

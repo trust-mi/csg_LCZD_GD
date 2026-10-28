@@ -44,6 +44,7 @@ typedef struct{
 	uint16 wptr;
 	uint8 addr[MAX_DELNUM][6];
 	uint8 isNet[MAX_DELNUM];
+	uint8 port[MAX_DELNUM];
 }TDellist;
 
 TDellist dellist= {0};
@@ -84,7 +85,7 @@ void del_pdshare_model(BOOL isMeter)
 		dataCenter_delModel(pDelModel,3);
 }
 
-BOOL set_pdshare_dev(uint8 type,uint32 num,char addr[][14], char *nodeID,char* productID)
+BOOL set_pdshare_dev(uint8 type,uint32 num,char addr[][14], uint8 *devtype, uint8 *port, char *nodeID,char* productID)
 {
 	DBC_Register dev_reg[MAX_NUM] = { 0 };
 	uint32 byI;
@@ -98,7 +99,15 @@ BOOL set_pdshare_dev(uint8 type,uint32 num,char addr[][14], char *nodeID,char* p
 		{
 			strncpy(dev_reg[byI].name, DCMETERMODEL, sizeof(dev_reg[byI].name) - 1);
 			strncpy(dev_reg[byI].desc, DCMETERDESC, sizeof(dev_reg[byI].desc) - 1);
-			strncpy(dev_reg[byI].port, DCMETERPORT, sizeof(dev_reg[byI].port) - 1);
+			if (port)
+			{
+				if(port[byI] != 0x1F)
+					snprintf(dev_reg[byI].port,32,"RS485_%d",port[byI]+1);
+				else
+					sprintf(dev_reg[byI].port, DCMETERPORT);
+			}
+			else
+				sprintf(dev_reg[byI].port, DCMETERPORT);
 		}
 		else if (type == DCCCO)
 		{
@@ -116,7 +125,24 @@ BOOL set_pdshare_dev(uint8 type,uint32 num,char addr[][14], char *nodeID,char* p
 		sprintf(dev_reg[byI].manuID, "XXX");
 		sprintf(dev_reg[byI].manuName, "XXX");
 		sprintf(dev_reg[byI].ProType, "XXX");
-		sprintf(dev_reg[byI].deviceType, "XX");
+		if (type == DCMETER)
+		{
+			if (devtype)
+			{
+				if (devtype[byI] == 3)
+					sprintf(dev_reg[byI].deviceType, "TpMETER");
+				else if (devtype[byI] == 2)
+					sprintf(dev_reg[byI].deviceType, "MfMETER");
+				else
+					sprintf(dev_reg[byI].deviceType, "SpMETER");
+			}
+			else
+				sprintf(dev_reg[byI].deviceType, "SpMETER");
+		}
+		else
+		{
+			sprintf(dev_reg[byI].deviceType, "XX");
+		}
 		dev_reg[byI].isReport = 0x01;
 		sprintf(dev_reg[byI].nodeID, "%s", "");
 		sprintf(dev_reg[byI].productID, "%s", "");
@@ -125,7 +151,7 @@ BOOL set_pdshare_dev(uint8 type,uint32 num,char addr[][14], char *nodeID,char* p
 	return dataCenter_setRegister(&dev_reg,min(MAX_NUM,num));
 }
 
-BOOL get_sharedev_guid(uint8 type,uint32 num,char addr[][14],char *out,uint16 *len)
+BOOL get_sharedev_guid(uint8 type,uint32 num,char addr[][14],char *out,uint16 *len,uint8 *port)
 {
 	DBC_Guid info[MAX_NUM] = { 0 };
 	BOOL bRc = FALSE;
@@ -137,7 +163,15 @@ BOOL get_sharedev_guid(uint8 type,uint32 num,char addr[][14],char *out,uint16 *l
 		{
 			strncpy(info[byI].name, DCMETERMODEL, sizeof(info[byI].name) - 1);
 			strncpy(info[byI].desc, DCMETERDESC, sizeof(info[byI].desc) - 1);
-			strncpy(info[byI].port, DCMETERPORT, sizeof(info[byI].port) - 1);
+			if (port)
+			{
+				if(port[byI] != 0x1F)
+					snprintf(info[byI].port,32,"RS485_%d",port[byI]+1);
+				else
+					sprintf(info[byI].port, DCMETERPORT);
+			}
+			else
+				sprintf(info[byI].port, DCMETERPORT);
 		}
 		else if (type == DCCCO)
 		{
@@ -370,6 +404,8 @@ void check_meter_register(void)
 {
 	CSG_METER_T *p_mp;
 	char addr[MAX_NUM][14];
+	char devtype[MAX_NUM] = {0};
+	char port[MAX_NUM] = {0};
 	char staaddr[MAX_NUM][14];
 	uint8 p_addr[6];
 	uint8 num = 0,stanum = 0;
@@ -381,7 +417,7 @@ void check_meter_register(void)
 		p_mp = pGetMeter(byI);
 		isRegistered = (p_mp->cfg.pdinfo.flag & BIT0) == 0;
 		isNetworkDevice = (p_mp->cfg.basic.nport == 0x1F);
-		isNetworkRegistered = (p_mp->cfg.pdinfo.flag & BIT2) == 0;
+		isNetworkRegistered = ((p_mp->cfg.pdinfo.flag & BIT2) == 0);
 		if (p_mp->cfg.basic.nvalid) 
 		{
 			if(check_dataSame(p_mp->cfg.basic.addr.szaddr,6,0))
@@ -390,6 +426,8 @@ void check_meter_register(void)
 			InvertBuf(6, p_addr);
 			if (isRegistered) 
 			{
+				devtype[num] = p_mp->cfg.basic.ntype;
+				port[num] = p_mp->cfg.basic.nport;
 				Oct2Str(p_addr, 6, addr[num++], 13);
 				//注册及广播
 				p_mp->cfg.pdinfo.flag |= BIT7;
@@ -412,7 +450,7 @@ void check_meter_register(void)
 	}
 	if (num)
 	{
-		if (set_pdshare_dev(DCMETER,num,addr,NULL,NULL))
+		if (set_pdshare_dev(DCMETER,num,addr,devtype,port,NULL,NULL))
 		{
 			for (byI=1;byI<CSG_MAX_MP_NUM;byI++)
 			{
@@ -430,17 +468,21 @@ void check_meter_register(void)
 	}
 	if (stanum)
 	{
-		if (set_pdshare_dev(DCSTA,stanum,staaddr,NULL,NULL))
+		if (set_pdshare_dev(DCSTA,stanum,staaddr,NULL,NULL,NULL,NULL))
 		{
 			for (byI=1;byI<CSG_MAX_MP_NUM;byI++)
 			{
 				p_mp = pGetMeter(byI);
 				if (p_mp->cfg.basic.nvalid && ((p_mp->cfg.pdinfo.flag&BIT2) == 0))
 				{
-					p_mp->cfg.pdinfo.flag |= BIT2;
-					stanum--;
-					if (stanum == 0)
-						break;
+					if(p_mp->cfg.basic.nport == 0x1F)
+					{
+						p_mp->cfg.pdinfo.flag |= BIT2;
+						stanum--;
+						if (stanum == 0)
+							break;
+					}
+
 				}
 			}
 		}
@@ -454,6 +496,7 @@ void check_meter_guid(void)
 	char addr[MAX_NUM][14];
 	char staaddr[MAX_NUM][14];
 	char pBuf[MAX_NUM*100];
+	char port[MAX_NUM] = {0};
 	uint8 p_addr[6];
 	uint8 num = 0,stanum = 0;
 	uint16 byI,len = MAX_NUM*100;
@@ -467,6 +510,7 @@ void check_meter_guid(void)
 		{
 			if ((p_mp->cfg.pdinfo.flag&BIT0) && ((p_mp->cfg.pdinfo.flag&BIT1) == 0))
 			{
+				port[num] = p_mp->cfg.basic.nport;
 				memcpy(p_addr,p_mp->cfg.basic.addr.szaddr,6);
 				InvertBuf(6,p_addr);
 				Oct2Str(p_addr,6,addr[num++],13);
@@ -488,7 +532,7 @@ void check_meter_guid(void)
 	}
 	if (num)
 	{
-		if (get_sharedev_guid(DCMETER,num,addr,pBuf,&len))
+		if (get_sharedev_guid(DCMETER,num,addr,pBuf,&len,port))
 		{
 			pRx = (DBC_Rxguid *)pBuf;
 			pGuidArray = (TGuid*)(pBuf + sizeof(DBC_Rxguid));
@@ -504,7 +548,7 @@ void check_meter_guid(void)
 	}
 	if (stanum)
 	{
-		if (get_sharedev_guid(DCSTA,stanum,staaddr,pBuf,&len))
+		if (get_sharedev_guid(DCSTA,stanum,staaddr,pBuf,&len,NULL))
 		{
 			pRx = (DBC_Rxguid *)pBuf;
 			pGuidArray = (TGuid*)(pBuf + sizeof(DBC_Rxguid));
@@ -524,7 +568,7 @@ static void check_cco_register(void)
 {	
 	char addr[1][14];
 	strncpy(addr[0], DCMETERADDR, sizeof(addr[0]) - 1);
-	if (set_pdshare_dev(DCCCO,1,addr,NULL,NULL))
+	if (set_pdshare_dev(DCCCO,1,addr,NULL,NULL,NULL,NULL))
 		regflag |= BIT2;
 }
 
@@ -536,7 +580,7 @@ static void check_cco_guid(void)
 	uint8 p_addr[6];
 	char addr[1][14];
 	strncpy(addr[0], DCMETERADDR, sizeof(addr[0]) - 1);
-	if (get_sharedev_guid(DCCCO,1,addr,pBuf,&len))
+	if (get_sharedev_guid(DCCCO,1,addr,pBuf,&len,NULL))
 	{
 		pRx = (DBC_Rxguid *)pBuf;
 		for (byI=0;byI<pRx->Count;byI++)
@@ -555,7 +599,7 @@ static void check_jc_guid(void)
 	uint8 p_addr[6];
 	char addr[1][14];
 	strncpy(addr[0], "000000000000", sizeof(addr[0]) - 1);
-	if (get_sharedev_guid(DCADC,1,addr,pBuf,&len))
+	if (get_sharedev_guid(DCADC,1,addr,pBuf,&len,NULL))
 	{
 		pRx = (DBC_Rxguid *)pBuf;
 		for (byI=0;byI<pRx->Count;byI++)
@@ -653,7 +697,24 @@ static void check_meterdev_status(void)
 	return;
 }
 
-void add_del_dev(uint8 *addr,uint8 isNet)
+//清除子设备所有标志
+void clear_meterdev_flag(void)
+{
+	CSG_METER_T *p_mp;
+	uint16 byI = 1;
+
+	for (;byI<CSG_MAX_MP_NUM;byI++)
+	{
+		p_mp = pGetMeter(byI);
+		if (p_mp->cfg.basic.nvalid)
+		{
+			p_mp->cfg.pdinfo.flag = 0;
+		}
+	}
+	return;
+}
+
+void add_del_dev(uint8 *addr,uint8 isNet,uint8 port)
 {
     if (addr == NULL)
         return;
@@ -664,6 +725,7 @@ void add_del_dev(uint8 *addr,uint8 isNet)
     memcpy(dellist.addr[dellist.wptr], addr, 6);
 	InvertBuf(6,(uint8*)dellist.addr[dellist.wptr]);
 	dellist.isNet[dellist.wptr] = isNet;
+	dellist.port[dellist.wptr] = port;
     dellist.wptr = (dellist.wptr + 1) % MAX_DELNUM;
 }
 
@@ -676,7 +738,7 @@ int get_del_count(void)
     }
 }
 
-int get_del_dev(char *addr,uint8 *isNet)
+int get_del_dev(char *addr,uint8 *isNet,uint8 *port)
 {
     if (addr == NULL) 
         return -1;
@@ -685,6 +747,7 @@ int get_del_dev(char *addr,uint8 *isNet)
         return 0; 
     memcpy(addr, dellist.addr[dellist.rptr], 6);  
 	*isNet = dellist.isNet[dellist.rptr];
+	*port = dellist.port[dellist.rptr];
     dellist.rptr = (dellist.rptr + 1) % MAX_DELNUM;
     return 1; 
 }
@@ -694,17 +757,20 @@ static void check_dev_delreg(void)
 	DBC_Delreg pDel[MAX_NUM];
 	uint16 byI;
 	char addr[6];
-	uint8 isNet = 0,num = 0;
+	uint8 isNet = 0,num = 0,port = 0;
 
 	if (dellist.rptr == dellist.wptr)
 		return;
 
 	for (byI=0;byI<get_del_count();byI++)
 	{
-		get_del_dev(addr,&isNet);
+		get_del_dev(addr,&isNet,&port);
 		strncpy(pDel[num].name, DCMETERMODEL, sizeof(pDel[num].name) - 1);
 		strncpy(pDel[num].desc, DCMETERDESC, sizeof(pDel[num].desc) - 1);
-		strncpy(pDel[num].port, DCMETERPORT, sizeof(pDel[num].port) - 1);
+		if(port != 0x1F)
+			snprintf(pDel[num].port,128,"RS485_%d",port+1);
+		else
+			sprintf(pDel[num].port, DCMETERPORT);
 		Oct2Str((uint8*)addr,6,pDel[num].addr,13);
 		num++;
 		if (isNet)
@@ -788,7 +854,7 @@ void checkDBPdDev(void)
 	if ((regflag & BIT3) == 0)
 	{//防护之前有0地址注册
 		uint8 addr[6] = {0};
-		add_del_dev(addr,FALSE);
+		add_del_dev(addr,FALSE,0x1F);
 		regflag |= BIT3;
 	}
 	//取消注册

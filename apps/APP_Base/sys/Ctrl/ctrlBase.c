@@ -13,10 +13,16 @@
 
 static uint32 TIMER_1S = 500;
 
+#ifdef FUNC_FLEXIBLE_CTRL
 extern void dualchan_daemon(void);
 extern void dualchan_init(void);
 extern void flexible_daemon(void);
 extern void flexible_init(void);
+#endif
+#ifdef FUNC_VPP
+extern void vpp_init(void);
+extern void vpp_daemon(void);
+#endif
 #ifdef PEE_DEEP_APP
 extern void plug_demo(void);
 extern void plug_init(void);
@@ -34,10 +40,15 @@ void make_ctrl_info(TNorthInfo *pInfo,uint8 type,uint16 mpno,uint16 index)
 
 static void _OnTimeOut(uint32 dwTimerID)
 {
+#ifdef FUNC_FLEXIBLE_CTRL
 	//Ë«Â·¿Ø
 	dualchan_daemon();
 	//ÈáÐÔ¿ØÖÆ
 	flexible_daemon();
+#endif
+#ifdef FUNC_VPP
+	vpp_daemon();
+#endif
 	//¼´²å¼´ÓÃ
 #ifdef PEE_DEEP_APP
 	plug_demo();
@@ -46,8 +57,15 @@ static void _OnTimeOut(uint32 dwTimerID)
 
 static void _ctrlBase_init(void)
 {
+#ifdef FUNC_FLEXIBLE_CTRL
 	dualchan_init();
 	flexible_init();
+#endif
+
+#ifdef FUNC_VPP
+	vpp_init();
+#endif
+
 #ifdef PEE_DEEP_APP
 	plug_init();
 #endif
@@ -61,7 +79,7 @@ static BOOL _Init(HPARA hArg)
 	return TRUE;
 }
 
-void TK_dualChan(HPARA hArg)
+void TK_softCtrl(HPARA hArg)
 {
     StdTaskEntry(_Init,hArg,0);
 }

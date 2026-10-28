@@ -17,6 +17,7 @@ extern void MenuDMAttrSet(HPARA hUser);
 extern void MenuHplcHzSet(HPARA hUser);
 extern void MenuDataShareSet(HPARA hUser);
 extern void MenuCcoPwSet(HPARA hUser);
+extern void MenuCCOReboot(HPARA hUser);
 
 const static WIN_STRUCT g_root_wsSPM[] =
 {
@@ -24,7 +25,8 @@ const static WIN_STRUCT g_root_wsSPM[] =
 	{CT_FIXED_MENU, 0, 0, 0, "冻结属性",				NULL, MenuDMAttrSet,	NULL,	0},
 	{CT_FIXED_MENU, 0, 0, 0, "终端MAC地址设置",			NULL, SetMAClNo,		NULL,	0},
 	{CT_FIXED_MENU, 0, 0, 0, "宽带载波频段",			NULL, MenuHplcHzSet,	NULL,	0},
-	{CT_FIXED_MENU, 0, 0, 0, "本地模组功率",			NULL, MenuCcoPwSet,		NULL,	0},
+	{CT_FIXED_MENU, 0, 0, 0, "本地路由功率",			NULL, MenuCcoPwSet,		NULL,	0},
+	{CT_FIXED_MENU, 0, 0, 0, "本地路由复位",			NULL, MenuCCOReboot,	NULL,	0},
 #if (APP_SEL == APP_STTU)
 #ifdef FUNC_DATASHARE
 	{CT_FIXED_MENU, 0, 0, 0, "数据共享设置",			NULL, MenuDataShareSet,	NULL,	0},

@@ -15,7 +15,7 @@
 #include "csgFunc.h"
 #include "module.h"
 extern uint16 sys_GetDataIdIndex(uint32 dataid);
-extern BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 byDINum,uint8 *pOutBuf);
+extern BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 byDINum,uint8 *pOutBuf,uint8 *status);
 
 void MoveNextAfn0A( TCSG_DATA_SHELL_BASE *pShBase, uint32 dwDI )
 {
@@ -87,39 +87,47 @@ uint8 *pBuf;
 						memcpy(Data(&shBaseUp),&uArray.wArry[0],2);
 						break;
 					case 0xE0000B01: //终端软件版本号（只读）
-						DATA_PTR_TRANS(E0000B01,shBaseUp);
+						{
+							TTime tTime;
+
+							DATA_PTR_TRANS(E0000B01,shBaseUp);
 #if(APP_SEL == APP_JZQ)
-						afnPoint.pDIE0000B01->byTT = 0x06;
+							afnPoint.pDIE0000B01->byTT = 0x06;
 #elif(APP_SEL == APP_FK)
-						afnPoint.pDIE0000B01->byTT = 0x05;
+							afnPoint.pDIE0000B01->byTT = 0x05;
 #elif(APP_SEL == APP_STTU)
-						afnPoint.pDIE0000B01->byTT = 0x07;
+							afnPoint.pDIE0000B01->byTT = 0x07;
 #endif
-						afnPoint.pDIE0000B01->wCCCC = FACTORY_CODE;
-						afnPoint.pDIE0000B01->byYYMMDD[0] = gVars.appinfo[2];
-						afnPoint.pDIE0000B01->byYYMMDD[1] = gVars.appinfo[1];
-						afnPoint.pDIE0000B01->byYYMMDD[2] = gVars.appinfo[0];
+#if(MUSER == MAR_HAI_NAN)
+							afnPoint.pDIE0000B01->byTT = 0x05;
+#endif
+							afnPoint.pDIE0000B01->wCCCC = FACTORY_CODE;
+							get_terminalVer(NULL,&tTime);
+							afnPoint.pDIE0000B01->byYYMMDD[0] = Bin2Bcd(tTime.Day);
+							afnPoint.pDIE0000B01->byYYMMDD[1] = Bin2Bcd(tTime.Mon);
+							afnPoint.pDIE0000B01->byYYMMDD[2] = Bin2Bcd((uint8)(tTime.wYear-2000));
+						}					
 						break;
 					case 0xE0000B02: //终端硬件版本号（只读）
 #if(1)
 						if(GetJCType() == 0x55)
 						{
-							uArray.wArry[0]		= 0x3000;
+							uArray.wArry[0]	= 0x4000;
 						}
 						else
 						{
 							if(GetJCType() == 0x33)
 							{
-								uArray.wArry[0]		= 0x3300;
+								uArray.wArry[0]	= 0x4300;
 							}
 							else
 							{
 								TVars *pVar = &gVars;
 
-								if(pVar->ACSCfg.byStdVolt == 220)
-									uArray.wArry[0]		= 0x3422;
+								if(pVar->ACSCfg.wStdVolt == 2200)
+									uArray.wArry[0]		= 0x4422;
 								else
-									uArray.wArry[0]		= 0x3457;
+									uArray.wArry[0]		= 0x4457;
 							}
 						}
 #else
@@ -341,7 +349,7 @@ uint8 *pBuf;
 						{
 							uint32 dwDI = 0x061006FF;
 							memset(afnPoint.pDIE0800040,0,sizeof(TCSG_E0800040));
-							bRc = bDirectGetData(p->pnArray[wPn],&dwDI,1,NULL);
+							bRc = bDirectGetData(p->pnArray[wPn],&dwDI,1,NULL,NULL);
 							if (bRc)
 								afnPoint.pDIE0800040->status |= BIT15;
 							bRc = TRUE;
@@ -356,7 +364,7 @@ uint8 *pBuf;
 							if(HIWORD(DUId.dwDI) == 0x04E6)
 							{//云南光伏参数
 								memset(&byRxBuf,0xFF,sizeof(byRxBuf));
-								if (bDirectGetData(p->pnArray[wPn],&(DUId.dwDI),1,byRxBuf))
+								if (bDirectGetData(p->pnArray[wPn],&(DUId.dwDI),1,byRxBuf,NULL))
 								{
 									memcpy(Data(&shBaseUp),byRxBuf,GetAfn0ADISize(NULL,DUId.dwDI));
 									bRc = TRUE;

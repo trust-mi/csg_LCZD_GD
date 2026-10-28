@@ -50,8 +50,8 @@ static const WIN_STRUCT g_wsSTC[] =
 
 	{CT_STATIC,   0|PS_ROW_CENT,0,0, "网关:",  NULL,  NULL,  NULL, 0},
 	{(CTRL_TYPE)(CT_EDIT|CT_E_IPS),	2,0,28,NULL,	 NULL,	NULL,	NULL, 45},
-	{CT_BTN,	8,PS_WIN_LEFT|4,6, "确定", NULL, OnBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,	8,PS_WIN_RIGT|4,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	8,PS_WIN_LEFT|6,6, "确定", NULL, OnBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,	8,PS_WIN_RIGT|6,6, "取消",NULL, NULL, NULL, 0},
 };
 
 void _SetPDChannel(HPARA hUser)

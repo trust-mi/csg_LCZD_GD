@@ -789,7 +789,7 @@ BOOL _deal_ctrl_param(uint32 dataid,uint8 *pData,BOOL bGy)
 }
 
 
-BOOL ondeal_CSGCtrl(uint16 mNo,uint32 dataid,uint8 *pData)
+BOOL ondeal_CSGCtrl(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 {
 	return _deal_ctrl_param(dataid,pData,TRUE);
 }
