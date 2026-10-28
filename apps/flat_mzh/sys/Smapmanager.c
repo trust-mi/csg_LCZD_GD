@@ -41,7 +41,7 @@ typedef struct _TMAPJsnHead{
 	char    jsn_slot[3];
 	char    jsn_func[3];
 	char    jsn_timeout[6];
-	char    jsn_fileid[3];
+	char    jsn_fileid[4];
 	char    jsn_destAddr[13];
 	char    jsn_path[128];
 }TMAPJsnHead;
@@ -736,9 +736,9 @@ BOOL mapmanager_ActFileTrans(MAP_ACTFILE_T *pPara,uint8 *pOutData,uint16 wMaxLen
 	jsnHead.nfid = MAPM_FID_ACT_FILETRANS;
 	jsnHead.jsn_token.byType = 2;
 	_mapm_make_token(&jsnHead.jsn_token.szToken[0]);
-	sprintf(jsnHead.jsn_slot,"%d",pPara->index);
-	sprintf(jsnHead.jsn_fileid,"%d",pPara->fileId);
-	sprintf(jsnHead.jsn_timeout,"%d",pPara->timeout);
+	snprintf(jsnHead.jsn_slot,sizeof(jsnHead.jsn_slot),"%d",pPara->index);
+	snprintf(jsnHead.jsn_fileid,sizeof(jsnHead.jsn_fileid),"%d",pPara->fileId);
+	snprintf(jsnHead.jsn_timeout,sizeof(jsnHead.jsn_timeout),"%d",pPara->timeout);
 	memcpy(jsnHead.jsn_destAddr,pPara->desAddr,strlen(pPara->desAddr));
 	memcpy(jsnHead.jsn_path,pPara->szpath,strlen(pPara->szpath));
 	bRc = _mapm_act_ActFileTrans(&jsnHead,pOutData,wMaxLen); 

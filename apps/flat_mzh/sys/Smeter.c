@@ -218,6 +218,7 @@ static void _cll_rx_AddRealTask(uint8 fid,HPARA hPayLoad)
 			return;
 		memcpy(presp->errmsg,pItem->valuestring,min(strlen(pItem->valuestring),sizeof(presp->errmsg)-1));
 		cllMsg_Rx->byRxValid = 1;
+		cllMsg_Rx->wDatalen = sizeof(CLL_ADDREALTASK_RESP_T);
 	}
 }
 
@@ -507,7 +508,7 @@ static void _cll_rx_GetPortSumInfo(uint8 fid,HPARA hPayLoad)
 			pSubItem = cJSON_GetObjectItem(pItem,"port");
 			if(!cJSON_IsString(pSubItem))
 				continue;
-			presp->chginfo[i].portid = (uint8)ASCII2INTEX(pItem->valuestring,strlen(pItem->valuestring));
+			presp->chginfo[i].portid = (uint8)ASCII2INTEX(pSubItem->valuestring,strlen(pSubItem->valuestring));
 			pSubItem = cJSON_GetObjectItem(pItem,"state");
 			if(!cJSON_IsString(pSubItem))
 				continue;
@@ -517,6 +518,7 @@ static void _cll_rx_GetPortSumInfo(uint8 fid,HPARA hPayLoad)
 				presp->chginfo[i].state = e_cll_state_offline;
 			presp->portnum++;
 		}
+		cllMsg_Rx->byRxValid = 1;
 		cllMsg_Rx->wDatalen = sizeof(CLL_PORTSUM_T);
 	}
 }

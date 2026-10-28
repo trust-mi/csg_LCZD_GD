@@ -1029,6 +1029,12 @@ uint8 *string2hex(char *pBuf, uint32 dwCodeLen, uint32 *pdwLen)
 	return pRes;
 }
 
+void string2hexFree(uint8 *p)
+{
+	if(p)
+		free(p);
+}
+
 /*************************************************************
 *	函 数 名 : hex2string
 *	函数功能 : 二进制转为字符串

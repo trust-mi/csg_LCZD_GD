@@ -100,7 +100,7 @@ typedef struct _TMasterFramePara{
 	uint32	dwDataSaveTime;			//数据存贮时间
 	uint32	dwTimeSuc;				//数据成功时标
 	uint32	dwMainOad;				//主OAD
-	uint32	txOads[16];				//必须大于载波一帧中最大数MAX_HPLC_FRAME_NUM	
+	uint32	txOads[64];				//必须大于载波一帧中最大数MAX_HPLC_FRAME_NUM	
 	uint8	oadNum;		
 	uint8	realTxOadNum;			//实际发送出去oad个数()
 	uint8	byMaxFrame;
@@ -139,6 +139,10 @@ typedef struct _TMasterFramePara{
 //	uint8   isBroadcastFrame;
 	uint8   cj_Flags[(MAX_FLAGNO+7)/8];	
 	uint8   patternword;
+
+	uint8	byMpPointNum;			// 多点模式下本次应采点数（1=单点）
+	uint32	dwMpCjInterval;			// 多点模式下采样间隔（秒）
+	uint32	dwTaskTime;				// 任务实际基准时间
 }TMasterFramePara;
 
 typedef union _UCommInfo{

@@ -66,6 +66,8 @@ struct spi_ioc_transfer xfer;
 	return 0;
 }
 
+/*2026改为DMA模式 无需发送两次 否则无法通信 该函数暂不使用*/
+#if(FALSE)																
 static int spitransfer_2(int spi, uint8_t *txbuf, uint8_t *rxbuf, int size)
 {
 struct spi_ioc_transfer xfer[2];
@@ -113,7 +115,7 @@ uint8_t FE[4] = {0xFE, 0xFE, 0xFE, 0xFE};
 	}
 	return 0;
 }
-
+#endif
 /*	SPI总线配置 */
 static int spibus_cfg(int fd, int speed_set, int mode_set)
 {

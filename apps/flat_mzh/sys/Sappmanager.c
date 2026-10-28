@@ -173,7 +173,7 @@ static void _appm_appStatus(uint8 fid,HPARA hPayload)
 	cJSON *pName,*pSta,*pCpu,*pMem;
 	TMAN_AppStatus *pList;
 	uint8 maxNum = (uint8)(MAX_LEN_PAYLOAD/sizeof(TMAN_AppStatus));
-	uint8 i,num,no;
+	uint8 i,num,no=0;
 
 	CHECKPTR0(appMsg_Rx);
 	pRoot = cJSON_GetObjectItem((cJSON *)hPayload,"data");

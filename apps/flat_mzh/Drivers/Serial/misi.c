@@ -192,12 +192,19 @@ uint32 MisiWrite(uint16 wPortType,uint16 wPortNo,uint8 *pBuf,uint32 dwLen,uint32
 	if(pSDrv->Cfg.byType == MT_UART_MANG)
 	{
 //		uint32 dwPortOAD = 0xF2010201+wPortNo;
-		uint16 wUART_MANGCommIdle=500;
+		uint16 wUART_MANGCommIdle=100;
+		uint16 wTime,wDiff=0;
 		//字符间超时时间
-		if((pSDrv->Cfg.wUART_MANGCommIdle >= 50)&&(pSDrv->Cfg.wUART_MANGCommIdle <= 1000))
-			wUART_MANGCommIdle	= pSDrv->Cfg.wUART_MANGCommIdle;
-
-		serialMQTTWrite(MDW2(wPortType,wPortNo),pBuf,(int32)dwLen,wUART_MANGCommIdle,pSDrv->Cfg.wUART_MANGFrameTimeout);	
+		//if((pSDrv->Cfg.wUART_MANGCommIdle >= 50)&&(pSDrv->Cfg.wUART_MANGCommIdle <= 1000))
+		//	wUART_MANGCommIdle	= pSDrv->Cfg.wUART_MANGCommIdle;
+        wTime = (uint16)(GetMSecs() & 0xFFFF);
+		wDiff = (uint16)(wTime - pSDrv->Cfg.wUART_MANGFrameTimeout);
+        if(wDiff >= wUART_MANGCommIdle)
+			wUART_MANGCommIdle = 0;
+		else
+			wUART_MANGCommIdle = (uint16)(wUART_MANGCommIdle - wDiff);
+		serialMQTTWrite(MDW2(wPortType,wPortNo),pBuf,(int32)dwLen,wUART_MANGCommIdle,pSDrv->Cfg.wUART_MANGFrameTimeout);
+		pSDrv->Cfg.wUART_MANGFrameTimeout = wTime;
 #if(MOS_LINUX)
 		if(NULL != pSDrv->pHalLed)
 		{

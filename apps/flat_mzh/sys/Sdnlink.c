@@ -706,7 +706,7 @@ static BOOL _dnc_get_GetAssetsInfo(TDNCJsnHead *pHead,uint8 *pOutData,uint16 wMa
 			cJSON_AddItemToArray(pArry,cJSON_CreateString(&szid[0]));
 		}
 	}
-    bRc = _dnc_req_Information(pHead,pRoot,1000,pOutData,&len);
+    bRc = _dnc_req_Information(pHead,pRoot,5000,pOutData,&len);
 _exit:
 	cJSON_Delete(pRoot);
 	return bRc;

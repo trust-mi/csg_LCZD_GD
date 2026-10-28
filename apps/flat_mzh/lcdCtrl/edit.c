@@ -63,6 +63,7 @@ void MoveToRight(TEdit *p)
 		||((p->Cfg.bySpFlag==SF_TIME) && p->Cfg.pszBuf[p->nSelect] == ':')
 		||((p->Cfg.bySpFlag==SF_SEGTIME) && p->Cfg.pszBuf[p->nSelect] == ':')
 		||((p->Cfg.bySpFlag==SF_SEGTIME) && p->Cfg.pszBuf[p->nSelect] == '-')
+		||((p->Cfg.bySpFlag==SF_FLT) && p->Cfg.pszBuf[p->nSelect]=='.')
 		)
 	{
 		MoveToRight(p);
@@ -88,6 +89,7 @@ void MoveToLeft(TEdit *p)
 		||((p->Cfg.bySpFlag==SF_TIME) && p->Cfg.pszBuf[p->nSelect] == ':')
 		||((p->Cfg.bySpFlag==SF_SEGTIME) && p->Cfg.pszBuf[p->nSelect] == ':')
 		||((p->Cfg.bySpFlag==SF_SEGTIME) && p->Cfg.pszBuf[p->nSelect] == '-')
+		||((p->Cfg.bySpFlag==SF_FLT) && p->Cfg.pszBuf[p->nSelect]=='.')
 		)
 	{
 		MoveToLeft(p);
@@ -346,6 +348,8 @@ char cOld;
 	switch(dwKey)
 	{
 	case KEY_DOWN: //É¾³ýµ±Ç°×Ö·û
+		if ((pEc->bySpFlag==SF_FLT) && (pEc->pszBuf[p->nSelect]=='.'))
+            break;
 		if (pEc->bDigital)
 		{//Êý×Ö,¼õ1
 			cOld = pEc->pszBuf[p->nSelect];
@@ -357,6 +361,8 @@ char cOld;
 		}
 		break;
 	case KEY_UP: //²åÈë×Ö·û
+		if ((pEc->bySpFlag==SF_FLT) && (pEc->pszBuf[p->nSelect]=='.'))
+            break;
 		if (pEc->bDigital)
 		{//Êý×Ö£¬¼Ó1
 			cOld = pEc->pszBuf[p->nSelect];

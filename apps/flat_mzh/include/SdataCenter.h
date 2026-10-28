@@ -229,16 +229,18 @@ typedef struct tag_DBC_UPDATERECORD
 	uint8    updatetype;
 	uint32   updatefilter;
 	uint8    crcaux[6];
+	uint16   datalen;
 	uint8    *pdatabuff;
 }DBC_UPDATERECORD_T;
 
-#define SET_DBC_UpdateRecord_T(_p,_metid,_afn,_dataid,_updatetype,_updatefilter,_crcaux,_pdatabuff) do { \
+#define SET_DBC_UpdateRecord_T(_p,_metid,_afn,_dataid,_updatetype,_updatefilter,_crcaux,_datalen,_pdatabuff) do { \
     (_p)->metid = _metid; \
 	(_p)->afn = _afn; \
 	(_p)->dataid = _dataid; \
 	(_p)->updatetype = _updatetype; \
 	(_p)->updatefilter = _updatefilter; \
 	memcpy((_p)->crcaux,_crcaux,6); \
+	(_p)->datalen = _datalen; \
 	(_p)->pdatabuff = _pdatabuff; \
 } while(0)
 

@@ -279,6 +279,7 @@ typedef BOOL (*FB_DH )(uint32,HPARA);
 typedef BOOL (*FB_DHD)(uint32,HPARA,uint32);
 typedef BOOL (*FB_DDH)(uint32,uint32,HPARA);
 typedef BOOL (*FB_WDH)(uint32,uint32,HPARA);
+typedef BOOL (*FB_WDHD)(uint32,uint32,HPARA,uint32);
 typedef BOOL (*FB_HDD)(HPARA,uint32,uint32);
 typedef BOOL (*FB_HDH)(HPARA,uint32,HPARA);
 typedef BOOL (*FB_BB)(uint8,uint8);

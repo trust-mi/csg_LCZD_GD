@@ -308,9 +308,6 @@ struct sched_param schParam;
 	}
 	if(pthread_create( &pTask->tht, &attrt, _CreateTask, (void*)pTask))
 		return TASK_ERR_CREATE;
-#if (MOS_LINUX)
-//	pthread_setname_np(pTask->tht, pTask->szName);
-#endif
 	pthread_attr_destroy(&attrt);
 	pTask->bValid	= TRUE;
 	_AddToQueue(pTask);

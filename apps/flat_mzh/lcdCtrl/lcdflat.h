@@ -109,6 +109,7 @@ typedef struct _TMenu{
 #define SF_DATE		2
 #define SF_TIME		3
 #define SF_SEGTIME	4
+#define SF_FLT      5
 
 typedef enum{DATA_BCD,DATA_HEX,DATA_IP,DATA_PWD}DATA_TYPE;
 

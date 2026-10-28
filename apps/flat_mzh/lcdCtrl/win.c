@@ -588,6 +588,10 @@ PARA_WIN_STRUCT *pPara=(PARA_WIN_STRUCT *)pAW->hWinVar;
 				{
 					ucc.Ec.bySpFlag = SF_SEGTIME;
 				}
+                if((pc->pWinStruct[i].ct&CT_E_FLT)&&(pc->pWinStruct[i].ct&CT_E_FIX))
+                {
+                    ucc.Ec.bySpFlag = SF_FLT;
+                }
 				if(ucc.Ec.type != DATA_BCD)
 					ucc.Ec.bDigital = TRUE;
 // 				if(ucc.Ec.bHex)
@@ -1002,6 +1006,10 @@ PARA_WIN_STRUCT *pPara=(PARA_WIN_STRUCT *)pAW->hWinVar;
 			{
 				ucc.Ec.bySpFlag = SF_SEGTIME;
 			}
+			if((pc->pWinStruct[nCurInd].ct&CT_E_FLT)&&(pc->pWinStruct[nCurInd].ct&CT_E_FIX))
+            {
+                ucc.Ec.bySpFlag = SF_FLT;
+            }
 			if(ucc.Ec.type != DATA_BCD)
 				ucc.Ec.bDigital = TRUE;
 // 			if(ucc.Ec.bHex)

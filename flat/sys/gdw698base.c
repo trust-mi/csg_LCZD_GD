@@ -995,22 +995,15 @@ uint16 tmp=0,i,num=0;
 				pBuf[tmp++]	= (psa->af|BIT4);
 			else
 				pBuf[tmp++]	= psa->af;
-			num	= (uint8)((psa->af&ADDR_BITS)+1);
-			for(i=0;i<num;i++)
-				pBuf[tmp++]	= psa->addr[num-1-i]; //µ¹Ðð
+			for(i=0;i<((psa->af&ADDR_BITS)+1);i++)
+				pBuf[tmp++]	= psa->addr[i];
 		}
 		else
 		{
-			pBuf[tmp++]	= ((psa->af)|BIT5);
+			pBuf[tmp++]	= ((psa->af+1)|BIT5);
 			pBuf[tmp++] = byLogic;
-			num	= (uint8)((psa->af&ADDR_BITS));
-			if(num>=1)
-			{
-				for(i=0; i<num; i++)
-					pBuf[tmp++]	= psa->addr[num-1-i]; //µ¹Ðð
-			}
-			else
-				printf("Link logic addr error !!!! ");
+			for(i=0; i<((psa->af&ADDR_BITS)+1); i++)
+				pBuf[tmp++]	= psa->addr[i];
 		}
 	#else
 		if(byLogic==0 || byLogic==1)
@@ -3406,12 +3399,14 @@ uint8 Buf[4096]={0};
 				for(dwIndex=0;dwIndex<dwDataLen;dwIndex++)
 				{
 					wCRC = (wCRC>>8) ^ fcstab[(wCRC ^ Buf[dwIndex]) & 0xFF];
-					wCRC ^= 0xFFFF; 
+					//wCRC ^= 0xFFFF; 
 				}
 			}
 			else
 				break;
 		} while(FR.idwOffset < dwFileLen);
+
+		wCRC ^= 0xFFFF;
 	}
 	return wCRC;
 }

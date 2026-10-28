@@ -101,6 +101,7 @@ char *Base64_decode(HPARA hCode,uint32 dwCodeLen,uint32 *pdwLen);
 //base64±àÂë
 char *Base64_encode(HPARA hCode,uint32 dwCodeLen,uint32 *pdwLen);
 uint8 *string2hex(char *pBuf, uint32 dwCodeLen, uint32 *pdwLen);
+void string2hexFree(uint8 *p);
 char *hex2string(uint8 *pBuf, uint32 dwCodeLen, uint32 *pdwLen);
 
 BOOL arrayToStr(uint8 *buf, uint32 buflen, char *out,uint32 outlen);

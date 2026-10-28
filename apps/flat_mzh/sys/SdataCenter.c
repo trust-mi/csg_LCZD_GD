@@ -191,6 +191,27 @@ static void _dbc_rx_GetSaveCount(char *pToken,uint8 fid,HPARA hPayLoad)
 	}
 }
 
+static void _dbc_rx_AddUserDic(char *pToken,uint8 fid,HPARA hPayLoad)
+{
+	cJSON *pAck=NULL;
+	
+	CHECKPTR0(dbcMsg_Rx);
+	if((dbcMsg_Rx->byRxValid==DBC_ERR_NULL) && (dbcMsg_Rx->byFid == fid)&&_cmp_token(dbcMsg_Rx->token,pToken))
+	{
+		pAck = cJSON_GetObjectItem((cJSON *)hPayLoad,"ack");
+		if(!cJSON_IsString(pAck))
+			return;
+		if(strcmp(pAck->valuestring,"true") == 0)
+		{
+			dbcMsg_Rx->byRxValid = DBC_ERR_SUCCESS;
+		}
+		else
+		{
+			dbcMsg_Rx->byRxValid = DBC_ERR_FAIL;
+		}
+	}
+}
+
 static void _dbc_rx_SetSubscribe(char *pToken,uint8 fid,HPARA hPayLoad)
 {
 	cJSON *pAck=NULL;
@@ -972,8 +993,10 @@ static void _dbc_rx_monitor(char *pToken,char *szfid,HPARA hPayLoad)
 	case DBC_FID_RD_REC_BEGIN:		_dbc_rx_ReadRecordBegin(pToken,fid,hPayLoad);break;
 	case DBC_FID_RD_REC_STEP:		_dbc_rx_ReadRecordStep(pToken,fid,hPayLoad);break;
 	case DBC_FID_RD_REC_END:		_dbc_rx_ack(pToken,fid,hPayLoad);          	break;
+	case DBC_FID_UPD_REC:           _dbc_rx_ack(pToken,fid,hPayLoad);			break;
 	case DBC_FID_INS_REC:			_dbc_rx_ack(pToken,fid,hPayLoad);			break;
 	case DBC_FID_GET_SAVECOUNT:     _dbc_rx_GetSaveCount(pToken,fid,hPayLoad);	break;
+	case DBC_FID_ADD_USERDIC:		_dbc_rx_AddUserDic(pToken,fid,hPayLoad);	break;
 	//-------------配电业务接口-------------
 	case DBC_FID_GET_MODELSCH:		_dbc_rx_getModelSch(pToken,fid,hPayLoad);	break;
 	case DBC_FID_SET_MODEL:			_dbc_rx_ack(pToken,fid,hPayLoad);			break;
@@ -1833,7 +1856,7 @@ _exit:
 //	返 回 值 : void
 //	参数说明 : pHead 消息体相关参数 pOutData 返回数据存储区
 ///////////////////////////////////////////////////////////////
-#if 0
+#if 1
 static BOOL _dbc_up_UpdateRecord(TDBCJsnHead *pHead,uint8 *pOutData,uint16 wMaxLen)
 {
 	cJSON *pRoot = NULL;
@@ -1841,7 +1864,6 @@ static BOOL _dbc_up_UpdateRecord(TDBCJsnHead *pHead,uint8 *pOutData,uint16 wMaxL
 	uint16 len = wMaxLen;
 	BOOL bRc = FALSE;
 
-	CHECKPTR(pOutData,FALSE);
 	pRoot = _dbc_create_PayLoadHead(pHead);
 	CHECKPTR(pRoot,FALSE);
 	pData = cJSON_CreateObject();
@@ -1853,6 +1875,7 @@ static BOOL _dbc_up_UpdateRecord(TDBCJsnHead *pHead,uint8 *pOutData,uint16 wMaxL
 	cJSON_AddStringToObject(pData,"updatetype",pHead->jsn_updatetype);
 	cJSON_AddStringToObject(pData,"updatefilter",pHead->jsn_updatefilter);
 	cJSON_AddStringToObject(pData,"crcaux",pHead->jsn_crcaux);
+	cJSON_AddStringToObject(pData,"databuff",(char*)pHead->jsn_databuff);
 	if(DBC_ERR_SUCCESS == _dbc_req_Information(pHead,pRoot,1000,pOutData,&len))
 		bRc = TRUE;
 _exit:
@@ -1864,8 +1887,10 @@ _exit:
 BOOL dataCenter_UpdateRecord(DBC_UPDATERECORD_T *pRecord,uint8 *pOutData,uint16 wMaxLen)
 {
 	TDBCJsnHead jsnHead={0};
+	uint32 len = 0;
 	uint8 i;
 	TTime timee;
+	uint8 *pBuff=NULL;
 
 	jsnHead.nfid = DBC_FID_UPD_REC;
 	jsnHead.jsn_token.byType = 2;
@@ -1884,16 +1909,21 @@ BOOL dataCenter_UpdateRecord(DBC_UPDATERECORD_T *pRecord,uint8 *pOutData,uint16 
 	{
         sprintf(jsnHead.jsn_updatefilter,"%d",pRecord->updatefilter);
 	}
-    Oct2Str(pRecord->crcaux,6,jsnHead.jsn_crcaux,sizeof(jsnHead.jsn_crcaux));
-	jsnHead.jsn_databuff = pRecord->pdatabuff;
+	pBuff = (uint8*)hex2string(pRecord->pdatabuff,(uint32)pRecord->datalen,&len);
+    CHECKPTR(pBuff,FALSE);
+	jsnHead.jsn_databuff = pBuff;
 
 	for(i = 0; i < 1; i++)
 	{
-		if(DBC_ERR_SUCCESS == _dbc_rd_ReadRecordStep(&jsnHead,pOutData,&wMaxLen) )
+		if(DBC_ERR_SUCCESS == _dbc_up_UpdateRecord(&jsnHead,pOutData,wMaxLen) )
 		{
+			if (pBuff)
+				free(pBuff);	
 			return TRUE;
 		}
 	}
+	if (pBuff)
+		free(pBuff);
 	return FALSE;
 }
 

@@ -81,7 +81,7 @@ enum {
 #define NAME_DRV_NET			"EtherNetDrv"		//网络驱动名
 
 #define	MAX_NET_LINK_NUM		32					//最大网络连接
-#define	MAX_SERIAL_NUM			(8+2+1+2+2+1+6)		//最多2个模块+2个485+1蓝牙+2can 2+bus+6个模组
+#define	MAX_SERIAL_NUM			(8+2+1+2+2+1+6+3)	//最多2个模块+2个485+1蓝牙+2can 2+bus+6个模组 3路分支
 #define	MAX_CAN_NUM				2					//最多2个CAN端口
 #define	MAX_BUS_NUM				2					//最多2个BUS端口
 #define	MMSG_CJ_START			102					//采集启动
