@@ -293,7 +293,7 @@ void UpDateWave(uint64 nOccTime,uint32 dwLen,uint8 *pData)
 		
 		if (pWaveData->nOccTime == 0)
 		{			
-			if (gUsrCfg.byUsrType == MAR_SHEN_ZHEN)
+			if (gUsrCfg.byUsrType == MAR_SHEN_ZHEN || gUsrCfg.byUsrType == MAR_GUI_ZHOU)
 			{
 				pWaveData->byFileType = 0;
 				pWaveData->byChCfg = 0;

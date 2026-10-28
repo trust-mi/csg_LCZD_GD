@@ -335,6 +335,10 @@ enum{
 
 #define OI_G_U_FLUC_STAT				0x2181		//电压波动统计数据
 
+#define OI_G_BreakPh					0x2191      //断相统计数据 02:总 03：日 04：月
+#define OI_G_LoseVol					0x2192      //失压统计数据 02:总 03：日 04：月
+#define OI_G_LoseCur					0x2193      //失流统计数据 02:总 03：日 04：月
+
 #define OI_G_POWERON_TIM				0x2203		//供电时间
 #define OI_G_RESET_CNT					0x2204		//复位次数
 #define OI_G_POWERON_TIM_SUM			0x2504		//累计工作时间
@@ -438,6 +442,7 @@ enum{
 #define OI_USR_FAULT_OVT				0xDF57		//自定义OI-终端电压暂态异常持续期间有效值记录时刻
 #define OI_USR_FAULT_RVT				0xDF58		//自定义OI-终端电压暂态异常恢复后有效值记录时刻
 #define OI_USR_FAULT_DT					0xDF59		//自定义OI-电压跌落故障录波持续时间阈值
+#define OI_USR_HARM_ANG					0xDF60      //自定义OI-谐波电压电流相角
 #define OI_USR_U_LAG					0xDF80		//自定义OI-迟滞电压
 
 /* 文件传输类OI一览 */
@@ -503,6 +508,7 @@ enum{
 #define OAD_G_HARM_PA				MAKE_OAD(OI_G_HARM_P 			, 0x02, 0x00)	//谐波A相有功功率
 #define OAD_G_HARM_PB				MAKE_OAD(OI_G_HARM_P 			, 0x03, 0x00)	//谐波B相有功功率
 #define OAD_G_HARM_PC				MAKE_OAD(OI_G_HARM_P 			, 0x04, 0x00)	//谐波C相有功功率
+#define OAD_G_HARM_PT				MAKE_OAD(OI_G_HARM_P 			, 0x07, 0x00)	//谐波合相有功功率
 #define OAD_G_LOOP_Status			MAKE_OAD(OI_G_LOOP_Status 		, 0x02, 0x00)	//回路状态
 
 
@@ -779,6 +785,9 @@ enum{
 #define OAD_USR_FAULT_RVT			MAKE_OAD(OI_USR_FAULT_RVT	,0x02 ,0x00)		//自定义OAD-终端电压暂态异常恢复后有效值记录时刻
 #define OAD_USR_FAULT_DT			MAKE_OAD(OI_USR_FAULT_DT	,0x02 ,0x00)		//自定义OAD-电压跌落故障录波持续时间阈值
 #define OAD_USR_U_LAG				MAKE_OAD(OI_USR_U_LAG		,0x05 ,0x00)		//自定义OAD-迟滞电压
+#define OAD_USR_HARM_ANGA			MAKE_OAD(OI_USR_HARM_ANG 	,0x02, 0x00)		//自定义OAD-谐波A相电压电流相角
+#define OAD_USR_HARM_ANGB			MAKE_OAD(OI_USR_HARM_ANG 	,0x03, 0x00)		//自定义OAD-谐波B相电压电流相角
+#define OAD_USR_HARM_ANGC			MAKE_OAD(OI_USR_HARM_ANG 	,0x04, 0x00)		//自定义OAD-谐波C相电压电流相角
 	
 enum{
 	G698_INDEX_HEAD		=	0,
@@ -804,6 +813,7 @@ enum{
 	JC_FLAG_GET_HARMI1,				/* 读取谐波电流-1 */
 	JC_FLAG_GET_HARMI2,				/* 读取谐波电流-2 */
 	JC_FLAG_GET_HARMP,				/* 读取谐波有功功率 */
+	JC_FLAG_GET_HARM_ANG,			/* 读取谐波电压电流相角 */
 	JC_FLAG_GET_ENG_NORMAL1,		/* 读取常规电量-1 */
 	JC_FLAG_GET_ENG_NORMAL2,		/* 读取常规电量-2 */
 	JC_FLAG_GET_ENG_NORMAL3,		/* 读取常规电量-3 */

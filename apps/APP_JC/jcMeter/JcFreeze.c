@@ -10,6 +10,7 @@
 ///////////////////////////////////////////////////////////////
 #include "app_jc.h"
 #include "SdataCenter.h"
+#include "almStat.h"
 #include <math.h>
 extern uint16 S698_Apdu_Get_Oad_Dat(uint32 dwMain,uint32 dwOAD, uint8 *pTx);
 extern BOOL gdw698_write_recordEx2(uint16 wMPNo,uint32 dwBeginTime,uint32 dwSuccessTime, uint32 dwSaveTime,uint32 mainOAD,uint32 *psubOAD,uint32 dwOadNum,HPARA hPARA,uint32 dwLen);
@@ -320,6 +321,7 @@ TTime tFrzTime;
 	
 TFrzDataType tFrzDataType[] = 
 {
+	//OAD						日			月
 	{OAD_G_ACTIVE_COMB,		0x050600FF,	0x0000FF01},
 	{OAD_G_ACTIVE_POS,		0x050601FF,	0x0001FF01},
 	{OAD_G_ACTIVE_NEG,		0x050602FF,	0x0002FF01},
@@ -341,6 +343,22 @@ TFrzDataType tFrzDataType[] =
 	{OAD_G_H_REACTIVE_II,	0x056106FF,	0x0065FF01},
 	{OAD_G_H_REACTIVE_III,	0x056107FF,	0x0066FF01},
 	{OAD_G_H_REACTIVE_IV,	0x056108FF,	0x0067FF01},
+
+	//云南扩展
+	{OAD_G_ACTIVE_POS_A,	0xE4150000,	0},
+	{OAD_G_ACTIVE_NEG_A,	0xE4160000,	0},
+	{OAD_G_REACTIVE_COMB1_A,0xE4170000,	0},
+	{OAD_G_REACTIVE_COMB2_A,0xE4180000,	0},
+
+	{OAD_G_ACTIVE_POS_B,	0xE4290000,	0},
+	{OAD_G_ACTIVE_NEG_B,	0xE42A0000,	0},
+	{OAD_G_REACTIVE_COMB1_B,0xE42B0000,	0},
+	{OAD_G_REACTIVE_COMB2_B,0xE42C0000,	0},
+
+	{OAD_G_ACTIVE_POS_C,	0xE43D0000,	0},
+	{OAD_G_ACTIVE_NEG_C,	0xE43E0000,	0},
+	{OAD_G_REACTIVE_COMB1_C,0xE43F0000,	0},
+	{OAD_G_REACTIVE_COMB2_C,0xE4400000,	0},
 };
 	
 	for(byI=1;byI<=byNum;byI++)
@@ -394,6 +412,11 @@ TFrzDataType tFrzDataType[] =
 					GetTime(&tTime);
 					if (dwOAD == 0x50040200)
 					{
+						if(HHBYTE(tFrzDataType[byJ].dwOAD) == 0xE4)
+						{//云南存储分相电能
+ 							if(gUsrCfg.byUsrType != MAR_YUN_NAN)
+ 								continue;
+						}
 						dwTime = (uint32)(Time2Min(&tTime)/1440*1440);
 						if (dwTime == dwSaveTime)								//当日重新补冻
 							wLen = S698_Apdu_Get_Oad_Dat(dwOAD,tFrzDataType[byJ].dwOAD,Buffer);
@@ -655,6 +678,13 @@ TCurvDataType tCurvDataType[] =
 	{{OAD_G_CUR_ZERO,			0,							0,						0},						0x02800001},
 	{{OAD_G_HZ,					0,							0,						0},						0x02800002},
 	{{OAD_G_DATETIME,			0,							0,						0},						0x0400010C},
+	{{OAD_G_HARM_PA,			0,							0,						0},						0x020C01FF},
+	{{OAD_G_HARM_PB,			0,							0,						0},						0x020C02FF},
+	{{OAD_G_HARM_PC,			0,							0,						0},						0x020C03FF},
+	{{OAD_G_HARM_PT,			0,							0,						0},						0x020C04FF},
+	{{OAD_USR_HARM_ANGA,		0,							0,						0},						0x020D01FF},
+	{{OAD_USR_HARM_ANGB,		0,							0,						0},						0x020D02FF},
+	{{OAD_USR_HARM_ANGC,		0,							0,						0},						0x020D03FF},
 };
 
 	if((gVars.jcFailCount>30) || gVars.jcCOMMErrStatus)//连续通信失败或者SPI卡死
@@ -719,6 +749,10 @@ TCurvDataType tCurvDataType[] =
 				else if (HLBYTE(tCurvDataType[byI].dwDI) == 0x0A)
 					buffer[wLen ++] = dt_array;
 				else if (HLBYTE(tCurvDataType[byI].dwDI) == 0x0B)
+					buffer[wLen ++] = dt_array;
+				else if (HLBYTE(tCurvDataType[byI].dwDI) == 0x0C)
+					buffer[wLen ++] = dt_array;
+				else if (HLBYTE(tCurvDataType[byI].dwDI) == 0x0D)
 					buffer[wLen ++] = dt_array;
 				else if (HLBYTE(tCurvDataType[byI].dwDI) == 0x80)
 				{
@@ -834,7 +868,7 @@ TCurvDataType tCurvDataType[] =
 								}
 							}
 							else if (HLBYTE(tCurvDataType[byI].dwDI) == 0x0A)
-							{
+							{//谐波电压
 								nTmp = 0;
 								for (byK=0;byK<HAMONIC_ANYSIS_NUM;byK++)
 								{
@@ -856,25 +890,53 @@ TCurvDataType tCurvDataType[] =
 								}								
 							}
 							else if (HLBYTE(tCurvDataType[byI].dwDI) == 0x0B)
-							{								
+							{//谐波电流
+								int32 HarmVal[HAMONIC_ANYSIS_NUM] = {0};
+
 								nTmp = 0;
 								for (byK=0;byK<HAMONIC_ANYSIS_NUM;byK++)
 								{
-									nTmp += gdw698Buf_long(&byTmp[4+byK*3],&Harm[byK],TD12);	//先计算2-21次谐波含有率
+									nTmp += gdw698Buf_double_long(&byTmp[4+byK*5],&HarmVal[byK],TD12);
 								}
 								
 								nTmp = 0;
 								for (byK=1;byK<HAMONIC_ANYSIS_NUM;byK++)
 								{
-									nTmp += (double)(Harm[byK]*Harm[byK]);
+									nTmp += (double)(HarmVal[byK]*HarmVal[byK]);
 								}
-								Harm[0] = (int16)sqrt(nTmp);									//再计算2-21次总谐波含有率
+								HarmVal[0] = (int16)sqrt(nTmp);
 								
 								buffer[wLen ++] = HAMONIC_ANYSIS_NUM;
 								for (byK=0;byK<HAMONIC_ANYSIS_NUM;byK++)
 								{
-									buffer[wLen ++] = dt_long;
-									wLen += gdw698Buf_long(&buffer[wLen],&Harm[byK],TD21);
+									buffer[wLen ++] = dt_double_long;
+									wLen += gdw698Buf_double_long(&buffer[wLen],&HarmVal[byK],TD21);
+								}
+							}
+							else if(HLBYTE(tCurvDataType[byI].dwDI) == 0x0C)
+							{//谐波功率总 2~21次
+								int32 HarmVal[HAMONIC_ANYSIS_NUM] = {0};
+								
+								nTmp = 0;
+								for (byK=1;byK<HAMONIC_ANYSIS_NUM;byK++)
+								{
+									nTmp += gdw698Buf_double_long(&byTmp[4+byK*5],&HarmVal[byK],TD12);
+									HarmVal[0] += HarmVal[byK];
+								}							
+								buffer[wLen ++] = HAMONIC_ANYSIS_NUM;
+								for (byK=0;byK<HAMONIC_ANYSIS_NUM;byK++)
+								{
+									buffer[wLen ++] = dt_double_long;
+									wLen += gdw698Buf_double_long(&buffer[wLen],&HarmVal[byK],TD21);
+								}
+							}
+							else if (HLBYTE(tCurvDataType[byI].dwDI) == 0x0D)
+							{//谐波相角 2~21次
+								buffer[wLen ++] = byTmp[2]-1;
+								for (byK=1;byK<(byTmp[2]);byK++)
+								{		
+									memcpy(&buffer[wLen],&byTmp[3+byK*3],3);
+									wLen += 3;								
 								}
 							}
 							else if (byTmp[0] == 1)
@@ -1089,7 +1151,6 @@ void SaveCurStatic(uint32 dwSaveTime,uint32 dwOAD)
 		{0x21340200,0xE1008015,0xE100C015},
 		{0x21350200,0xE1008016,0xE100C016},
 		{0x21360200,0xE1008017,0xE100C017},
-		{0x21370200,0xE100801D,0xE100C01D},
 		{0x21340200,0xE1008057,			0},
 		{0x21350200,0xE1008058,			0},
 		{0x21360200,0xE1008059,			0},
@@ -1365,6 +1426,8 @@ void Hook_Save_Stat_Dat(void)
 
 	Hook_Save_Vol_Aber_Stat_Dat();
 
+	Hook_Save_alm_Stat_Dat();
+
 	Hook_Save_MeterDbase_Dat();
 
 	Hook_Save_Quality_Stat_Dat();
@@ -1397,6 +1460,8 @@ void PowerUp_Stat_Dat(void)
 	PowerUp_Flick_Stat_Dat();
 
 	PowerUp_Vol_Aber_Stat_Dat();
+
+	PowerUp_alm_Stat_Dat();
 
 	PowerUp_MeterDbase_Dat();
 

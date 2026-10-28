@@ -67,7 +67,7 @@ TTime tTime;
 		{
 			if(i == 1)
 			{
-				if(pPara->stdVolt == 100)
+				if(pPara->stdVolt == 1000)
 					continue;											//三相三线不统计B相
 			}
 			

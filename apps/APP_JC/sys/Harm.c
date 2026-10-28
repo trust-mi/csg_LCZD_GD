@@ -120,7 +120,7 @@ void Sampling_get_data(uint32 data[][Channel_MAX+1])
 			}
 			else
 			{
-				if( ( (j==Channel_UB) || (j==Channel_IB) ) && (pPara->stdVolt == 100) )
+				if( ( (j==Channel_UB) || (j==Channel_IB) ) && (pPara->stdVolt == 1000) )
 				{
 					wave_xn[i][j]=0;
 				}

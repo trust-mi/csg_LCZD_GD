@@ -47,22 +47,15 @@ uint8 byI;
 /* 加载默认交流采样参数 */
 static void _Load_Default_ACS_Para(TMeterPara *pPara)
 {
-	if (pGetPara()->stdVolt == 100)
+	if (pGetPara()->stdVolt == 1000)
 		pPara->AcsPara.line_cfg = 3;
 	else
 		pPara->AcsPara.line_cfg = 4;
-	pPara->AcsPara.Un		= (uint16)(pGetPara()->stdVolt * U_Point);
+	pPara->AcsPara.Un		= (uint16)((pGetPara()->stdVolt * U_Point)/10);
 	pPara->AcsPara.Ib 		= (uint32)(pGetPara()->stdCur * I_Point);
-	if (gUsrCfg.byUsrType == MAR_GUI_ZHOU)
-	{
-		if (pGetPara()->stdCur == 1)
-			pPara->AcsPara.Ib = (uint32)(5.0f * I_Point);
-		else if (pGetPara()->stdCur == 5)
-			pPara->AcsPara.Ib = (uint32)(80.0f * I_Point);
-	}
 	pPara->AcsPara.Imax 	= (uint32)(pGetPara()->maxCur * I_Point);
 	pPara->AcsPara.Freq		= (uint16)(50.0f * Hz_Point);
-	if (pGetPara()->stdVolt == 100)
+	if (pGetPara()->stdVolt == 1000)
 		pPara->AcsPara.RatedCap	= (uint32)(PQS_Point*(float)pPara->AcsPara.Un/U_Point * (float)pPara->AcsPara.Imax/I_Point * PH_C);
 	else
 		pPara->AcsPara.RatedCap	= (uint32)(PQS_Point*(float)pPara->AcsPara.Un/U_Point * (float)pPara->AcsPara.Imax/I_Point * PH_NUM);
@@ -225,7 +218,7 @@ TMeterPara *pPara=pGetPara();
 
 	pPara->addr[5] = 1;
 
-	pPara->stdVolt	= 220;
+	pPara->stdVolt	= 2200;
 
 	/* 加载默认费率参数 */
 	_Load_Default_Ratio_Para(pPara);
@@ -301,12 +294,11 @@ DBC_READDATA_T dbRd;
 		{
 			if (pNormal->dataitem.datalen)
 			{				
-				if ((gUsrCfg.byUsrType==MAR_HAI_NAN) || (gUsrCfg.byUsrType==MAR_GUI_ZHOU))
 				{
 					pPara->AcsPara.line_cfg = Bcd2Bin(pNormal->dataitem.databuf[0]);
 					if (pPara->AcsPara.line_cfg == 0)
 					{
-						if (pPara->stdVolt == 100)
+						if (pPara->stdVolt == 1000)
 							pPara->AcsPara.line_cfg = 3;
 						else
 							pPara->AcsPara.line_cfg = 4;
@@ -315,9 +307,9 @@ DBC_READDATA_T dbRd;
 					pPara->AcsPara.Un = (int16)((Bcd2Bin(pNormal->dataitem.databuf[1])+Bcd2Bin(pNormal->dataitem.databuf[2])*100));
 					if (pPara->AcsPara.Un == 0)
 					{
-						if (pPara->stdVolt == 57)
+						if (pPara->stdVolt == 577)
 							pPara->AcsPara.Un = (uint16)(57.7f*U_Point);
-						else if (pPara->stdVolt == 100)
+						else if (pPara->stdVolt == 1000)
 							pPara->AcsPara.Un = (uint16)(100.0f*U_Point);
 						else
 							pPara->AcsPara.Un = (uint16)(220.0f*U_Point);
@@ -327,17 +319,9 @@ DBC_READDATA_T dbRd;
 					if (pPara->AcsPara.Ib == 0)
 					{
 						if (pPara->stdCur == 5)
-						{
 							pPara->AcsPara.Ib = (uint32)(5.0f*I_Point);
-							if (gUsrCfg.byUsrType == MAR_GUI_ZHOU)
-								pPara->AcsPara.Ib = (uint32)(80.0f*I_Point);
-						}
 						else
-						{
 							pPara->AcsPara.Ib = (uint32)(1.0f*I_Point);
-							if (gUsrCfg.byUsrType == MAR_GUI_ZHOU)
-								pPara->AcsPara.Ib = (uint32)(5.0f*I_Point);
-						}
 					}
 				}
 				pPara->AcsPara.DeclareCap = (uint32)((Bcd2Bin(pNormal->dataitem.databuf[6])+Bcd2Bin(pNormal->dataitem.databuf[7])*100));
@@ -928,7 +912,7 @@ BOOL updata_terCfg()
 	pRoot = cJSON_CreateObject();
 	if (NULL == pRoot)
 		return FALSE;
-	snprintf(szTmp,sizeof(szTmp),"%d",pPara->stdVolt);
+	snprintf(szTmp,sizeof(szTmp),"%d.%d",pPara->stdVolt/10,pPara->stdVolt%10);
 	cJSON_AddStringToObject(pRoot,"ratedVoltage",szTmp);
 	snprintf(szTmp,sizeof(szTmp),"%d",pPara->stdCur);
 	cJSON_AddStringToObject(pRoot,"ratedCurrent",szTmp);
@@ -976,7 +960,7 @@ void fresh_terCfg(void)
 		pPulse = cJSON_GetObjectItem(pRoot,"pulse");
 		if(cJSON_IsString(pVolt)&&cJSON_IsString(pCur)&&cJSON_IsString(pPulse)&&cJSON_IsString(pMaxCur))
 		{
-			if((pPara->stdVolt != (int)atoi(pVolt->valuestring))
+			if((pPara->stdVolt != (int)(atof(pVolt->valuestring)*10))
 				||(pPara->stdCur != (int)atoi(pCur->valuestring))
 				||(pPara->pulse != (uint32)atoi(pPulse->valuestring))
 				||(pPara->maxCur != (int)atoi(pMaxCur->valuestring)))

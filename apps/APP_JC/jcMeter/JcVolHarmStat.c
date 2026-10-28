@@ -202,7 +202,7 @@ static void _Task_VolHarmStat(uint32 sec_now,BOOL bRecMM)
 		{
 			if(byI == PH_B)
 			{
-				if(pGetPara()->stdVolt == 100)
+				if(pGetPara()->stdVolt == 1000)
 					continue;											//三相三线不统计B相
 			}
 			Get_Data_From_JC_Dbase((uint8)(JC_DBASE_HARM_UA_PERCENT_WORDx41 + byI), (void *)Harm, NULL);

@@ -14,6 +14,7 @@
 #include "app_jc.h"
 #include "alarm.h"
 #include "gy.h"
+#include "almStat.h"
 #include <stdio.h>
 #if(MOS_LINUX)
 #include <sys/socket.h>
@@ -1599,7 +1600,6 @@ uint8 i;
 uint8 j;
 uint32 num;
 int32 harmVal[HAMONIC_ANYSIS_NUM];
-int32 HarmPT;
 int32 sVal;
 
 	switch (attr)
@@ -1635,18 +1635,83 @@ int32 sVal;
 		*p++ = HAMONIC_ANYSIS_NUM;
 		break;
 	case 0x07:
-		HarmPT = 0;
-		for(i=0;i<PH_NUM;i++)
 		{
-			memset(harmVal,0,sizeof(harmVal));
-			Get_Data_From_JC_Dbase((uint8)(JC_DBASE_HARM_PA_Harm_INTx41 + i), (void *)harmVal, NULL);
-			for(j=1;j<HAMONIC_ANYSIS_NUM;j++)
-				HarmPT += harmVal[j];			
+			int32 HarmPT[HAMONIC_ANYSIS_NUM];
+
+			memset(HarmPT,0,sizeof(HarmPT));
+			for(i=0;i<PH_NUM;i++)
+			{
+				memset(harmVal,0,sizeof(harmVal));
+				Get_Data_From_JC_Dbase((uint8)(JC_DBASE_HARM_PA_Harm_INTx41 + i), (void *)harmVal, NULL);
+				for(j=0;j<HAMONIC_ANYSIS_NUM;j++)
+					HarmPT[j] += harmVal[j];			
+			}
+
+			if(index == 0)
+			{
+				*p++ = dt_array;
+				num = HAMONIC_ANYSIS_NUM;
+				p += gdw698Buf_Num(p, &num, TD21);
+				for(i=0;i<num;i++)
+				{
+					*p++ = dt_double_long;
+					sVal = HarmPT[i];
+					p += gdw698Buf_double_long(p, &sVal, TD21);
+				}
+			}
+			else if (index <= HAMONIC_ANYSIS_NUM)
+			{
+				*p++ = dt_double_long;
+				sVal = (int)(HarmPT[index - 1]);
+				p += gdw698Buf_double_long(p, &sVal, TD21);
+			}
+			else
+				return _Get_oad_data_undefined(dwOAD, pTx);
+
 		}
+		break;
+	default:
+		return _Get_oad_data_undefined(dwOAD, pTx);
+	}
+	*pTx = 1;
+	return (uint16)(p - pTx);
+}
+
+/*	获取谐波电压电流相角 */
+static uint16 _Get_oad_data_var_HarmAng(uint32 dwOAD, uint8 *pTx)
+{
+uint8 *p = pTx + 1;
+uint8 attr = LHBYTE(dwOAD);
+uint8 index = LLBYTE(dwOAD);
+uint8 i;
+uint32 num;
+uint16 harmAng_Val[HAMONIC_ANYSIS_NUM];
+uint16 wVal;
+	
+	switch (attr)
+	{
+	case 0x02:
+	case 0x03:
+	case 0x04:
+		memset(harmAng_Val,0,sizeof(harmAng_Val));
+		Get_Data_From_JC_Dbase((uint8)(JC_DBASE_HARM_ANGA_WORDx21+attr-2), (void *)harmAng_Val, NULL);
 		if(index == 0)
 		{
-			*p++ = dt_double_long;
-			p += gdw698Buf_double_long(p, &HarmPT, TD21);			
+			*p++ = dt_array;
+			num = HAMONIC_ANYSIS_NUM;
+			p += gdw698Buf_Num(p, &num, TD21);
+			for(i=0;i<num;i++)
+			{
+				*p++ = dt_long_unsigned;
+				wVal = harmAng_Val[i];
+				p += gdw698Buf_long_unsigned(p, &wVal, TD21);
+			}
+		}
+		else if(index <= HAMONIC_ANYSIS_NUM)
+		{
+			*p++ = dt_long_unsigned;
+			wVal = harmAng_Val[index - 1];
+			p += gdw698Buf_long_unsigned(p, &wVal, TD21);
 		}
 		else
 			return _Get_oad_data_undefined(dwOAD, pTx);
@@ -2190,6 +2255,7 @@ static uint16 _Get_oad_data_Diff_Static(uint32 dwOAD, uint8 *pTx)
 uint8 *p = pTx + 1;
 uint8 attr = LHBYTE(dwOAD);
 uint8 nI;
+uint16 wTmp;
 tDIFFSTA tDiffSta;
 BOOL bRc;
 
@@ -2197,11 +2263,11 @@ BOOL bRc;
 	{
 	case 0x02:
 		if (HLBYTE(dwOAD) == 0x71)
-			Get_Data_From_JC_Dbase((uint8)(JC_DBASE_DIFF_STAT_DAY_MAX), (void *)&tDiffSta, NULL);
+			bRc = Get_Data_From_JC_Dbase((uint8)(JC_DBASE_DIFF_STAT_DAY_MAX), (void *)&tDiffSta, NULL);
 		else if (HLBYTE(dwOAD) == 0x72)
-			Get_Data_From_JC_Dbase((uint8)(JC_DBASE_DIFF_STAT_DAY_MIN), (void *)&tDiffSta, NULL);
+			bRc = Get_Data_From_JC_Dbase((uint8)(JC_DBASE_DIFF_STAT_DAY_MIN), (void *)&tDiffSta, NULL);
 		else if (HLBYTE(dwOAD) == 0x73)
-			Get_Data_From_JC_Dbase((uint8)(JC_DBASE_DIFF_STAT_DAY_AVG), (void *)&tDiffSta, NULL);
+			bRc = Get_Data_From_JC_Dbase((uint8)(JC_DBASE_DIFF_STAT_DAY_AVG), (void *)&tDiffSta, NULL);
 		else
 			bRc = FALSE;
 		break;
@@ -2221,32 +2287,35 @@ BOOL bRc;
 			p	+= gdw698Buf_long(p,&tDiffSta.Vol_Diff[nI],TD21);				//电压偏差
 		}
 		
-		*p++	= dt_long;
-		p	+= gdw698Buf_long(p,&tDiffSta.Freq_Diff,TD21);						//频率偏差
+		*p++	= dt_long_unsigned;
+		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.Freq_Diff,TD21);				//频率偏差
 
 		*p++	= dt_long_unsigned;
 		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.U_Unbalance,TD21);			//电压不平衡度
 
 		*p++	= dt_long_unsigned;
-		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.U_Pos,TD21);					//正序电压
+		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.U_Seq[0],TD21);				//正序电压
 
 		*p++	= dt_long_unsigned;
-		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.U_Neg,TD21);					//负序电压
+		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.U_Seq[1],TD21);				//负序电压
 
 		*p++	= dt_long_unsigned;
-		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.U_Zero,TD21);				//零序电压
+		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.U_Seq[2],TD21);				//零序电压
 
 		*p++	= dt_long_unsigned;
 		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.I_Unbalance,TD21);			//电流不平衡度
 
 		*p++	= dt_long_unsigned;
-		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.I_Pos,TD21);					//正序电流
+		wTmp = abs((tDiffSta.I_Seq[0]/10));
+		p	+= gdw698Buf_long_unsigned(p,&wTmp,TD21);							//正序电流
 
 		*p++	= dt_long_unsigned;
-		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.I_Neg,TD21);					//负序电流
+		wTmp = abs((tDiffSta.I_Seq[1]/10));
+		p	+= gdw698Buf_long_unsigned(p,&wTmp,TD21);							//负序电流
 
 		*p++	= dt_long_unsigned;
-		p	+= gdw698Buf_long_unsigned(p,&tDiffSta.I_Zero,TD21);				//零序电流
+		wTmp = abs((tDiffSta.I_Seq[2]/10));
+		p	+= gdw698Buf_long_unsigned(p,&wTmp,TD21);							//零序电流
 
 		*p++	= dt_double_long_unsigned;
 		p	+= gdw698Buf_double_long_unsigned(p,&tDiffSta.Flicker_Short,TD21);	//短时闪变
@@ -2539,6 +2608,169 @@ uint32 Flicker[PH_NUM];
 	}	
 }
 
+static uint16 _Get_oad_data_BreakPh_Sta(uint32 dwOAD, uint8* pTx)
+{//断相
+	uint8* p = pTx + 1;
+	uint8 attr = LHBYTE(dwOAD);
+	uint8 i;
+	TLossPhInfo staData = { 0 };
+
+//	app_Trace("Get BreakPh Sta %x", dwOAD);
+	almsta_get(ALMSTAT_LOSSPH,(attr == 0x03),(HPARA)&staData);
+	almsta_dealData(ALMSTAT_LOSSPH,GetSec(),(HPARA)&staData);
+//	printf("2 stime %d %d %d %d etime %d %d %d %d \n",staData.sTime[0],staData.sTime[1],staData.sTime[2],staData.sTime[3],
+//					staData.eTime[0],staData.eTime[1],staData.eTime[2],staData.eTime[3]);
+	switch (attr)
+	{
+	case 0x02:
+		*p++ = dt_array;
+		*p++ = 0x03;
+		for (i = 0; i < 3; i++)
+		{
+			*p++ = dt_structure;
+			*p++ = 0x02;
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.count[i + 1], TD21);
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.accTime[i + 1], TD21);
+		}
+		break;
+	case 0x03:
+	case 0x04:
+		{
+			*p++ = dt_structure;
+			*p++ = 16;
+			for (i = 0; i < 4; i++)
+			{
+				*p++ = dt_double_long_unsigned;
+				p += gdw698Buf_double_long_unsigned(p, &staData.count[i], TD21);
+			}
+			for (i = 0; i < 4; i++)
+			{
+				*p++ = dt_double_long_unsigned;
+				p += gdw698Buf_double_long_unsigned(p, &staData.accTime[i], TD21);
+			}
+			for (i = 0; i < 4; i++)
+			{
+				*p++ = dt_double_long_unsigned;
+				p += gdw698Buf_double_long_unsigned(p, &staData.sTime[i], TD21);
+			}
+			for (i = 0; i < 4; i++)
+			{
+				*p++ = dt_double_long_unsigned;
+				p += gdw698Buf_double_long_unsigned(p, &staData.eTime[i], TD21);
+			}
+		}
+		break;
+	default:
+		return _Get_oad_data_undefined(dwOAD, pTx);
+	}
+	*pTx = 1; //choice
+	return (uint16)(p - pTx);
+}
+static uint16 _Get_oad_data_LoseVol_Sta(uint32 dwOAD, uint8* pTx)
+{//失压
+	uint8* p = pTx + 1;
+	uint8 attr = LHBYTE(dwOAD);
+	uint8 i;
+	TLossValInfo staData = { 0 };
+
+//	app_Trace("Get LoseVol Sta %x", dwOAD);
+	almsta_get(ALMSTAT_LOSSVAL,(attr == 0x03),(HPARA)&staData);
+	almsta_dealData(ALMSTAT_LOSSVAL,GetSec(),(HPARA)&staData);
+	switch (attr)
+	{
+	case 0x02:
+		*p++ = dt_array;
+		*p++ = 0x03;
+		for (i = 0; i < 3; i++)
+		{
+			*p++ = dt_structure;
+			*p++ = 0x02;
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.count[i + 1], TD21);
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.accTime[i + 1], TD21);
+		}
+		break;
+	case 0x03:
+	case 0x04:
+		*p++ = dt_structure;
+		*p++ = 12;
+		for (i = 0; i < 4; i++)
+		{
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.count[i], TD21);
+		}
+		for (i = 0; i < 4; i++)
+		{
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.accTime[i], TD21);
+		}
+		for (i = 0; i < 4; i++)
+		{
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.accEnergy[i], TD21);
+		}
+		break;
+	default:
+		return _Get_oad_data_undefined(dwOAD, pTx);
+	}
+	*pTx = 1; //choice
+	return (uint16)(p - pTx);
+}
+static uint16 _Get_oad_data_LoseCur_Sta(uint32 dwOAD, uint8* pTx)
+{//失流
+	uint8* p = pTx + 1;
+	uint8 attr = LHBYTE(dwOAD);
+	uint8 i;
+	TLossCurInfo staData = { 0 };
+
+//	app_Trace("Get LoseCur Sta %x", dwOAD);
+	almsta_get(ALMSTAT_LOSSCUR,(attr == 0x03),(HPARA)&staData);
+	almsta_dealData(ALMSTAT_LOSSCUR,GetSec(),(HPARA)&staData);
+	switch (attr)
+	{
+	case 0x02:
+		*p++ = dt_array;
+		*p++ = 0x03;
+		for (i = 0; i < 3; i++)
+		{
+			*p++ = dt_structure;
+			*p++ = 0x02;
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.count[i + 1], TD21);
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.accTime[i + 1], TD21);
+		}
+		break;
+	case 0x03:
+	case 0x04:
+		*p++ = dt_structure;
+		*p++ = 12;
+		for (i = 0; i < 4; i++)
+		{
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.count[i], TD21);
+		}
+		for (i = 0; i < 4; i++)
+		{
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.accTime[i], TD21);
+		}
+		for (i = 0; i < 4; i++)
+		{
+			*p++ = dt_double_long_unsigned;
+			p += gdw698Buf_double_long_unsigned(p, &staData.accEnergy[i], TD21);
+		}
+		break;
+	default:
+		return _Get_oad_data_undefined(dwOAD, pTx);
+	}
+	*pTx = 1; //choice
+	return (uint16)(p - pTx);
+}
+
 /*	S698 APDU 获取电量类数据 */
 static uint16 _Get_oad_data_class_energy(uint32 dwOAD, uint8 *pTx)
 {
@@ -2685,6 +2917,7 @@ uint16 oi = HIWORD(dwOAD);
 	case OI_G_HARM_Vol : return _Get_oad_data_var_HarmV(dwOAD, pTx);
 	/*谐波电流含量*/
 	case OI_G_HARM_Cur : return _Get_oad_data_var_HarmC(dwOAD, pTx);
+	/*谐波功率*/
 	case OI_G_HARM_P: return _Get_oad_data_var_HarmP(dwOAD, pTx);
 	case OI_G_VOL_STAT_U:
 	case OI_G_VOL_STAT_UA:
@@ -2716,6 +2949,12 @@ uint16 oi = HIWORD(dwOAD);
 	case OI_G_U_FLUC_STAT:return _Get_oad_data_U_Fluct_Stat(dwOAD,pTx);
 	case OI_G_Flicker_Short:return _Get_oad_data_U_Flicker_Short(dwOAD,pTx);
 	case OI_G_Flicker_Long:return _Get_oad_data_U_Flicker_Long(dwOAD,pTx);
+	case OI_G_BreakPh:/*断相统计数据*/
+		return _Get_oad_data_BreakPh_Sta(dwOAD, pTx);
+	case OI_G_LoseVol:/*失压统计数据*/
+		return _Get_oad_data_LoseVol_Sta(dwOAD, pTx);
+	case OI_G_LoseCur:/*失流统计数据*/
+		return _Get_oad_data_LoseCur_Sta(dwOAD, pTx);
 	/* 未定义的GET操作 */
 	default:	return _Get_oad_data_undefined(dwOAD, pTx);
 	}
@@ -2956,6 +3195,8 @@ uint16 oi = HIWORD(dwOAD);
 			return _Get_oad_data_var_AngI(dwOAD, pTx);
 		case OI_USR_U_AUX:	
 			return _Get_oad_data_var_aux(dwOAD, pTx);
+		case OI_USR_HARM_ANG:/*谐波电压电流相角*/
+			return _Get_oad_data_var_HarmAng(dwOAD,pTx);
 		default:
 			return _Get_oad_data_undefined(dwOAD, pTx);
 	}

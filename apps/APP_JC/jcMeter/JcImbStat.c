@@ -18,7 +18,7 @@ void Load_Default_Imb_Para(TMeterPara *pPara)
 {
 	pPara->VolImbPara.UpImb	= (uint16)(1.03f * 100);
 
-	if (pGetPara()->stdVolt == 100)
+	if (pGetPara()->stdVolt == 1000)
 		pPara->CurImbPara.UpImb	= (uint16)(0.3f * 100);
 	else
 		pPara->CurImbPara.UpImb	= (uint16)(0.5f * 100);

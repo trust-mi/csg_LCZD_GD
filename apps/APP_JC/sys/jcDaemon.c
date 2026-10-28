@@ -12,6 +12,7 @@
 #include "alarm.h"
 #include "SdataCenter.h"
 #include "app_log.h"
+#include "almStat.h"
 #ifdef JC_FUNC_PD
 #include "jcDataBase.h"
 
@@ -51,8 +52,32 @@ const DBC_ADDUSERDIC_T UserDic[]={
 	{0x0D,0xE100C07A,1,36,43,0},
 	{0x0D,0x0181FF01,2048,90,42,0},
 	{0x0D,0x0182FF01,2048,90,42,0},
+	{0x0D,0x020C01FF,1,90,41,0},
+	{0x0D,0x020C02FF,1,90,41,0},
+	{0x0D,0x020C03FF,1,90,41,0},
+	{0x0D,0x020C04FF,1,90,41,0},
+	{0x0D,0x020D01FF,1,90,41,0},
+	{0x0D,0x020D02FF,1,90,41,0},
+	{0x0D,0x020D03FF,1,90,41,0}
 };
 
+const DBC_ADDUSERDIC_T UserDic_YYN[]={
+	//云南扩展
+	{0x0D,0xE4150000,2048,90,42,0},
+	{0x0D,0xE4160000,2048,90,42,0},
+	{0x0D,0xE4170000,2048,90,42,0},
+	{0x0D,0xE4180000,2048,90,42,0},
+
+	{0x0D,0xE4290000,2048,90,42,0},
+	{0x0D,0xE42A0000,2048,90,42,0},
+	{0x0D,0xE42B0000,2048,90,42,0},
+	{0x0D,0xE42C0000,2048,90,42,0},
+
+	{0x0D,0xE43D0000,2048,90,42,0},
+	{0x0D,0xE43E0000,2048,90,42,0},
+	{0x0D,0xE43F0000,2048,90,42,0},
+	{0x0D,0xE4400000,2048,90,42,0},
+};
 extern uint8 harm_new;
 
 void ResetStatData(void)
@@ -82,6 +107,8 @@ void ResetStatData(void)
 	ResetFlickStat();
 
 	ResetVolAberStat();
+	
+	ResetAlmStat();
 
 	ResetQualityStat();
 }
@@ -170,6 +197,8 @@ uint32 dwSec;
 		Task_VolAberStat(dwSec);
 		/* 秒任务->电能质量统计 */
 		Task_QualityStat(dwSec);
+		/* 秒任务->故障统计 */
+		Task_almStat(dwSec);
 		
 		//4、告警
 		Alarm_Pro(dwSec);
@@ -218,6 +247,8 @@ TMsg msg;
 static void UpDateDbcDic(void)
 {
 	dataCenter_AddUserDic(UserDic,(uint8)ArraySize(UserDic),NULL,0);
+	if(gUsrCfg.byUsrType == MAR_YUN_NAN)
+		dataCenter_AddUserDic(UserDic_YYN,(uint8)ArraySize(UserDic_YYN),NULL,0);
 }
 
 static BOOL InitSetSubscribe(void)

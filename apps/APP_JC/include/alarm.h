@@ -30,7 +30,7 @@ typedef struct
 	uint16	I_Aberration[PH_NUM];										//电流畸变率
 	uint8	Loop_Status[PH_NUM];										//电流回路状态
 	int16	Diff_U_Max[PH_NUM];											//A/B/C相电压偏差最大值
-	int16	Diff_F_Max;													//频率偏差最大值
+	uint16	Diff_F_Max;													//频率偏差最大值
 	uint16	U_Unbalance_Max;											//电压不平衡度最大值
 	uint16	U_Aberration_Max[PH_NUM];									//电压畸变率最大值
 	uint32	Flicker_Max[2];												//长、短时闪变最大值

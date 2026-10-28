@@ -460,7 +460,7 @@ TMcj698_spi* pApp = (TMcj698_spi*)os_GethApp();
 #if(JC_TYPE == 0x6025)
 	{//6025上来的相角是AB BC AC
 		memset(offset,0xFF,sizeof(offset));
-		if(pGetPara()->stdVolt == 100)
+		if(pGetPara()->stdVolt == 1000)
 		{//三相三线取第1个和第3个
 			offset[1]	= 2;
 		}
@@ -473,7 +473,7 @@ TMcj698_spi* pApp = (TMcj698_spi*)os_GethApp();
 #else
 	if( pApp->dwOldVer)//通过版本来兼容以前的错误
 	{//老版本相角显示有问题
-		if(pGetPara()->stdVolt != 100)
+		if(pGetPara()->stdVolt != 1000)
 		{//
 			offset[1] = 2;
 			offset[2] = 1;
@@ -487,7 +487,7 @@ TMcj698_spi* pApp = (TMcj698_spi*)os_GethApp();
 		p += gdw698Buf_long_unsigned(p, &wVal, TD12);
 		if(offset[i] < PH_NUM)
 		{
-			if((JC_TYPE == 0x2026)&&pApp->dwOldVer&&(i==2)&&(pGetPara()->stdVolt == 100)&&wVal)
+			if((JC_TYPE == 0x2026)&&pApp->dwOldVer&&(i==2)&&(pGetPara()->stdVolt == 1000)&&wVal)
 			{//ECU老版本 三相三线C相需要处理
 				Ang_U[offset[i]] = abs(3600-wVal);
 			}
@@ -835,18 +835,18 @@ static void _recv_rn2026_F_Diff_data(uint8 *data)
 {
 uint8 *p = data;
 int16 sVal;
-int16 Diff;
+uint16 Diff;
 
 	if(*p++ != dt_long)
 		return;
 	p += gdw698Buf_long(p, &sVal, TD12);
 	if (pGetPara()->AcsPara.Freq)
-		Diff = (int16)(sVal*1000/pGetPara()->AcsPara.Freq);
+		Diff = (uint16)(abs(sVal)*10000/pGetPara()->AcsPara.Freq);			//精度调整为xx.xx%
 #if(MOS_MSVC)
 	Trace("F_Diff:%d %d %u",Diff,sVal,pGetPara()->AcsPara.Freq);
 #endif
 	if (pGetPara()->AcsPara.Freq)
-		Set_Data_To_JC_Dbase(JC_DBASE_MMXU_F_DIFF_SHORTx1, (void *)&Diff, sizeof(Diff));
+		Set_Data_To_JC_Dbase(JC_DBASE_MMXU_F_DIFF_WORDx1, (void *)&Diff, sizeof(Diff));
 }
 
 static void _recv_rn2026_P_Permin_data(uint8 *data)
@@ -1258,6 +1258,28 @@ int32 Harm_P[HAMONIC_ANYSIS_NUM]={0};
 		Harm_P[i] = (int32)(sVal/1000);									//0.1W
 	}
 	Set_Data_To_JC_Dbase((uint8)(JC_DBASE_HARM_PA_Harm_INTx41+attr-2), (void *)Harm_P, sizeof(Harm_P));
+}
+
+static void recv_rn2026_harmAng_data(uint8 attr,uint8 *data)
+{
+uint8 *p = data;
+uint8 i,num;
+uint16 wVal;
+uint16 Harm_Ang[HAMONIC_ANYSIS_NUM]={0};
+	
+	if(*p++ != dt_array)
+		return ;
+	num	= *p++;
+	for(i=0;i<num;i++)
+	{
+		if(*p++ != dt_long_unsigned)
+			return ;
+		p += gdw698Buf_long_unsigned(p, &wVal, TD12);
+		if(i>=HAMONIC_ANYSIS_NUM)
+			continue;
+		Harm_Ang[i] = (int32)(wVal/10);
+	}
+	Set_Data_To_JC_Dbase((uint8)(JC_DBASE_HARM_ANGA_WORDx21+attr-2), (void *)Harm_Ang, sizeof(Harm_Ang));
 }
 
 static void recv_rn2026_harmcurB_Ratio_data(uint8 *data)
@@ -1735,6 +1757,7 @@ uint8 *p = (uint8 *)pDat;
 uint8 choice;
 uint32 OAD;
 int stdVolt;
+uint8 dataLen=0;
 
 	if(*p++ != GET_Response)
 	{
@@ -1751,11 +1774,14 @@ int stdVolt;
 	{
 		if(*p++ != dt_visible_string)
 			return len;
-		stdVolt	= ASCII2INT((char*)&p[1],p[0]);
-		p += 2;
+		dataLen = *p;
+		p++;
+//		stdVolt	= ASCII2INT((char*)&p[1],p[0]);
+		stdVolt = (int)(atof(p)*10);
+		p += dataLen;
 
-		if((stdVolt != 100)&&(stdVolt != 220)&&(stdVolt != 57))
-			stdVolt	= 220;
+		if((stdVolt != 1000)&&(stdVolt != 2200)&&(stdVolt != 577))
+			stdVolt	= 2200;
 		pGetPara()->stdVolt = stdVolt;
 //		Trace("stdVolt:%u",pGetPara()->stdVolt);
 		return (uint16)(p - (uint8 *)pDat);
@@ -1858,9 +1884,18 @@ uint32 i, num;
 					if(p[0] == dt_visible_string)
 					{
 						int stdCur;
+						BOOL bRc;
 
 						stdCur	= ASCII2INT((char*)&p[2],p[1]);
-						if ((stdCur!=1) && (stdCur!=5))
+						if(stdCur==1)
+							bRc = FALSE;
+						else if(stdCur==5)
+							bRc = FALSE;
+						else if(stdCur==10)
+							bRc = FALSE;
+						else 
+							bRc = TRUE;
+						if(bRc)
 							stdCur = 1;
 						pGetPara()->stdCur = stdCur;
 //						Trace("stdCur:%u",pGetPara()->stdCur);
@@ -2317,6 +2352,72 @@ uint32 i, num;
 				case OAD_G_HARM_curC:	recv_rn2026_harmcurC_Ratio_data(p);		break;
 				case OAD_USR_THD_I:     recv_rn2026_THD_I_Ratio_data(p);        break;
 				default:	break;
+				}
+				p += objGetDataLen(p[0], &p[1], MAX_NUM_NEST) + 1;
+			}
+			else//跳过错误码
+				p++;
+		}
+		return (uint16)(p - (uint8 *)pDat);
+	}
+}
+
+/*	获取谐波电压电流相角数据 */
+static uint16 _make_698_down_apdu_get_harm_ang(HPARA pDat)
+{
+const uint32 OAD_list[]={OAD_USR_HARM_ANGA,OAD_USR_HARM_ANGB,OAD_USR_HARM_ANGC};
+uint8 *p = (uint8 *)pDat;
+uint8 i;
+uint8 num;
+
+	*p++ = GET_Request;
+	*p++ = 2;				//设置多个对象
+	*p++ = 0; //PIID
+	num = ArraySize(OAD_list);
+	*p++ = num;
+	for(i=0;i<num;i++)
+	{
+		p += gdw698buf_OAD(p, (uint32 *)&OAD_list[i] , TD21);
+	}
+	return (uint16)(p - (uint8 *)pDat);
+}
+
+static uint16 _recv_698_up_apdu_get_harm_ang(HPARA pDat, uint16 len)
+{
+uint8 *p = (uint8 *)pDat;
+uint8 choice;
+uint32 OAD;
+uint32 i, num;
+
+	if(*p++ != GET_Response)
+	{
+		return len;
+	}
+	choice = *p++;
+	if(choice == 1)
+	{
+		Trace("ASSERT : choice error!");
+		return len;
+	}
+	else
+	{
+		p += 1;		//PIID
+		p += gdw698Buf_Num(p, &num, TD12);
+		for(i=0;i<num;i++)
+		{
+			p += gdw698buf_OAD(p, &OAD, TD12);
+			choice = *p++;
+			if(choice == 1)
+			{	/* 有数据 */
+				switch (OAD)
+				{
+				case OAD_USR_HARM_ANGA:
+				case OAD_USR_HARM_ANGB:
+				case OAD_USR_HARM_ANGC:
+					recv_rn2026_harmAng_data(LHBYTE(OAD),p);		
+					break;
+				default:	
+					break;
 				}
 				p += objGetDataLen(p[0], &p[1], MAX_NUM_NEST) + 1;
 			}
@@ -3972,6 +4073,12 @@ uint8 meg645=TRUE;
 				pApp->jc_tr.pMakeApduDown = _make_698_down_apdu_get_harmP;
 				pApp->jc_tr.pProApduUp = _recv_698_up_apdu_get_harmP;
 			}
+			else if(GetDot(pApp->Flag,JC_FLAG_GET_HARM_ANG,JC_FLAG_MAX))
+			{
+				pApp->DotNo	= JC_FLAG_GET_HARM_ANG;
+				pApp->jc_tr.pMakeApduDown = _make_698_down_apdu_get_harm_ang;
+				pApp->jc_tr.pProApduUp = _recv_698_up_apdu_get_harm_ang;
+			}
 			else if (GetDot(pApp->Flag,JC_FLAG_GET_FLICKER,JC_FLAG_MAX))
 			{
 				pApp->DotNo	= JC_FLAG_GET_FLICKER;
@@ -3992,6 +4099,7 @@ uint8 meg645=TRUE;
 					SetDot(pApp->Flag, JC_FLAG_GET_HARMI1, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_HARMI2, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_HARMP, JC_FLAG_MAX);
+					SetDot(pApp->Flag, JC_FLAG_GET_HARM_ANG, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_ENG_NORMAL1, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_ENG_NORMAL2, JC_FLAG_MAX);
 					SetDot(pApp->Flag, JC_FLAG_GET_ENG_NORMAL3, JC_FLAG_MAX);

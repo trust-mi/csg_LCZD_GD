@@ -39,7 +39,7 @@ const uint8 mmxu1_len[JC_DBASE_HARM_Q_BASE_INTx3 + 1] = {
 	sizeof(uint8) * 3,  //JC_DBASE_MMXU_LOOP_STATUS_BYTEx3
 	sizeof(uint16) * 1, //JC_DBASE_MMXU_U_UNBALANCE_ZERO_WORDx1
 	sizeof(int16) * 3,  //JC_DBASE_MMXU_U_DIFF_SHORTx3
-	sizeof(int16) * 1,  //JC_DBASE_MMXU_F_DIFF_SHORTx1,
+	sizeof(uint16) * 1, //JC_DBASE_MMXU_F_DIFF_WORDx1,
 	sizeof(int32) * 4,  //JC_DBASE_MMXU_P_MIN_INTx4,
 	sizeof(uint16) * 3,	//JC_DBASE_HARM_UBASE_WORDx3
 	sizeof(int32) * 3,	//JC_DBASE_HARM_IBASE_INTx3
@@ -270,7 +270,7 @@ BOOL result = TRUE;
 		case JC_DBASE_MMXU_U_DIFF_SHORTx3:
 			memcpy(&MyJcMeterDbase.Mmxu_dat.Diff_Vol, pDat, len);
 			break;
-		case JC_DBASE_MMXU_F_DIFF_SHORTx1:
+		case JC_DBASE_MMXU_F_DIFF_WORDx1:
 			memcpy(&MyJcMeterDbase.Mmxu_dat.Diff_Freq, pDat, len);
 			break;
 		case JC_DBASE_MMXU_P_MIN_INTx4:
@@ -350,6 +350,15 @@ BOOL result = TRUE;
 			break;
 		case JC_DBASE_HARM_I_ABERRATION_WORDx3:
 			memcpy(&MyJcMeterDbase.Harm_dat.I_Aberration[0],pDat ,len);
+			break;
+		case JC_DBASE_HARM_ANGA_WORDx21:
+			memcpy(&MyJcMeterDbase.Harm_dat.Harm_Ang[PH_A][0],pDat ,len);
+			break;
+		case JC_DBASE_HARM_ANGB_WORDx21:
+			memcpy(&MyJcMeterDbase.Harm_dat.Harm_Ang[PH_B][0],pDat ,len);
+			break;
+		case JC_DBASE_HARM_ANGC_WORDx21:
+			memcpy(&MyJcMeterDbase.Harm_dat.Harm_Ang[PH_C][0],pDat ,len);
 			break;
 		default:
 			result = FALSE;
@@ -968,7 +977,7 @@ uint8 length;
 		case JC_DBASE_MMXU_U_DIFF_SHORTx3:
 			memcpy(pDat, &MyJcMeterDbase.Mmxu_dat.Diff_Vol, length);
 			break;
-		case JC_DBASE_MMXU_F_DIFF_SHORTx1:
+		case JC_DBASE_MMXU_F_DIFF_WORDx1:
 			memcpy(pDat, &MyJcMeterDbase.Mmxu_dat.Diff_Freq, length);
 			break;
 		case JC_DBASE_MMXU_P_MIN_INTx4:
@@ -1048,6 +1057,15 @@ uint8 length;
 			break;
 		case JC_DBASE_HARM_I_ABERRATION_WORDx3:
 			memcpy(pDat, &MyJcMeterDbase.Harm_dat.I_Aberration[0], length);
+			break;
+		case JC_DBASE_HARM_ANGA_WORDx21:
+			memcpy(pDat, &MyJcMeterDbase.Harm_dat.Harm_Ang[PH_A][0], length);
+			break;
+		case JC_DBASE_HARM_ANGB_WORDx21:
+			memcpy(pDat, &MyJcMeterDbase.Harm_dat.Harm_Ang[PH_B][0], length);
+			break;
+		case JC_DBASE_HARM_ANGC_WORDx21:
+			memcpy(pDat, &MyJcMeterDbase.Harm_dat.Harm_Ang[PH_C][0], length);
 			break;
 		default:
 			result = FALSE;

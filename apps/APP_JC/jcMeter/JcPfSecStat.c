@@ -129,7 +129,7 @@ TTime tTime;
 			Get_Data_From_JC_Dbase(JC_DBASE_MMXU_PF_SHORTx4,(void *)&Pf,NULL);
 			for (byPh=0;byPh<(uint8)(PH_NUM+1);byPh++)
 			{
-				if (pGetPara()->stdVolt == 100)
+				if (pGetPara()->stdVolt == 1000)
 				{
 					if (byPh == 1)
 						continue;

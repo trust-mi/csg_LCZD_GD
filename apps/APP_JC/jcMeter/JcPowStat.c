@@ -74,18 +74,18 @@ TTime tTime;
 		{			
 			if(i == 1)
 			{
-				if(pPara->stdVolt == 100)
+				if(pPara->stdVolt == 1000)
 					continue;											//三相三线不统计B相
 			}
 			
-			if (pPara->stdVolt == 220)									//按照额定电压*启动电流(15mA)计算
+			if (pPara->stdVolt == 2200)									//按照额定电压*启动电流(15mA)计算
 			{				
 				if (i == 3)
 					nPower = 99;
 				else
 					nPower = 33;
 			}
-			else if (pPara->stdVolt == 100)								//按照额定电压*启动电流(15mA)计算(A、C)
+			else if (pPara->stdVolt == 1000)								//按照额定电压*启动电流(15mA)计算(A、C)
 			{				
 				if (i == 3)
 					nPower = 30;
@@ -140,7 +140,7 @@ TTime tTime;
 		{			
 			if(i == 1)
 			{
-				if(pPara->stdVolt == 100)
+				if(pPara->stdVolt == 1000)
 					continue;											//三相三线不统计B相
 			}			
 			

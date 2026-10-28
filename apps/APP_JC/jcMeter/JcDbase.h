@@ -71,7 +71,7 @@ typedef struct{
 	/*电压偏差*/
 	int16  Diff_Vol[PH_NUM];
 	/*频率偏差*/
-	int16  Diff_Freq;
+	uint16  Diff_Freq;
 	/* 一分钟平均有功功率 */
 	int32 P_Min[PH_NUM+1];	
 	/* 辅助电源电压 */
@@ -106,6 +106,8 @@ typedef struct{
 	uint16  U_Aberration[PH_NUM];
 	/*谐波电流畸变率*/
 	uint16  I_Aberration[PH_NUM];
+	/*谐波电压电流相角*/
+	uint16 	Harm_Ang[PH_NUM][HAMONIC_ANYSIS_NUM];
 	/* 对齐到8字节 */
 	uint8	rsv[4];	
 }tJCDat_CLASS_HARM;
@@ -297,7 +299,7 @@ enum{
 	JC_DBASE_MMXU_LOOP_STATUS_BYTEx3,
 	JC_DBASE_MMXU_U_UNBALANCE_ZERO_WORDx1,
 	JC_DBASE_MMXU_U_DIFF_SHORTx3,
-	JC_DBASE_MMXU_F_DIFF_SHORTx1,
+	JC_DBASE_MMXU_F_DIFF_WORDx1,
 	JC_DBASE_MMXU_P_MIN_INTx4,
 	JC_DBASE_HARM_UBASE_WORDx3,
 	JC_DBASE_HARM_IBASE_INTx3,
@@ -310,6 +312,9 @@ enum{
 	JC_DBASE_HARM_IA_Harm_INTx41,
 	JC_DBASE_HARM_IB_Harm_INTx41,
 	JC_DBASE_HARM_IC_Harm_INTx41,
+	JC_DBASE_HARM_ANGA_WORDx21,
+	JC_DBASE_HARM_ANGB_WORDx21,
+	JC_DBASE_HARM_ANGC_WORDx21,
 	JC_DBASE_HARM_UA_Harm_WORDx41,
 	JC_DBASE_HARM_UB_Harm_WORDx41,
 	JC_DBASE_HARM_UC_Harm_WORDx41,

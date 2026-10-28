@@ -9,15 +9,13 @@
 typedef struct
 {
 	int16			Vol_Diff[PH_NUM];									//A/B/C 相电压偏差
-	int16			Freq_Diff;											//频率偏差
+	uint16			Freq_Diff;											//频率偏差
 	uint16			U_Unbalance;										//电压不平衡度
-	uint16			U_Pos;												//正序电压
-	uint16			U_Neg;												//负序电压
-	uint16			U_Zero;												//零序电压
+	uint16			U_Seq[SEQUENCE_MAX];								//正/负/零序电压
+	uint32			U_SeqTime[SEQUENCE_MAX];							//极值时间
 	uint16			I_Unbalance;										//电流不平衡度
-	uint16			I_Pos;												//正序电流
-	uint16			I_Neg;												//负序电流
-	uint16			I_Zero;												//零序电流	
+	int32			I_Seq[SEQUENCE_MAX];								//正/负/零序电流
+	uint32			I_SeqTime[SEQUENCE_MAX];							//极值时间
 	uint32			Flicker_Short;										//短时闪变
 	uint32			Flicker_Long;										//长时闪变
 	uint16			Vol_Aber[PH_NUM];									//A/B/C 相电压总畸变率
@@ -35,15 +33,11 @@ typedef struct
 typedef struct
 {
 	int32			Vol_Diff[PH_NUM];									//A/B/C 相电压偏差
-	int32			Freq_Diff;											//频率偏差
+	uint32			Freq_Diff;											//频率偏差
 	uint32			U_Unbalance;										//电压不平衡度
-	uint32			U_Pos;												//正序电压
-	uint32			U_Neg;												//负序电压
-	uint32			U_Zero;												//零序电压
+	uint32			U_Seq[SEQUENCE_MAX];								//正/负/零序电压
 	uint32			I_Unbalance;										//电流不平衡度
-	uint32			I_Pos;												//正序电流
-	uint32			I_Neg;												//负序电流
-	uint32			I_Zero;												//零序电流	
+	DLONG			I_Seq[SEQUENCE_MAX];								//正/负/零序电流
 	DLONG			Flicker_Short;										//短时闪变
 	DLONG			Flicker_Long;										//长时闪变
 	uint32			Vol_Aber[PH_NUM];									//A/B/C 相电压总畸变率

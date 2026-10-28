@@ -260,6 +260,9 @@
 		<Unit filename="../sys/alarm.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="../sys/almStat.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="../sys/app_log.c">
 			<Option compilerVar="CC" />
 		</Unit>

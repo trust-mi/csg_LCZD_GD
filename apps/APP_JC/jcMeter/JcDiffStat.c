@@ -12,6 +12,59 @@
 static const char *DiffStatFile = FOLDER_DATA_PATH"MyDiffStatDat.dat";
 static tALLDIFFSTAT MyDiffStatDat;
 
+static void SaveDiffStat(uint32 dwSaveTime,uint32 dwOAD)
+{
+	uint8 byI;
+	uint8 *pBuf;
+	uint16 wLen;
+	uint32 dwMin;
+	uint32 dwNum;
+	TTime tTime;
+	tDIFFSTA *pMaxSta;
+	tDIFFSTA *pMinSta;
+
+	pBuf = MemAlloc(128);
+	if (pBuf)
+	{
+		Trace("SaveDiffStat:%08X",dwOAD);
+		Sec2Time(dwSaveTime,&tTime);
+		dwMin = Time2Min(&tTime);
+
+		pMaxSta = &MyDiffStatDat.tDiffDaySta.tMaxSta;
+		pMinSta = &MyDiffStatDat.tDiffDaySta.tMinSta;
+
+		for (byI=0;byI<SEQUENCE_MAX;byI++)
+		{
+			wLen = 0;
+			pBuf[wLen ++] = dt_structure;
+			
+			dwNum = 4;
+			wLen += gdw698Buf_Num(&pBuf[wLen],&dwNum,TD21);
+
+			pBuf[wLen ++] = dt_double_long;
+			wLen += gdw698Buf_double_long(&pBuf[wLen],&pMaxSta->I_Seq[byI],TD21);
+			
+			pBuf[wLen ++] = dt_double_long_unsigned;
+			wLen += gdw698Buf_double_long_unsigned(&pBuf[wLen],&pMaxSta->I_SeqTime[byI],TD21);
+
+			pBuf[wLen ++] = dt_double_long;
+			wLen += gdw698Buf_double_long(&pBuf[wLen],&pMinSta->I_Seq[byI],TD21);
+			
+			pBuf[wLen ++] = dt_double_long_unsigned;
+			wLen += gdw698Buf_double_long_unsigned(&pBuf[wLen],&pMinSta->I_SeqTime[byI],TD21);
+
+			if (wLen)
+			{
+				if (HIWORD(dwOAD) == 0x5004)
+					WriteRecordData(0,(uint32)(0xE100801B+byI),dwMin,pBuf,wLen);
+				else if (HIWORD(dwOAD) == 0x5006)
+					WriteRecordData(0,(uint32)(0xE100C01B+byI),dwMin,pBuf,wLen);
+			}
+		}
+		MemFree(pBuf);
+	}
+}
+
 static void _Task_DiffStat(uint32 sec_now,BOOL bRecMM)
 {
 TMeterPara *pPara=pGetPara();
@@ -20,6 +73,8 @@ tDIFFSTA *pMinSta;														//最小值统计
 tDIFFSTA *pAvgSta;														//平均值统计
 tDIFFSUM *pDiffSum;
 tDIFFSTATINFO *pStatInfo;
+TTime tNowTime;
+TTime tSaveTime;
 uint8 i;
 uint8 byChange;
 uint8 nCnt;
@@ -29,7 +84,9 @@ uint16 U_Aberration[PH_NUM];
 uint16 I_Aberration[PH_NUM];
 uint32 L_Flicker[PH_NUM];
 uint32 S_Flicker[PH_NUM];
-int16 F_Diff;
+int32 I_Seq[SEQUENCE_MAX];
+uint16 U_Seq[SEQUENCE_MAX];
+uint16 F_Diff;
 uint16 U_Unbalance;
 uint16 I_Unbalance;
 uint32 Avg_Long;
@@ -37,6 +94,7 @@ uint32 Avg_Short;
 BOOL bSta;
 #if(MOS_MSVC)
 char *pPhase[3] = {"A相","B相","C相"};
+char *pSeq[3] = {"正序","负序","零序"};
 #endif
 	
 	if (MyDiffStatDat.dwLastSaveTime == 0)
@@ -50,6 +108,15 @@ char *pPhase[3] = {"A相","B相","C相"};
 	dwTmp = (uint32)(sec_now-MyDiffStatDat.dwLastSaveTime);
 	if(dwTmp >= 86400)
 	{
+		SaveDiffStat(sec_now,0x50040200);
+
+		Sec2Time(sec_now,&tNowTime);
+		Sec2Time(MyDiffStatDat.dwLastSaveTime,&tSaveTime);
+		if ((tNowTime.wYear!=tSaveTime.wYear) || (tNowTime.Mon!=tSaveTime.Mon))
+		{
+			if (tNowTime.Day == 1)
+				SaveDiffStat(sec_now,0x50060200);
+		}
 		ResetDiffStat();		
 		MyDiffStatDat.dwLastSaveTime = (uint32)(sec_now/86400*86400);
 	}
@@ -91,7 +158,7 @@ char *pPhase[3] = {"A相","B相","C相"};
  		{
  			if(i == PH_B)
  			{
- 				if(pPara->stdVolt == 100)
+ 				if(pPara->stdVolt == 1000)
  					continue;											//三相三线不统计B相
  			}
 
@@ -216,8 +283,8 @@ char *pPhase[3] = {"A相","B相","C相"};
 			}
 		}		
 
-		Get_Data_From_JC_Dbase(JC_DBASE_MMXU_F_DIFF_SHORTx1, (void *)&F_Diff, NULL);
-		if ((abs(F_Diff) > abs(pMaxSta->Freq_Diff)) || (pStatInfo->Init==FALSE))
+		Get_Data_From_JC_Dbase(JC_DBASE_MMXU_F_DIFF_WORDx1, (void *)&F_Diff, NULL);
+		if ((F_Diff>pMaxSta->Freq_Diff) || (pStatInfo->Init==FALSE))
 		{
 			pMaxSta->Freq_Diff = F_Diff;
 			byChange |= BIT0;
@@ -225,7 +292,7 @@ char *pPhase[3] = {"A相","B相","C相"};
 			Trace("Freq_Diff Max:%d",F_Diff);
 #endif
 		}
-		if ((abs(F_Diff)<abs(pMinSta->Freq_Diff)) || (pStatInfo->Init==FALSE))
+		if ((F_Diff<pMinSta->Freq_Diff) || (pStatInfo->Init==FALSE))
 		{
 			pMinSta->Freq_Diff = F_Diff;
 			byChange |= BIT1;
@@ -236,7 +303,7 @@ char *pPhase[3] = {"A相","B相","C相"};
 		if (bSta)
 		{
 			pDiffSum->Freq_Diff += F_Diff;
-			pAvgSta->Freq_Diff = (int16)(pDiffSum->Freq_Diff/(int32)pDiffSum->dwCnt);
+			pAvgSta->Freq_Diff = (uint16)(pDiffSum->Freq_Diff/pDiffSum->dwCnt);
 #if(MOS_MSVC)
 			Trace("Freq_Diff Avg:%d",MyDiffStatDat.tDiffDaySta.tAvgSta.Freq_Diff);
 #endif
@@ -293,15 +360,6 @@ char *pPhase[3] = {"A相","B相","C相"};
 			Trace("I_Unbalance Avg:%u",pAvgSta->I_Unbalance);
 #endif
 		}
-
-		if (bSta)
-		{
-			pDiffSum->Freq_Diff += F_Diff;
-			pAvgSta->Freq_Diff = (int16)(pDiffSum->Freq_Diff/pDiffSum->dwCnt);
-#if(MOS_MSVC)
-			Trace("Freq_Diff Avg:%d",pAvgSta->Freq_Diff);
-#endif
-		}
 		
 		if (bSta)
 		{
@@ -323,6 +381,67 @@ char *pPhase[3] = {"A相","B相","C相"};
 			Trace("Flicker_Short Avg:%d",pAvgSta->Flicker_Short);
 #endif
 		}
+
+		Get_Data_From_JC_Dbase(JC_DBASE_MMXU_VOL_SEQ_WORDx3, (void *)U_Seq, NULL);
+		Get_Data_From_JC_Dbase(JC_DBASE_MMXU_CUR_SEQ_INTx3, (void *)I_Seq, NULL);
+		for(i=0;i<SEQUENCE_MAX;i++)
+		{
+			if((U_Seq[i]>pMaxSta->U_Seq[i]) || (pStatInfo->Init==FALSE))
+			{
+				pMaxSta->U_Seq[i] = U_Seq[i];
+				pMaxSta->U_SeqTime[i] = sec_now;
+				byChange |= BIT0;
+#if(MOS_MSVC)
+				Trace("%s U_Seq Max:%u",pSeq[i],U_Seq[i]);
+#endif
+			}
+			
+			if ((U_Seq[i]<pMinSta->U_Seq[i]) || (pStatInfo->Init==FALSE))
+			{
+				pMinSta->U_Seq[i] = U_Seq[i];
+				pMinSta->U_SeqTime[i] = sec_now;
+				byChange |= BIT1;
+#if(MOS_MSVC)
+				Trace("%s U_Seq Min:%u",pSeq[i],U_Seq[i]);
+#endif
+			}
+
+			if((abs(I_Seq[i])>abs(pMaxSta->I_Seq[i])) || (pStatInfo->Init==FALSE))
+			{
+				pMaxSta->I_Seq[i] = I_Seq[i];
+				pMaxSta->I_SeqTime[i] = sec_now;
+				byChange |= BIT0;
+#if(MOS_MSVC)
+				Trace("%s I_Seq Max:%u",pSeq[i],I_Seq[i]);
+#endif
+			}
+			
+			if ((abs(I_Seq[i])<abs(pMinSta->I_Seq[i])) || (pStatInfo->Init==FALSE))
+			{
+				pMinSta->I_Seq[i] = I_Seq[i];
+				pMinSta->I_SeqTime[i] = sec_now;
+				byChange |= BIT1;
+#if(MOS_MSVC)
+				Trace("%s I_Seq Min:%u",pSeq[i],I_Seq[i]);
+#endif
+			}
+			
+			if (bSta)
+			{
+				pDiffSum->U_Seq[i] += U_Seq[i];
+				pAvgSta->U_Seq[i] = (uint16)(pDiffSum->U_Seq[i]/pDiffSum->dwCnt);
+#if(MOS_MSVC)
+				Trace("%s U_Seq Avg:%u",pSeq[i],pAvgSta->U_Seq[i]);
+#endif
+
+				pDiffSum->I_Seq[i] += I_Seq[i];
+				pAvgSta->I_Seq[i] = (int32)(pDiffSum->I_Seq[i]/pDiffSum->dwCnt);
+#if(MOS_MSVC)
+				Trace("%s I_Seq Avg:%u",pSeq[i],pAvgSta->I_Seq[i]);
+#endif
+			}
+		}
+
 		if (pStatInfo->Init == FALSE)
 			pStatInfo->Init = TRUE;
 	}

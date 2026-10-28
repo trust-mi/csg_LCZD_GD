@@ -31,7 +31,11 @@ void gy_CSG2019(HPARA hPara)
 }
 void gy_MDLT645(HPARA hPara)
 {
-
+	
+}
+void gy_MGDW698(HPARA hPara)
+{
+	
 }
 
 BOOL Is_fullduplex_with_mesurechip(void)

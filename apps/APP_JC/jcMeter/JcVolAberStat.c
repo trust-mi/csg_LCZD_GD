@@ -235,7 +235,7 @@ tABERSTATINFO *pMonStat;
 			{
 				if(Ph == PH_B)
 				{
-					if(pGetPara()->stdVolt == 100)
+					if(pGetPara()->stdVolt == 1000)
 						continue;											//三相三线不统计B相
 				}
 

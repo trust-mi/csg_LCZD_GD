@@ -11,7 +11,7 @@
 #ifndef JcVolFluctuat_H
 #define JcVolFluctuat_H
 
-#define MAX_ARRAY_NUM									16
+#define MAX_ARRAY_NUM									96
 
 typedef struct  
 {

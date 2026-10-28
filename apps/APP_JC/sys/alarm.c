@@ -14,6 +14,7 @@
 #include "JcFreeze.h"
 #include "usrfunc.h"
 #include "SdataCenter.h"
+#include "almStat.h"
 char *Alarm_Condition_File = FOLDER_DATA_PATH"MyAlarmCondition.dat";
 static tAlarmData AlarmData;
 
@@ -908,7 +909,7 @@ tOneXLDB XL[OOP_FULL_RATES];
 	}
 
 #if(MOS_MSVC)
-	Trace("Diff_U_Max:[%d][%d][%d],Diff_F_Max:%d,U_Unbalance_Max:%u,U_Aberration_Max:[%u][%u][%u],U_Harm:[%u][%u][%u],I_Harm:[%u][%u][%u]",
+	Trace("Diff_U_Max:[%d][%d][%d],Diff_F_Max:%u,U_Unbalance_Max:%u,U_Aberration_Max:[%u][%u][%u],U_Harm:[%u][%u][%u],I_Harm:[%u][%u][%u]",
 		pAlarmLinkData->Diff_U_Max[0],
 		pAlarmLinkData->Diff_U_Max[1],
 		pAlarmLinkData->Diff_U_Max[2],
@@ -1114,12 +1115,7 @@ static void GetAlarmLinkData(uint32 dwDI,uint8 byType,uAlarmArd *pAlarmArd)
 		break;
 	case 0xE1000104:
 		if (byType == ARD14)
-		{
-			if (pAlarmLinkData->Diff_F_Max < 0)
-				pAlarmArd->CsgArd_14.Freq_Max = (uint16)(0-pAlarmLinkData->Diff_F_Max);
-			else
-				pAlarmArd->CsgArd_14.Freq_Max = pAlarmLinkData->Diff_F_Max;
-		}
+			pAlarmArd->CsgArd_14.Freq_Max = pAlarmLinkData->Diff_F_Max;
 		break;
 	case 0xE1000105:
 		if (byType == ARD14)
@@ -1529,7 +1525,7 @@ static void LoseVol_Proc(uint32 dwTime)
 	pLoseVolData = &AlarmData.WorkCondition.LoseVolData;
 	pAlarmLinkData = &AlarmData.AlarmLinkData;
 
-	if (pGetPara()->stdVolt == 100)
+	if (pGetPara()->stdVolt == 1000)
 	{
 #if(MOS_MSVC)
 			Trace("U:%u-%u Limit:%u-%u I:%u-%u Limit:%u",
@@ -1545,7 +1541,10 @@ static void LoseVol_Proc(uint32 dwTime)
 				if (abs(pAlarmLinkData->I[PH_C]) > pPara->I_active_limit)
 				{
 					if (pLoseVolData->dwActiveTime[PH_C] == 0)
+					{
 						pLoseVolData->dwActiveTime[PH_C] = dwTime;
+						almsta_energy(ALMSTAT_LOSSVAL);
+					}
 					else if ((uint32)(dwTime-pLoseVolData->dwActiveTime[PH_C]) > pPara->Shake_active_time)
 					{
 						bRc = TRUE;
@@ -1556,6 +1555,7 @@ static void LoseVol_Proc(uint32 dwTime)
 							pLoseVolData->bySta[PH_C] = 0x5A;
 							WriteAlarm(dwTime,(uint32)(0xE2000016+PH_C),pLoseVolData->bySta[PH_C]);
 							Trace("C相 失压 发生");
+							almsta_start(ALMSTAT_LOSSVAL,PH_C,pLoseVolData->dwActiveTime[PH_C]);
 							WriteEventRecord(dwTime,(uint32)(0xE2010004+PH_C),0x5A);
 							if (gVars.PowerStatus == OFF)
 							{
@@ -1575,7 +1575,10 @@ static void LoseVol_Proc(uint32 dwTime)
 				if (abs(pAlarmLinkData->I[PH_A]) > pPara->I_active_limit)
 				{
 					if (pLoseVolData->dwActiveTime[PH_A] == 0)
+					{
 						pLoseVolData->dwActiveTime[PH_A] = dwTime;
+						almsta_energy(ALMSTAT_LOSSVAL);
+					}
 					else if ((uint32)(dwTime-pLoseVolData->dwActiveTime[PH_A]) > pPara->Shake_active_time)
 					{
 						bRc = TRUE;
@@ -1586,6 +1589,7 @@ static void LoseVol_Proc(uint32 dwTime)
 							pLoseVolData->bySta[PH_A] = 0x5A;
 							WriteAlarm(dwTime,(uint32)(0xE2000016+PH_A),pLoseVolData->bySta[PH_A]);
 							Trace("A相 失压 发生");
+							almsta_start(ALMSTAT_LOSSVAL,PH_A,pLoseVolData->dwActiveTime[PH_A]);
 							WriteEventRecord(dwTime,(uint32)(0xE2010004+PH_A),0x5A);
 
 							if (gVars.PowerStatus == OFF)
@@ -1633,7 +1637,7 @@ static void LoseVol_Proc(uint32 dwTime)
 							Trace("A相 失压 恢复");
 						else if (byPh == PH_C)
 							Trace("C相 失压 恢复");
-						
+						almsta_end(ALMSTAT_LOSSVAL,byPh,pLoseVolData->dwRecoverTime[byPh],0);
 						WriteEventRecord(dwTime,(uint32)(0xE2010004+byPh),0xA5);
 					}
 				}
@@ -1667,7 +1671,10 @@ static void LoseVol_Proc(uint32 dwTime)
 				if (Cur > pPara->I_active_limit)
 				{
 					if (pLoseVolData->dwActiveTime[byPh] == 0)
+					{
 						pLoseVolData->dwActiveTime[byPh] = dwTime;
+						almsta_energy(ALMSTAT_LOSSVAL);
+					}
 					else if ((uint32)(dwTime-pLoseVolData->dwActiveTime[byPh]) > pPara->Shake_active_time)
 					{
 						bRc = TRUE;
@@ -1684,7 +1691,7 @@ static void LoseVol_Proc(uint32 dwTime)
 								Trace("B相 失压 发生");
 							else if (byPh == PH_C)
 								Trace("C相 失压 发生");
-							
+							almsta_start(ALMSTAT_LOSSVAL,byPh,pLoseVolData->dwActiveTime[byPh]);
 							WriteEventRecord(dwTime,(uint32)(0xE2010004+byPh),0x5A);
 
 							if (gVars.PowerStatus == OFF)
@@ -1720,7 +1727,7 @@ static void LoseVol_Proc(uint32 dwTime)
 							Trace("B相 失压 恢复");
 						else if (byPh == PH_C)
 							Trace("C相 失压 恢复");
-						
+						almsta_end(ALMSTAT_LOSSVAL,byPh,pLoseVolData->dwRecoverTime[byPh],0);
 						WriteEventRecord(dwTime,(uint32)(0xE2010004+byPh),0xA5);
 					}
 				}
@@ -1773,7 +1780,7 @@ static void LoseCur_Proc(uint32 dwTime)
 		byNum = 0;
 		for (byPh=0;byPh<PH_NUM;byPh++)
 		{
-			if (pGetPara()->stdVolt == 100)
+			if (pGetPara()->stdVolt == 1000)
 			{
 				if (byPh == PH_B)
 					continue;
@@ -1787,7 +1794,7 @@ static void LoseCur_Proc(uint32 dwTime)
 		{
 			for (byPh=0;byPh<PH_NUM;byPh++)
 			{
-				if (pGetPara()->stdVolt == 100)
+				if (pGetPara()->stdVolt == 1000)
 				{
 					if (byPh == PH_B)
 						continue;
@@ -1808,34 +1815,39 @@ static void LoseCur_Proc(uint32 dwTime)
 							WriteAlarm(dwTime,(uint32)(0xE2000013+byPh),pLoseCurData->bySta[byPh]);								
 							
 							if (byPh == PH_A)
-								Trace("A相 失流 恢复");
+								Trace("PhA LoseCur Restore");
 							else if (byPh == PH_B)
-								Trace("B相 失流 恢复");
+								Trace("PhB LoseCur Restore");
 							else if (byPh == PH_C)
-								Trace("C相 失流 恢复");
+								Trace("PhC LoseCur Restore");
+
+							almsta_end(ALMSTAT_LOSSCUR,byPh,pLoseCurData->dwRecoverTime[byPh],0);
 
 							WriteEventRecord(dwTime,(uint32)(0xE2010007+byPh),0xA5);
 						}
 					}
 				}
-				else													//小于返回电流
-					pLoseCurData->dwActiveTime[byPh] = 0;
+				pLoseCurData->dwActiveTime[byPh] = 0;
 			}
 		}
-		else if (byNum < PH_NUM)										//一或两相电流小于临界电流
+		else if (byNum < (pGetPara()->stdVolt==1000)?PH_NUM-1:PH_NUM)	//一或两相电流小于临界电流
 		{
 			for (byPh=0;byPh<PH_NUM;byPh++)
 			{
-				if (pGetPara()->stdVolt == 100)
+				if (pGetPara()->stdVolt == 1000)
 				{
 					if (byPh == PH_B)
 						continue;
 				}
 				Cur = abs(pAlarmLinkData->I[byPh]);
-				if (Cur < pPara->I_active_limit)						//小于临界电流
-				{						
+				
+				if (Cur <= pPara->I_active_limit)						//小于临界电流
+				{				
 					if (pLoseCurData->dwActiveTime[byPh] == 0)
+					{
 						pLoseCurData->dwActiveTime[byPh] = dwTime;
+						almsta_energy(ALMSTAT_LOSSCUR);
+					}
 					else if ((uint32)(dwTime-pLoseCurData->dwActiveTime[byPh]) > pPara->Shake_active_time)
 					{
 						bRc = TRUE;
@@ -1847,12 +1859,12 @@ static void LoseCur_Proc(uint32 dwTime)
 							WriteAlarm(dwTime,(uint32)(0xE2000013+byPh),pLoseCurData->bySta[byPh]);
 							
 							if (byPh == PH_A)
-								Trace("A相 失流 发生");
+								Trace("PhA LoseCur Occur");
 							else if (byPh == PH_B)
-								Trace("B相 失流 发生");
+								Trace("PhB LoseCur Occur");
 							else if (byPh == PH_C)
-								Trace("C相 失流 发生");
-
+								Trace("PhC LoseCur Occur");
+							almsta_start(ALMSTAT_LOSSCUR,byPh,pLoseCurData->dwActiveTime[byPh]);
 							WriteEventRecord(dwTime,(uint32)(0xE2010007+byPh),0x5A);
 						}
 					}
@@ -1878,7 +1890,7 @@ static void LoseCur_Proc(uint32 dwTime)
 								Trace("B相 失流 恢复");
 							else if (byPh == PH_C)
 								Trace("C相 失流 恢复");
-
+							almsta_end(ALMSTAT_LOSSCUR,byPh,pLoseCurData->dwRecoverTime[byPh],0);
 							WriteEventRecord(dwTime,(uint32)(0xE2010007+byPh),0xA5);
 						}
 					}
@@ -1922,7 +1934,7 @@ static void BreakPh_Proc(uint32 dwTime)
 	pBreakPhData = &AlarmData.WorkCondition.BreakPhData;
 	pAlarmLinkData = &AlarmData.AlarmLinkData;
 	
-	if (pGetPara()->stdVolt == 100)
+	if (pGetPara()->stdVolt == 1000)
 	{
 #if(MOS_MSVC)
 		if ((dwTime%5) == 0)
@@ -1937,7 +1949,10 @@ static void BreakPh_Proc(uint32 dwTime)
 				if (abs(pAlarmLinkData->I[PH_C]) < pPara->I_active_limit)
 				{
 					if (pBreakPhData->dwActiveTime[PH_C] == 0)
+					{
 						pBreakPhData->dwActiveTime[PH_C] = dwTime;
+						almsta_energy(ALMSTAT_LOSSPH);
+					}
 					else if ((uint32)(dwTime-pBreakPhData->dwActiveTime[PH_C]) > pPara->Shake_active_time)
 					{
 						bRc = TRUE;
@@ -1949,6 +1964,7 @@ static void BreakPh_Proc(uint32 dwTime)
 							WriteAlarm(dwTime,(uint32)(0xE200001D+PH_C),pBreakPhData->bySta[PH_C]);
 							Trace("C相 断相 发生");
 							WriteEventRecord(dwTime,(uint32)(0xE201000B+PH_C),0x5A);
+							almsta_start(ALMSTAT_LOSSPH,PH_C,pBreakPhData->dwActiveTime[PH_C]);
 							if (gVars.PowerStatus == OFF)
 							{
 								SaveWorkCondition();
@@ -1967,7 +1983,10 @@ static void BreakPh_Proc(uint32 dwTime)
 				if (abs(pAlarmLinkData->I[PH_A]) < pPara->I_active_limit)
 				{
 					if (pBreakPhData->dwActiveTime[PH_A] == 0)
+					{
 						pBreakPhData->dwActiveTime[PH_A] = dwTime;
+						almsta_energy(ALMSTAT_LOSSPH);
+					}
 					else if ((uint32)(dwTime-pBreakPhData->dwActiveTime[PH_A]) > pPara->Shake_active_time)
 					{
 						bRc = TRUE;
@@ -1979,6 +1998,7 @@ static void BreakPh_Proc(uint32 dwTime)
 							WriteAlarm(dwTime,(uint32)(0xE200001D+PH_A),pBreakPhData->bySta[PH_A]);
 							Trace("A相 断相 发生");
 							WriteEventRecord(dwTime,(uint32)(0xE201000B+PH_A),0x5A);
+							almsta_start(ALMSTAT_LOSSPH,PH_A,pBreakPhData->dwActiveTime[PH_A]);
 							if (gVars.PowerStatus == OFF)
 							{
 								SaveWorkCondition();
@@ -2022,6 +2042,7 @@ static void BreakPh_Proc(uint32 dwTime)
 							Trace("A相 断相 恢复");
 						else if (byPh == PH_C)
 							Trace("C相 断相 恢复");
+						almsta_end(ALMSTAT_LOSSPH,byPh,pBreakPhData->dwRecoverTime[byPh],0);
 						
 						WriteEventRecord(dwTime,(uint32)(0xE201000B+byPh),0xA5);
 					}
@@ -2051,7 +2072,10 @@ static void BreakPh_Proc(uint32 dwTime)
 				if (Cur < pPara->I_active_limit)
 				{
 					if (pBreakPhData->dwActiveTime[byPh] == 0)
+					{
 						pBreakPhData->dwActiveTime[byPh] = dwTime;
+						almsta_energy(ALMSTAT_LOSSPH);
+					}
 					else if ((uint32)(dwTime-pBreakPhData->dwActiveTime[byPh]) > pPara->Shake_active_time)
 					{
 						bRc = TRUE;
@@ -2068,7 +2092,7 @@ static void BreakPh_Proc(uint32 dwTime)
 								Trace("B相 断相 发生");
 							else if (byPh == PH_C)
 								Trace("C相 断相 发生");
-							
+							almsta_start(ALMSTAT_LOSSPH,byPh,pBreakPhData->dwActiveTime[byPh]);	
 							WriteEventRecord(dwTime,(uint32)(0xE201000B+byPh),0x5A);
 							if (gVars.PowerStatus == OFF)
 							{
@@ -2102,6 +2126,7 @@ static void BreakPh_Proc(uint32 dwTime)
 							Trace("B相 断相 恢复");
 						else if (byPh == PH_C)
 							Trace("C相 断相 恢复");
+						almsta_end(ALMSTAT_LOSSPH,byPh,pBreakPhData->dwRecoverTime[byPh],0);
 						
 						WriteEventRecord(dwTime,(uint32)(0xE201000B+byPh),0xA5);
 					}
@@ -2144,7 +2169,7 @@ static void OverVol_Proc(uint32 dwTime)
 	
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -2365,7 +2390,7 @@ static void OverCur_Proc(uint32 dwTime)
 		pPara->I_active_limit = (int32)(1.3f*pGetPara()->AcsPara.Ib);
 	
 	if (pPara->I_recover_limit == 0)
-		pPara->I_active_limit = (int32)(1.0f*pGetPara()->AcsPara.Ib);
+		pPara->I_recover_limit = (int32)(1.0f*pGetPara()->AcsPara.Ib);
 	
 	if (pPara->Shake_active_time == 0)
 		pPara->Shake_active_time = 900;
@@ -2378,7 +2403,7 @@ static void OverCur_Proc(uint32 dwTime)
 	
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -2498,7 +2523,7 @@ static void ReversalVol_Proc(uint32 dwTime)
 		(uint16)((240+45)*Base_Ang_Point));
 #endif
 
-	if (pGetPara()->stdVolt == 100)
+	if (pGetPara()->stdVolt == 1000)
 	{
 		if ((Ang_CA<(uint16)((300-18)*Base_Ang_Point)) || (Ang_CA>(uint16)((300+18)*Base_Ang_Point)))
 			bRc = TRUE;
@@ -2565,7 +2590,7 @@ static void RePolarityCur_Proc(uint32 dwTime)
 	pAlarmLinkData = &AlarmData.AlarmLinkData;
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -2732,7 +2757,7 @@ static void OverCompensateNeg_Proc(uint32 dwTime)
 	byCnt = 0;
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -2828,7 +2853,7 @@ static void WeakCompensateNeg_Proc(uint32 dwTime)
 	byCnt = 0;
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -2924,7 +2949,7 @@ static void AberrationVol_Proc(uint32 dwTime)
 	pAlarmLinkData = &AlarmData.AlarmLinkData;
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -3035,7 +3060,7 @@ static void AberrationCur_Proc(uint32 dwTime)
 	byCnt = 0;
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -3049,7 +3074,7 @@ static void AberrationCur_Proc(uint32 dwTime)
 	{
 		for (byPh=0;byPh<PH_NUM;byPh++)
 		{
-			if (pGetPara()->stdVolt == 100)
+			if (pGetPara()->stdVolt == 1000)
 			{
 				if (byPh == PH_B)
 					continue;
@@ -3129,7 +3154,7 @@ BOOL bRc;
 
 	if (pPara->Rate_active_limit == 0)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 			pPara->Rate_active_limit = (int16)(0.30f*10000);
 		else
 			pPara->Rate_active_limit = (int16)(0.50f*10000);
@@ -3137,7 +3162,7 @@ BOOL bRc;
 	
 	if (pPara->Rate_recover_limit == 0)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 			pPara->Rate_recover_limit = (int16)(0.25f*10000);
 		else
 			pPara->Rate_recover_limit = (int16)(0.40f*10000);
@@ -3157,7 +3182,7 @@ BOOL bRc;
 		byCnt = 0;
 		for (byPh=0;byPh<PH_NUM;byPh++)
 		{
-			if (pGetPara()->stdVolt == 100)
+			if (pGetPara()->stdVolt == 1000)
 			{
 				if (byPh == PH_B)
 					continue;
@@ -3413,7 +3438,7 @@ static void LoopTA_Proc(uint32 dwTime)
 
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -3495,7 +3520,7 @@ static void LoopTV_Proc(uint32 dwTime)
 
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -3670,7 +3695,7 @@ static void FlickOver_Proc(uint32 dwTime)
 
 	for (byPh=0;byPh<PH_NUM;byPh++)
 	{
-		if (pGetPara()->stdVolt == 100)
+		if (pGetPara()->stdVolt == 1000)
 		{
 			if (byPh == PH_B)
 				continue;
@@ -3769,7 +3794,7 @@ void Alarm_Pro(uint32 dwTime)
 
 	LoopTV_Proc(dwTime);												//TV 二次短路
 
-	OverPow_Proc(dwTime);												//功率超定值
+//	OverPow_Proc(dwTime);												//功率超定值
 
 	FlickOver_Proc(dwTime);												//闪变越限
 }
