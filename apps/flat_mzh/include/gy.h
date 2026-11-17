@@ -93,6 +93,13 @@ typedef struct _TMeterEsamPara{
 	OOP_OCTETVAR512_T secMeterData;
 }TMeterEsamPara;
 
+//曲线检查范围，各采样点均需具有完整数据
+typedef struct _TCurveCheckRange{
+	uint32	startTimeMin;	//起始时间，单位：分钟
+	uint32	intervalMin;	//采样间隔，单位：分钟，多点检查时不能为0
+	uint16	pointCount;		//采样点数
+}TCurveCheckRange;
+
 //发生帧参数
 typedef struct _TMasterFramePara{
 	OOP_RECORD_ROW_T	recdRow;	/**< 采集方式 */

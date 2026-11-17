@@ -55,7 +55,7 @@
 ///////////////////////////////////////////////////////////////
 #define MUSER                   MAR_GUANG_DONG
 
-#define	APP_SEL					APP_FK //APP_JZQ //APP_STTU //..     /* !!! must choose !!! */
+#define	APP_SEL					APP_STTU // APP_FK // APP_JZQ //..     /* !!! must choose !!! */
 
 //现阶段同一款产品不涉及两个平台，此处暂时使用产品型号，强制规整以下类型
 #if(APP_SEL == APP_STTU)		//台区终端
@@ -96,7 +96,8 @@
 	#define FUNC_CURVE_REPORT       //曲线补上送
 //	#define FUNC_VPP				//虚拟
 	#define PV_CTRL					//光伏调控
-	#define	FUNC_NEW_BD			
+	#define	FUNC_NEW_BD		
+	#define FUNC_LVTS				//低压透明化场景	
 #endif
 
 /********* 广州 *********/

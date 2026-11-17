@@ -471,20 +471,22 @@ cleanup:
 //	备    注 :
 //	作    者 : WANG.KC
 //	时    间 : 2024年10月6日
-//	返 回 值 : void
+//	返 回 值 : 数据中心确认写入成功返回TRUE，否则返回FALSE
 //	参数说明 :
 ///////////////////////////////////////////////////////////////
-void db_WriteRecordData(uint16 mpno,uint32 dataid,uint32 frztime,uint8 *pBuf,uint16 wlen)
+BOOL db_WriteRecordData(uint16 mpno,uint32 dataid,uint32 frztime,uint8 *pBuf,uint16 wlen)
 {
 	CSG_METER_T *p_mp = pGetMeter(mpno);
 	DBC_INSERTRECORD_T dbIns;
+	BOOL bRc;
 
-    CHECKPTR0(p_mp);
+    CHECKPTR(p_mp,FALSE);
 	SET_DBC_InsertRecord_T(&dbIns,mpno,0x0D,dataid,frztime*60,p_mp->cfg.basic.addr.szaddr,wlen,pBuf);
-	dataCenter_InsertRecord(&dbIns,NULL,0);
+	bRc = dataCenter_InsertRecord(&dbIns,NULL,0);
 #ifdef FUNC_DATASHARE
 	write_frozen_data(mpno, frztime*60, dataid, pBuf, wlen);
 #endif
+	return bRc;
 }
 
 ///////////////////////////////////////////////////////////////

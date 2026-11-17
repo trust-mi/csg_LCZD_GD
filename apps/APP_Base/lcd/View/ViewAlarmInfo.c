@@ -13,6 +13,7 @@
 extern TCsgAlm *pGetDispLastAlmInfo(uint16 wNo);
 extern uint16 csgReadAlm(uint16 wMPNo,uint32 dwDI,TTime *pSTime,TTime *pETime,uint8 byOrder,uint8 *pBuf,uint16 wMaxLen,uint8 *next);
 extern uint32 GetAlmSize(TCsgAlm *pAlm);
+extern uint16 DA2Pn(uint8 byDa1,uint8 byDa2);
 
 static void OnPaint(HPARA hPara,int nPage);
 static void OnCreate(HPARA hPara);
@@ -66,6 +67,8 @@ static void DispArd39(TCsgAlm *pAlm,int nPage);
 static void DispArd40(TCsgAlm *pAlm,int nPage);
 static void DispArd41(TCsgAlm *pAlm,int nPage);
 static void DispArd43(TCsgAlm *pAlm,int nPage);
+static void DispArd97(TCsgAlm *pAlm,int nPage);
+static uint16 GetArd97Pages(TCsgAlm *pAlm,uint16 wNum);
 
 static TAlmType tAlmType[]=
 {
@@ -177,6 +180,7 @@ static TAlmType tAlmType[]=
 	{0x85,	44,	"A相暂态电压异常"},			//ard43
 	{0x86,	44,	"B相暂态电压异常"},			//ard43
 	{0x87,	44,	"C相暂态电压异常"},			//ard43
+	{0xFC,	2,	"分支装置停上电信息"},		//ard97
 };
 typedef struct _TLcdAlarmInfo{
 	char Buf[WS_TXT_SIZE][31];
@@ -255,8 +259,16 @@ uint8 AlmPage,byPage;
 	nInd = 0;	
 	if (AlmNum)
 	{	
+		//ARD97按节点数量动态分页，由专属显示函数完成记录定位和绘制
+		if (pCsgAlm->Head.byType == 97)
+		{
+			DispArd97(pCsgAlm,nPage);
+			return;
+		}
 		AlmPage = tAlmType[getIndex(pCsgAlm->Head.byAlmNo)].byPageNum;
-		memcpy(&almInfo,cache+(GetAlmSize(pCsgAlm)*(nPage/AlmPage)),sizeof(TCsgAlm));
+		//缓存按实际记录长度存放，复制时避免读到记录末尾之外
+		memset(&almInfo,0,sizeof(almInfo));
+		memcpy(&almInfo,cache+(GetAlmSize(pCsgAlm)*(nPage/AlmPage)),GetAlmSize(pCsgAlm));
 		byPage = nPage%AlmPage;
 		if (0 == byPage)
 		{
@@ -424,7 +436,13 @@ uint8 byI;
 	if (byI == 0xFF)
 		AlmNum = 0;
 	if (AlmNum)
-		SetPageMax(tAlmType[byI].byPageNum*AlmNum);
+	{
+		//仅ARD97统计实际页数，其他告警保持原有固定分页方式
+		if (LLBYTE(pCfg->dwDI) == 0xFC)
+			SetPageMax(GetArd97Pages((TCsgAlm *)cache,AlmNum));
+		else
+			SetPageMax(tAlmType[byI].byPageNum*AlmNum);
+	}
 }
 
 
@@ -1830,6 +1848,101 @@ uint8 i;
 			DF_sprintf( pCfg->Buf[nInd++], "有功功率:  %2d.%04d KW",iValue/10000,iValue%10000);
 		}
 	}
+}
+
+//ARD97页数统计：一页基本信息，每个节点一页；无节点时保留提示页
+//wNum为待统计的告警条数，传1时返回当前一条告警的页数
+static uint16 GetArd97Pages(TCsgAlm *pAlm,uint16 wNum)
+{
+uint16 wI,wNodeNum,wPages = 0;
+
+	for (wI=0;wI<wNum;wI++)
+	{
+		wNodeNum = pAlm->Ard.Ard97.wNum;
+		//异常节点数量按本地数组容量限制，与节点显示保持一致
+		if (wNodeNum > ArraySize(pAlm->Ard.Ard97.Data))
+			wNodeNum = ArraySize(pAlm->Ard.Ard97.Data);
+		wPages += 1 + (wNodeNum ? wNodeNum : 1);
+		pAlm = (TCsgAlm *)((uint8 *)pAlm + GetAlmSize(pAlm));
+	}
+	return wPages;
+}
+
+//ARD97显示
+void DispArd97(TCsgAlm *pAlm,int nPage)
+{
+TWin *pWin = GetActiveWin();
+TLcdAlarmInfo *pCfg = (TLcdAlarmInfo *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
+TTdInfo *pInfo;
+uint16 wNum,wI,wPages;
+int nInd = 0;
+TTime tTime;
+
+	//各页行数不同，清空ARD97上一页内容，避免显示残留
+	memset(pCfg->Buf,0,sizeof(pCfg->Buf));
+	if (nPage < 0)
+		return;
+	//逐条扣除页数，定位后nPage为记录内页号，wI为告警序号（从0开始）
+	for (wI=0;wI<AlmNum;wI++)
+	{
+		wPages = GetArd97Pages(pAlm,1);
+		if (nPage < wPages)
+			break;
+		nPage -= wPages;
+		pAlm = (TCsgAlm *)((uint8 *)pAlm + GetAlmSize(pAlm));
+	}
+	if (wI >= AlmNum)
+		return;
+	if (nPage == 0)
+	{
+		DF_sprintf(pCfg->Buf[nInd++],"告警序号: %d/%d",wI+1,AlmNum);
+		DF_sprintf(pCfg->Buf[nInd++],"告警编码: E20000%02X",pAlm->Head.byAlmNo);
+		DF_sprintf(pCfg->Buf[nInd++],"测量点号: %03d",pAlm->Head.wMPNo);
+		DF_sprintf(pCfg->Buf[nInd++],"分支装置停上电信息");
+		if (pAlm->Head.byStatus <= 1)
+			DF_sprintf(pCfg->Buf[nInd++],"告警状态: %s",szStat[pAlm->Head.byStatus]);
+		else
+			DF_sprintf(pCfg->Buf[nInd++],"告警状态: 无效");
+		Sec2Time(pAlm->Head.dwTime,&tTime);
+		DF_sprintf(pCfg->Buf[nInd++],"%04d-%02d-%02d %02d:%02d:%02d",tTime.wYear,tTime.Mon,tTime.Day,tTime.Hour,tTime.Min,tTime.Sec);
+		return;
+	}
+
+	wNum = pAlm->Ard.Ard97.wNum;
+	DF_sprintf(pCfg->Buf[nInd++],"节点数量: %d",wNum);
+	//与分页时的数量上限一致；异常数量保留原值显示，仅限制数组访问
+	if (wNum > ArraySize(pAlm->Ard.Ard97.Data))
+	{
+		wNum = ArraySize(pAlm->Ard.Ard97.Data);
+		DF_sprintf(pCfg->Buf[nInd++],"数量异常,仅显示%d个",wNum);
+	}
+	if (wNum == 0)
+	{
+		DF_sprintf(pCfg->Buf[nInd++],"无节点数据");
+		return;
+	}
+	if ((nPage < 1) || (nPage > wNum))
+		return;
+	//第0页显示基本信息，第1页对应节点数组下标0
+	pInfo = &pAlm->Ard.Ard97.Data[nPage-1];
+	DF_sprintf(pCfg->Buf[nInd++],"第 %d/%d 个节点",nPage,wNum);
+	//测量点号存储为DA编码，低字节为DA1、高字节为DA2
+	DF_sprintf(pCfg->Buf[nInd++],"测量点号: %03d",DA2Pn((uint8)pInfo->wMpNo,(uint8)(pInfo->wMpNo>>8)));
+	//地址按A6到A1显示，每字节补足两位，保留前导0
+	DF_sprintf(pCfg->Buf[nInd++],"通信地址:%02X%02X%02X%02X%02X%02X",
+		pInfo->addr[5],pInfo->addr[4],pInfo->addr[3],pInfo->addr[2],pInfo->addr[1],pInfo->addr[0]);
+	//节点时间为BCD编码，年份为两位年，与首页告警时间分别显示
+	DF_sprintf(pCfg->Buf[nInd++],"节点事件发生时间:");
+	DF_sprintf(pCfg->Buf[nInd++],"%04d-%02d-%02d %02d:%02d:%02d",
+		2000+Bcd2Bin(pInfo->byYear),Bcd2Bin(pInfo->byMon),Bcd2Bin(pInfo->byDay),
+		Bcd2Bin(pInfo->byHour),Bcd2Bin(pInfo->byMin),Bcd2Bin(pInfo->bySec));
+	//01H为停电、02H为上电，其他值显示原始编码
+	if (pInfo->type == 0x01)
+		DF_sprintf(pCfg->Buf[nInd++],"事件类型: 停电事件");
+	else if (pInfo->type == 0x02)
+		DF_sprintf(pCfg->Buf[nInd++],"事件类型: 上电事件");
+	else
+		DF_sprintf(pCfg->Buf[nInd++],"事件类型: 备用(%02XH)",pInfo->type);
 }
 
 uint8 getIndex(uint8 byType)

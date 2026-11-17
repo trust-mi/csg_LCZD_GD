@@ -174,4 +174,6 @@ typedef struct
 	uint8	tmpFlag;
 
 }TMDevice;
+
+uint32 module_CheckFrame(HPARA hBuf,uint32 dwLen,uint32 bufSize);
 #endif

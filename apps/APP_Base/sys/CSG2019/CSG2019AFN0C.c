@@ -19,6 +19,7 @@
 #ifdef FUNC_VPP
 #include "../../protocol/VPP645/VPP645.h"
 #endif // FUNC_VPP
+extern uint16 ykJumpStatus(uint8 type);
 extern BOOL getAreaDiscernSta(uint8 *pData);
 extern BOOL bGetNodePhaseInfo(uint16 wNo,uint8 *pData);
 extern BOOL bGetMPAreaSta(uint16 wNo,uint8 *pData);
@@ -1958,88 +1959,44 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 
 				if(bRc)
 				{
-					memset(byRxBuf,0xFF,sizeof(byRxBuf));
-					if (bDirectGetData(wMPNo,mpDI.DI,mpDI.byDINum,byRxBuf,NULL))
+#ifdef FUNC_LVTS
+					BOOL check = FALSE;
+
+					if (wMPNo >= 1600 && wMPNo <= 1611)
 					{
-						pRx = byRxBuf;
-						if (mpDI.byDINum == 1)
-						{
-							uint32 len = GetAttachSize();
-							dwCurDI = mpDI.DI[0];
-
-							AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
-							MoveNext(&shBaseUp,ATE_UNIT_ID,0);
-
-							if (HaveRate(dwCurDI))
-							{
-								*(uint8*)Data(&shBaseUp) = 0x04;
-								MoveNext( &shBaseUp, ATE_RATECNT, 0 );
-							}
-
-							memcpy(Data(&shBaseUp),pRx,len+GetAfn0CDISize(&shBaseUp,dwCurDI));
-							SetAttachSize(len);
-							MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
-						}
-						else
-						{
-							for (byI=0;byI<mpDI.byDINum;byI++)
-							{
-								byBlockLen = pRx[0];
-								memcpy(&dwRxDI,pRx+1,sizeof(dwRxDI));
-
-								if (byBlockLen < sizeof(uint32))
-								{
-									bRc = FALSE;
-									break;
-								}
-								if (dwRxDI != mpDI.DI[byI])
-								{
-									bRc = FALSE;
-									break;
-								}
-
-								dwCurDI = mpDI.DI[byI];
-								AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
-								MoveNext( &shBaseUp, ATE_UNIT_ID, 0 );
-
-								if (HaveRate(dwCurDI))
-								{
-									*(uint8*)Data(&shBaseUp) = 0x04;
-									MoveNext(&shBaseUp,ATE_RATECNT,0);
-								}
-
-								pData = pRx + 1 + sizeof(uint32);
-								memcpy(Data(&shBaseUp),pData,byBlockLen-sizeof(uint32));
-
-								pRx += (uint32)(byBlockLen+sizeof(uint8));
-								if ((uint8)(mpDI.byDINum-byI) > 1)
-									pRx += sizeof(uint8);							//跳过BB
-
-								MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
-							}
+						if(FzStatus.Fzmp_Regisvalid & (1 << (wMPNo - 1600)))//分支测量点被屏蔽
+						{//向业务APP请求数据
+							check =TRUE;
 						}
 					}
-					else if (mpDI.byDINum >= 2)
+					else if (wMPNo >= 1640 && wMPNo <= 1651)
+					{
+						if(FzStatus.Fzsensormp_Regisvalid & (1 << (wMPNo - 1640)))//分支感应模块测量点被屏蔽
+						{
+							check =TRUE;
+						}
+					}
+				
+					if(check == TRUE)
 					{
 						uint32 dwLen;
 						for (byI=0;byI<mpDI.byDINum;byI++)
 						{
 							dwCurDI = mpDI.DI[byI];
-							memset(byRxBuf,0xFF,sizeof(byRxBuf));
-							if (bDirectGetData(wMPNo,&dwCurDI,1,byRxBuf,NULL))
+							if(push_FzGetRealData(wMPNo,mpDI.DI[byI],2000) == TRUE)
 							{
-								pRx = byRxBuf;
+								pRx = FzDatas.databuff;
 								dwLen = GetAttachSize();
-
+								
 								AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
 								MoveNext(&shBaseUp,ATE_UNIT_ID,0);
-
+								
 								if (HaveRate(dwCurDI))
 								{
 									*(uint8*)Data(&shBaseUp) = 0x04;
 									MoveNext( &shBaseUp, ATE_RATECNT, 0 );
 								}
-
+								
 								memcpy(Data(&shBaseUp),pRx,dwLen+GetAfn0CDISize(&shBaseUp,dwCurDI));
 								SetAttachSize(dwLen);
 								MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
@@ -2058,18 +2015,147 @@ void DealAfn0C(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn)
 						}
 					}
 					else
+#endif
 					{
-						for (byI=0;byI<mpDI.byDINum;byI++)
+						memset(byRxBuf,0xFF,sizeof(byRxBuf));
+						bRc = bDirectGetData(wMPNo,mpDI.DI,mpDI.byDINum,byRxBuf,NULL);
+						if (bRc && (mpDI.byDINum > 1))
 						{
-							dwCurDI = mpDI.DI[byI];
-							AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
-							MoveNext(&shBaseUp,ATE_UNIT_ID,0);
-							if (HaveRate(dwCurDI))
+							uint16 wOffset = 0;
+
+							//组合抄读先校验再组上行帧，任一块异常则统一重新单个透传
+							for (byI=0;byI<mpDI.byDINum;byI++)
 							{
-								*(uint8*)Data(&shBaseUp) = 0x04;
-								MoveNext(&shBaseUp,ATE_RATECNT,0);
+								if (wOffset >= sizeof(byRxBuf))
+								{
+								    bRc = FALSE;
+								    break;
+								}
+								pRx = byRxBuf+wOffset;
+								byBlockLen = pRx[0];
+								if ((byBlockLen < sizeof(uint32)) || (wOffset+1+byBlockLen > sizeof(byRxBuf)))
+								{
+									bRc = FALSE;
+									break;
+								}
+								memcpy(&dwRxDI,pRx+1,sizeof(dwRxDI));
+								if (dwRxDI != mpDI.DI[byI])
+								{
+									bRc = FALSE;
+									break;
+								}
+								wOffset += byBlockLen+1;
+								if (byI+1 < mpDI.byDINum)
+								{
+									if ((wOffset >= sizeof(byRxBuf)) || (byRxBuf[wOffset] != 0xBB))
+									{
+										bRc = FALSE;
+										break;
+									}
+									wOffset++;
+								}
 							}
-							MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
+						}
+						if (bRc)
+						{
+							pRx = byRxBuf;
+							if (mpDI.byDINum == 1)
+							{
+								uint32 len = GetAttachSize();
+								dwCurDI = mpDI.DI[0];
+
+								AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
+								MoveNext(&shBaseUp,ATE_UNIT_ID,0);
+
+								if (HaveRate(dwCurDI))
+								{
+									*(uint8*)Data(&shBaseUp) = 0x04;
+									MoveNext( &shBaseUp, ATE_RATECNT, 0 );
+								}
+
+								memcpy(Data(&shBaseUp),pRx,len+GetAfn0CDISize(&shBaseUp,dwCurDI));
+								SetAttachSize(len);
+								MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
+							}
+							else
+							{
+								for (byI=0;byI<mpDI.byDINum;byI++)
+								{
+									byBlockLen = pRx[0];
+
+									dwCurDI = mpDI.DI[byI];
+									AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
+									MoveNext( &shBaseUp, ATE_UNIT_ID, 0 );
+
+									if (HaveRate(dwCurDI))
+									{
+										*(uint8*)Data(&shBaseUp) = 0x04;
+										MoveNext(&shBaseUp,ATE_RATECNT,0);
+									}
+
+									pData = pRx + 1 + sizeof(uint32);
+									memcpy(Data(&shBaseUp),pData,byBlockLen-sizeof(uint32));
+
+									pRx += (uint32)(byBlockLen+sizeof(uint8));
+									if ((uint8)(mpDI.byDINum-byI) > 1)
+										pRx += sizeof(uint8);							//跳过BB
+
+									MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
+								}
+							}
+						}
+						else if (mpDI.byDINum >= 2)
+						{
+							uint32 dwLen;
+							for (byI=0;byI<mpDI.byDINum;byI++)
+							{
+								dwCurDI = mpDI.DI[byI];
+								memset(byRxBuf,0xFF,sizeof(byRxBuf));
+								if (bDirectGetData(wMPNo,&dwCurDI,1,byRxBuf,NULL))
+								{
+									pRx = byRxBuf;
+									dwLen = GetAttachSize();
+
+									AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
+									MoveNext(&shBaseUp,ATE_UNIT_ID,0);
+
+									if (HaveRate(dwCurDI))
+									{
+										*(uint8*)Data(&shBaseUp) = 0x04;
+										MoveNext( &shBaseUp, ATE_RATECNT, 0 );
+									}
+
+									memcpy(Data(&shBaseUp),pRx,dwLen+GetAfn0CDISize(&shBaseUp,dwCurDI));
+									SetAttachSize(dwLen);
+									MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
+								}
+								else
+								{
+									AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
+									MoveNext(&shBaseUp,ATE_UNIT_ID,0);
+									if (HaveRate(dwCurDI))
+									{
+										*(uint8*)Data(&shBaseUp) = 0x04;
+										MoveNext(&shBaseUp,ATE_RATECNT,0);
+									}
+									MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
+								}
+							}
+						}
+						else
+						{
+							for (byI=0;byI<mpDI.byDINum;byI++)
+							{
+								dwCurDI = mpDI.DI[byI];
+								AddUnitID(pAfnBaseDwn,&shBaseUp,dwCurDI,wMPNo,GetAfn0CDISize(&shBaseUp,dwCurDI));
+								MoveNext(&shBaseUp,ATE_UNIT_ID,0);
+								if (HaveRate(dwCurDI))
+								{
+									*(uint8*)Data(&shBaseUp) = 0x04;
+									MoveNext(&shBaseUp,ATE_RATECNT,0);
+								}
+								MoveNext(&shBaseUp,AT_AFN_0C,dwCurDI);
+							}
 						}
 					}
 				}

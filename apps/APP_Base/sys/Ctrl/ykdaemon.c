@@ -952,7 +952,7 @@ static void _swDaemon(TfkDaemon *pfkDaemon)
 	int64 nPower = 0;
 	int64 nFixVal = 0;
 	DLONG nDD,nEKFixVal;
-	uint8 byI,byK,bySwNo,byPKType;
+	uint8 byI,byK,bySwNo,byPKType=0;
 	uint8 byMaskLC;
 
 	for(byI=0;byI<MAX_YK_NUM;byI++,p--)

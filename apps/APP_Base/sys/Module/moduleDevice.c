@@ -17,9 +17,9 @@
 #include "moduleDaemon.h"
 #include "moduleDevice.h"
 
-static uint32 module_SearchOneFrame(HPARA hBuf, uint32 dwLen,BOOL bFroce)
+//校验模组及路由共用帧格式，不依赖当前通信上下文
+uint32 module_CheckFrame(HPARA hBuf,uint32 dwLen,uint32 bufSize)
 {
-	TCommIO *pRx = GetRx();
 	uint8 *pBuf=(uint8 *)hBuf;
 	TFrame_Head *pHead=(TFrame_Head *)pBuf;
 	TFrame_Tail *pTail;
@@ -33,7 +33,7 @@ static uint32 module_SearchOneFrame(HPARA hBuf, uint32 dwLen,BOOL bFroce)
 		return FM_ERR | dwRc;
 	//检验帧长度是否合格
 	dwFmLen = pHead->len;
-	if(dwFmLen >= pRx->BufSize)
+	if(dwFmLen >= bufSize)
 		return FM_ERR | 1;
 	if(dwFmLen > dwLen)
 		return FM_LESS;
@@ -52,6 +52,11 @@ static uint32 module_SearchOneFrame(HPARA hBuf, uint32 dwLen,BOOL bFroce)
 		return FM_ERR | dwFmLen;
 	}
 	return FM_OK | dwFmLen;
+}
+
+static uint32 module_SearchOneFrame(HPARA hBuf,uint32 dwLen,BOOL bFroce)
+{
+	return module_CheckFrame(hBuf,dwLen,GetRx()->BufSize);
 }
 
 /*************************************************************

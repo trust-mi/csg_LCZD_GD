@@ -195,6 +195,7 @@ uint16 csg_mp_GetNumInPort(uint8 portno,uint8 *poutflag);
 uint32 csg_mp_getPortFlag(uint16 mpno);
 uint8 csg_mp_getPort(uint16 mpno);
 
+#ifdef FUNC_DATASHARE
 BOOL csg_mp_GetGuid(uint16 mpno,char *addr,char *guid);
 BOOL csg_mp_SetGuid(uint8 *addr,char *guid,uint8 len,BOOL isJC);
 BOOL csg_mp_GetStaGuid(uint16 mpno,char *addr,char *guid);
@@ -203,6 +204,7 @@ BOOL csg_mp_ClearPdFlag(uint16 mpno);
 uint8 csg_mp_GetDevSta(uint16 mpno);
 BOOL csg_mp_SetDevSta(uint16 mpno,uint8 online);
 uint32 csg_mp_GetPdDevOnline(HPARA hDev);
+#endif
 
 uint16 csg_mp_getDiffNcategory(uint16 start,uint8 ncategory);
 uint16 csg_mp_getDiffmp(uint16 start);

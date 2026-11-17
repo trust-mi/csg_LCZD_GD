@@ -11,28 +11,32 @@
 #include "app_base.h"
 #include "module.h"
 #include "lcd.h"
+static void OnHzBtnRead(HPARA hObj);
 static void OnHzBtnOk(HPARA hObj);
 static void OnHplcSet(HPARA hObj);
 static void OnPwBtnOk(HPARA hObj);
 static void OnPwHplc(HPARA hObj);
 static void OnPwHrf(HPARA hObj);
-static void OnPwSet(HPARA hObj);
+//static void OnPwSet(HPARA hObj);
 static void OnModuleFac(HPARA hObj);
 extern BOOL router_setParam(uint8 afn,uint32 dataId,uint8 *buf,uint8 len);
+extern BOOL router_readParam(uint8 afn,uint32 dataId,uint8 *buf,uint16 len);
 
 typedef struct _TLcdHzBtn{
 	TListCtrl plcHz;
+	char szReadMsg[40];		//弹窗缓冲区
 }TLcdHplcHz;
 
 static const WIN_STRUCT g_wsHplcFunc[] =
 {
 	{CT_STATIC, 0|PS_ROW_CENT,PS_WIN_CENT,0, "宽带载波频段", NULL, NULL, NULL, 0},
 
-	{CT_STATIC, 6|PS_ROW_CENT,0,0, "工作频段:", NULL, NULL, NULL, 0},
+	{CT_STATIC, 6|PS_ROW_CENT,0,0, "设置频段:", NULL, NULL, NULL, 0},
 	{CT_LISTCTRL,6,9,17, NULL,	NULL, OnHplcSet, NULL, 0},
 	
-	{CT_BTN_OK,	12,PS_WIN_LEFT|6,6, "设置", NULL, OnHzBtnOk, NULL, 0},
-	{CT_BTN_CANCEL,	12,PS_WIN_CENT|6,6, "取消",NULL, NULL, NULL, 0},
+	{CT_BTN,	12,PS_WIN_LEFT|2,6, "读取", NULL, OnHzBtnRead, NULL, 0},
+	{CT_BTN,	12,PS_WIN_CENT,6, "设置", NULL, OnHzBtnOk, NULL, 0},
+	{CT_BTN_CANCEL,	12,PS_WIN_RIGT|2,6, "返回",NULL, NULL, NULL, 0},
 };
 
 static void OnHplcSet(HPARA hObj)
@@ -47,6 +51,33 @@ static void OnHplcSet(HPARA hObj)
 	}
 }
 
+//仅在点击读取时查询路由，读取结果不改变待设置的频段
+static void OnHzBtnRead(HPARA hObj)
+{
+	TWin *pWin=GetActiveWin();
+	TLcdHplcHz *pLcdCfg=(TLcdHplcHz *)(((size_t)pWin->hWinVar)+ArraySize(g_wsHplcFunc)*sizeof(PARA_WIN_STRUCT));
+	uint8 hplcHz = 0xFF;
+	TListInfo info;
+
+	//同步等待路由应答，接口完成前不创建弹窗或切换窗口
+	if(!router_readParam(0x03,0xE8000390,&hplcHz,1))
+	{
+		MsgBox("读取结果","读取失败或超时!");
+		return;
+	}
+	if(hplcHz < 3)
+	{
+		memset(&info,0,sizeof(info));
+		info.nSelectID = hplcHz;
+		OnHplcSet((HPARA)&info);
+		DF_sprintf(pLcdCfg->szReadMsg,"频段%s",info.pszMsg);
+	}
+	else
+		DF_sprintf(pLcdCfg->szReadMsg,"无效频段: %02XH",hplcHz);
+	//需手动关闭弹窗
+	MsgBox("读取结果",pLcdCfg->szReadMsg);
+}
+
 static void OnHzBtnOk(HPARA hObj)
 {
 	TWin *pWin=GetActiveWin();
@@ -58,6 +89,8 @@ static void OnHzBtnOk(HPARA hObj)
 	{
 		MsgBoxAutoClose( "提示","修改失败!",2);	
 	}
+	else
+		MsgBoxAutoClose("提示","设置成功!",2);
 }
 
 void MenuHplcHzSet(HPARA hUser)
@@ -127,6 +160,7 @@ static void OnPwHplc(HPARA hObj)
 	{
 	case 0: p->pszMsg = "抬高功率";	break;
 	case 1: p->pszMsg = "恢复默认";	break;
+	case 2: p->pszMsg = "无效";	break;
 	}
 }
 
@@ -138,10 +172,11 @@ static void OnPwHrf(HPARA hObj)
 	{
 	case 0: p->pszMsg = "抬高功率";	break;
 	case 1: p->pszMsg = "恢复默认";	break;
+	case 2: p->pszMsg = "无效";	break;
 	}
 }
 
-static void OnPwSet(HPARA hObj)
+/*static void OnPwSet(HPARA hObj)
 {
 	TListInfo *p=(TListInfo *)hObj;
 	
@@ -150,7 +185,7 @@ static void OnPwSet(HPARA hObj)
 	case 0: p->pszMsg = "开启";	break;
 	case 1: p->pszMsg = "关闭";	break;
 	}
-}
+}*/
 
 static void OnModuleFac(HPARA hObj)
 {
@@ -196,8 +231,10 @@ static void OnPwBtnOk(HPARA hObj)
 				else
 					buf[13] = 0x80;
 			}
-			router_setParam(0xF0,0xE802F0DB,buf,14);
-			MsgBoxAutoClose( "提示","设置成功!",2);
+			if(router_setParam(0xF0,0xE802F0DB,buf,14))
+				MsgBoxAutoClose("提示","设置成功!",2);
+			else
+				MsgBoxAutoClose("提示","设置失败!",2);
 		}
 		else
 		{
@@ -236,10 +273,10 @@ void MenuCcoPwSet(HPARA hUser)
 	pWinPara[6].adwPara[1] = (size_t)&(pLcdCfg->fac);
 
 	pLcdCfg->hplc.nSelectID = 0;
-	pLcdCfg->hplc.nMaxNum = 2;
+	pLcdCfg->hplc.nMaxNum = 3;
 
 	pLcdCfg->hrf.nSelectID = 1;
-	pLcdCfg->hrf.nMaxNum = 2;
+	pLcdCfg->hrf.nMaxNum = 3;
 
 	pLcdCfg->fac.nSelectID = 0;
 	pLcdCfg->fac.nMaxNum = 2;
@@ -254,12 +291,10 @@ void MenuCcoPwSet(HPARA hUser)
 //路由复位
 static void OnCRBtnOk(HPARA hObj)
 {
-	uint8 buf[1] = {0x01};
-
-	if(router_setParam(0xF0,0xE8020101,buf,1))
-		MsgBoxAutoClose("提示","复位命令已发送!",2);
+	if(router_setParam(0x01,0xE8020101,NULL,0))
+		MsgBoxAutoClose("提示","设置成功!",2);
 	else
-		MsgBoxAutoClose("提示","复位命令发送失败!",2);
+		MsgBoxAutoClose("提示","设置失败!",2);
 }
 
 void MenuCCOReboot(HPARA hUser)

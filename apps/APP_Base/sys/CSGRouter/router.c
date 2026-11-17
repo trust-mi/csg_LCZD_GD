@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////////
 #include "app_base.h"
 #include "router.h"
+#include "../Module/moduleDevice.h"
 #include "Sdnlink.h"
 #include "Smeter.h"
 #include "SdataCenter.h"
@@ -800,15 +801,71 @@ static BOOL _router_e8020209_stop_task(void)
 }
 
 BOOL router_setParam(uint8 afn,uint32 dataId,uint8 *buf,uint8 len)
-{
-	uint16 frame_len = 0;
+{//设置路由参数，收到确认应答才返回成功
+	uint16 frame_len = 0,rx_len = 0;
 	uint8 frame_buff[256] = {0};
+	uint8 rx_buff[256] = {0};
+	uint8 *pFrame;
 	CLL_PROXYFRAME_T proxy;
-	
+	CLL_PROXYFRAME_RESP_T *pResp = (CLL_PROXYFRAME_RESP_T *)rx_buff;
+	TRxFm_Head_CSG *pHead;
+	TRxFm_Data_CSG *pData;
+
 	frame_len = MakeRouterFrame(afn,dataId,buf,len,NULL,NULL,frame_buff);
 	SET_CLL_ProxyFrame_T(&proxy,0,0x1F,3,frame_len,frame_buff);
 	SET_CLL_AddPortParam_T(&proxy,9600,8,'E',1,500,3000);
-	return cllMeter_ProxyFrame(&proxy,NULL,NULL,0);
+	if(!cllMeter_ProxyFrame(&proxy,rx_buff,&rx_len,sizeof(rx_buff)))
+		return FALSE;
+
+	pFrame = pResp->databuff;
+	frame_len = pResp->datalen;
+	if((module_CheckFrame(pFrame,frame_len,sizeof(rx_buff)-(uint16)(pFrame-rx_buff)+1)&FM_SHIELD) != FM_OK)
+		return FALSE;
+	pHead = (TRxFm_Head_CSG *)pFrame;
+	pData = (TRxFm_Data_CSG *)(pHead+1);
+	if(pHead->byCtrl&BIT5)
+		pData = (TRxFm_Data_CSG *)((uint8 *)pData+sizeof(Data_Addr_CSG));
+
+	return pData->byAFN == AFN00 && pData->dwDI == 0xE8010001;
+}
+
+BOOL router_readParam(uint8 afn,uint32 dataId,uint8 *buf,uint16 len)
+{//读取路由参数
+	uint8 frame_buff[32] = {0};
+	uint8 rx_buff[256] = {0};
+	uint8 *pFrame;
+	uint16 frame_len = 0,rx_len = 0,data_len;
+	CLL_PROXYFRAME_T proxy;
+	CLL_PROXYFRAME_RESP_T *pResp = (CLL_PROXYFRAME_RESP_T *)rx_buff;
+	TRxFm_Head_CSG *pHead;
+	TRxFm_Data_CSG *pData;
+
+	//透传方式组帧读取路由参数
+	frame_len = MakeRouterFrame(afn,dataId,NULL,0,NULL,NULL,frame_buff);
+	SET_CLL_ProxyFrame_T(&proxy,0,0x1F,3,frame_len,frame_buff);
+	SET_CLL_AddPortParam_T(&proxy,9600,8,'E',1,500,3000);
+	if(!cllMeter_ProxyFrame(&proxy,rx_buff,&rx_len,sizeof(rx_buff)))
+		return FALSE;
+
+	//判断帧格式
+	frame_len = pResp->datalen;
+	pFrame = pResp->databuff;
+	if((module_CheckFrame(pFrame,frame_len,sizeof(rx_buff)-(uint16)(pFrame-rx_buff)+1)&FM_SHIELD) != FM_OK)
+		return FALSE;
+	pHead = (TRxFm_Head_CSG *)pFrame;
+	frame_len = pHead->wLen;
+
+	pData = (TRxFm_Data_CSG *)(pHead+1);
+	if(pHead->byCtrl&BIT5)
+    	pData = (TRxFm_Data_CSG *)((uint8 *)pData+sizeof(Data_Addr_CSG));
+	//计算数据长度
+	if((pData->byAFN != afn)||(pData->dwDI != dataId))
+		return FALSE;
+	data_len = frame_len-(uint16)((uint8 *)(pData+1)-pFrame)-sizeof(TRxFm_Tail_CSG);
+	if(data_len < len)
+		return FALSE;
+	memcpy(buf,(uint8 *)(pData+1),len);
+	return TRUE;
 }
 
 BOOL cco_loaddata_enable(void)

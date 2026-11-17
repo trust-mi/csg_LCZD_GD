@@ -234,12 +234,10 @@ TListInfo *p=(TListInfo *)hObj;
 	case 10: p->pszMsg = "基站";		break;
 	case 11: p->pszMsg = "协议转换单元"; break;
 	case 12: p->pszMsg = "分支数据监测单元";  break;
-#ifdef FUNC_VPP
 	case 13: p->pszMsg = "负荷类日前响应型";  break;
 	case 14: p->pszMsg = "负荷类小时响应型";  break;
 	case 15: p->pszMsg = "负荷类直控型";  break;
 	case 16: p->pszMsg = "发电类";  break;
-#endif
 	case 17: p->pszMsg = "分支监测模块";  break;
 	case 18: p->pszMsg = "分支电压感应模块";  break;
 	case 19: p->pszMsg = "光伏协议转换器";    break;
@@ -387,11 +385,9 @@ TListInfo *p=(TListInfo *)hObj;
 	{
 	case 0: p->pszMsg = "用户表";		break;
 	case 1: p->pszMsg = "总表";			break;
-#ifdef FUNC_VPP
 	case 2: p->pszMsg = "参加需求响应";	break;
 	case 3: p->pszMsg = "参与电能量";	break;
 	case 4: p->pszMsg = "参与辅助服务";	break;
-#endif
 	default: p->pszMsg = " ";			break;
 	}
 }

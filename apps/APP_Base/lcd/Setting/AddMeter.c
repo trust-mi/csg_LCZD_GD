@@ -195,11 +195,7 @@ PARA_WIN_STRUCT *pWinPara;
 	pLcdCfg->lsMPProp.nMaxNum = 16;	
 
 	pLcdCfg->lsMPType.nSelectID = 0;
-#ifdef FUNC_VPP
 	pLcdCfg->lsMPType.nMaxNum = 21;
-#else
-	pLcdCfg->lsMPType.nMaxNum = 14;
-#endif
 
 	pLcdCfg->lsPorts.nSelectID = 0;
 	pLcdCfg->lsPorts.nMaxNum = 14;
@@ -217,11 +213,7 @@ PARA_WIN_STRUCT *pWinPara;
 	pLcdCfg->lsData.nMaxNum = 4;
 
 	pLcdCfg->lsMaster.nSelectID = 0;
-#ifdef FUNC_VPP
 	pLcdCfg->lsMaster.nMaxNum = 5;
-#else
-	pLcdCfg->lsMaster.nMaxNum = 2;
-#endif
 
 	pLcdCfg->lsVIP.nSelectID = 0;
 	pLcdCfg->lsVIP.nMaxNum = 4;
@@ -328,7 +320,6 @@ uint8 addr[6] = {0};
 			pLcdCfg->lsMPType.nSelectID = 11;
 		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x14)) //分支数据监测单元
 			pLcdCfg->lsMPType.nSelectID = 12;
-#ifdef FUNC_VPP
 		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x30)) //负荷类日前响应型
 			pLcdCfg->lsMPType.nSelectID = 13;
 		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x31)) //负荷类小时响应型
@@ -337,7 +328,6 @@ uint8 addr[6] = {0};
 			pLcdCfg->lsMPType.nSelectID = 15;
 		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x33)) //发电类
 			pLcdCfg->lsMPType.nSelectID = 16;
-#endif
 		else if(p_mp->cfg.basic.ntype == 0x09) //分支监测模块
 			pLcdCfg->lsMPType.nSelectID = 17;
 		else if(p_mp->cfg.basic.ntype == Bin2Bcd(0x13)) //分支电压感应模块
@@ -536,7 +526,6 @@ uint8 Addr[12],len;
 		mpcfg.cfg.basic.ntype = Bin2Bcd(0x31);
 	else if(pLcdCfg->lsMPType.nSelectID == 12) //分支数据监测单元
 		mpcfg.cfg.basic.ntype = Bin2Bcd(0x14);
-#ifdef FUNC_VPP
 	else if(pLcdCfg->lsMPType.nSelectID == 13) //负荷类日前响应型
 		mpcfg.cfg.basic.ntype = Bin2Bcd(0x30);
 	else if(pLcdCfg->lsMPType.nSelectID == 14) //负荷类小时响应型
@@ -545,7 +534,6 @@ uint8 Addr[12],len;
 		mpcfg.cfg.basic.ntype = Bin2Bcd(0x32);
 	else if(pLcdCfg->lsMPType.nSelectID == 16) //发电类
 		mpcfg.cfg.basic.ntype = Bin2Bcd(0x33);
-#endif
 	else if(pLcdCfg->lsMPType.nSelectID == 17) //分支监测模块
 		mpcfg.cfg.basic.ntype = 0x09;
 	else if(pLcdCfg->lsMPType.nSelectID == 18) //分支电压感应模块

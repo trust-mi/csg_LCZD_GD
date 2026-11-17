@@ -350,21 +350,18 @@ TTime Time;
 	}
 	dwUpBaseTime     = Time2Min(&Time);			//上报基准时间
 
-	csgUpTimeCalcInit(&UpCalc,byUpUnit,wUpInterval,byCjUnit,wCjInterval,dwUpBaseTime);
+	UpCalc.byUpUnit = byUpUnit;
+	UpCalc.byCjUnit = byCjUnit;
+	UpCalc.dwUpBaseMin = dwUpBaseTime;
+	UpCalc.dwUpIntervalMin = csgPeriodToMinutes(byUpUnit,wUpInterval);
+	UpCalc.dwCjIntervalMin = csgPeriodToMinutes(byCjUnit,wCjInterval);
+	UpCalc.bySampleRatio = bySampleRatio;
 	dwInterval   = UpCalc.dwUpIntervalMin;
 	dwCjInterval = UpCalc.dwCjIntervalMin;
 
 	if((dwCjInterval > 0) && (byUpUnit <= 2) && ((dwInterval / dwCjInterval) > 1))
-	{
-		uint16 wPointNum = (uint16)(dwInterval / dwCjInterval);//上报数据点数
-		uint32 dwWindowEnd, dwUpTime;
-		uint16 wDecimatedNum;
-		uint8  byRatio;
-
-		byRatio = (bySampleRatio > 0) ? bySampleRatio : 1;	//抽取倍率
-		wDecimatedNum = (wPointNum + byRatio - 1) / byRatio;
-		if(wDecimatedNum > wPointNum)
-			wDecimatedNum = wPointNum;
+	{//多点采集
+		uint32 dwWindowStart, dwWindowEnd, dwUpTime;
 
 		taskCSGReadUpTime(byTaskNo, byTaskType, &dwUpTime);
 		dwUpTime /= 60;
@@ -373,11 +370,10 @@ TTime Time;
 		if((uint32)(dwNowMin - dwUpTime) > dwInterval)
 			dwUpTime = dwNowMin - dwInterval;
 		dwUpTime = csgTimeAlignDown(dwUpTime,dwUpBaseTime,dwInterval);
-		//计算上报时间窗口的结束时间，确保数据点在上报周期内，去掉秒偏移
-		dwWindowEnd = csgTimeAlignDown(dwUpTime+dwInterval, dwUpBaseTime-dwUpBaseTime%60, dwInterval);
-
-		Min2Time(dwWindowEnd - (wDecimatedNum - 1) * dwCjInterval * byRatio, pSTime);
-		Min2Time(dwWindowEnd + 1, pETime);
+		if(!csgUpTimeReportWindow(dwUpTime+dwInterval,&UpCalc,&dwWindowStart,&dwWindowEnd))
+			return;
+		Min2Time(dwWindowStart, pSTime);
+		Min2Time(dwWindowEnd, pETime);
 		Min2Time((uint32)(dwUpTime + dwInterval), pUpTime);
 		return;
 	}

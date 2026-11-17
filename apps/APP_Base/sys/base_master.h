@@ -205,6 +205,7 @@ typedef struct _TTKBODY{
 	uint8   tk_recj_flag;   //补抄标识
 	uint8   tk_allow_preemp; //0-不允许抢占 1-允许抢占
 	uint8   tk_vip_flag;     //VIP任务标志
+    uint8 tk_curve_window; //普通多点任务转补采时仍按任务配置采完整窗口
 	uint32  tk_vip_ack_time; //VIP任务自调整时间（分）
 	uint8   tk_cj_type;      //采集类型（与6015、6017定义一致）
 	uint8   tk_dt_type;      //数据类型

@@ -416,7 +416,7 @@ BOOL db_GetAlarmDataByTime(uint16 wMPNo,TTime *pSTime,TTime *pETime,uint32 datai
 BOOL db_GetEventDataByTime(uint16 wMPNo,TTime *pSTime,TTime *pETime,uint32 dataid,uint8 *pBuf,uint16 wLen);
 BOOL db_GetEventDataByNo(uint16 wMPNo, uint32 No_from, uint32 No_to, uint32 dataid, uint8 *pBuf, uint16 wLen, uint32 No);
 
-void db_WriteRecordData(uint16 mpno,uint32 dataid,uint32 frztime,uint8 *pBuf,uint16 wlen);
+BOOL db_WriteRecordData(uint16 mpno,uint32 dataid,uint32 frztime,uint8 *pBuf,uint16 wlen);
 int db_WriteNormalData(uint16 mpno,uint8 afn,uint32 dataid,uint8 *pBuf,uint16 wlen);
 BOOL db_ReadNormalData(uint16 mpno,uint8 afn,uint32 dataid,uint8 *pBuf,uint16 wlen);
 BOOL JC_ProxyTrans(uint8 *pTxBuf,uint16 txLen,uint8 *pRxBuf,uint16 *rxLen);

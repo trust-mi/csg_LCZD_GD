@@ -21,7 +21,7 @@ extern uint16 sys_afn04_GetDataIdSize(uint32 dataid);
 extern BOOL GetSysSignal(uint8 *pData);
 extern BOOL bGetMPAreaSta(uint16 wNo,uint8 *pData);
 extern BOOL bGetMPAreaBelone(uint16 wNo,uint8 *pData);
-extern void saveCurveStatus(uint16 mpno,uint32 dataId,uint32 savetime,BOOL bResult);
+extern void saveCurveStatus(uint16 taskno,uint16 mpno,uint32 dataId,uint32 savetime,BOOL bResult);
 
 const TSize_dataset  csg_afnd_size_dataset[]={
     //C.3、测量点历史日数据
@@ -2363,7 +2363,7 @@ uint16 csg_structdata_2_gybuf(uint8 datatype,uint8 dataindex,uint8 signbit,HPARA
  //          : [IN]pTQuery - 查询时间
  //          : [OUT]pDaata - 数据区
 ///////////////////////////////////////////////////////////////
-static BOOL GetFrzData(char cType,uint8 datatype,uint16 dataLen,uint16 wMPNo,uint32 dwPoint,TTime *pTQuery,uint8 *pData)
+static BOOL GetFrzData(char cType,uint8 datatype,uint16 dataLen,uint16 wMPNo,uint32 dwPoint,TTime *pTQuery,uint8 *pData,uint16 wReportTask)
 {
 	BOOL bRc=FALSE;
 	uint32 dwID;
@@ -2447,6 +2447,10 @@ static BOOL GetFrzData(char cType,uint8 datatype,uint16 dataLen,uint16 wMPNo,uin
 		}
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		bRc = mpReadCurvData(wMPNo,datatype,pTQuery,dwID,(HPARA)&uDataSet);
+#ifdef FUNC_CURVE_REPORT
+		if(wReportTask)
+			saveCurveStatus(wReportTask,wMPNo,dwPoint,Time2Min(pTQuery),bRc);
+#endif
 		csg_structdata_2_gybuf(datatype,idindex,bsign,(HPARA)&uDataSet,pData);
 	}
 	if(cType == 'q')//负荷曲线
@@ -2454,7 +2458,8 @@ static BOOL GetFrzData(char cType,uint8 datatype,uint16 dataLen,uint16 wMPNo,uin
 		memset((uint8*)&uDataSet,0,sizeof(uDataSet));
 		bRc = mpReadCurvData(wMPNo,datatype,pTQuery,dwID,(HPARA)&uDataSet);
 #ifdef FUNC_CURVE_REPORT
-		saveCurveStatus(wMPNo,dwID,Time2Min(pTQuery),bRc);
+		if(wReportTask)
+			saveCurveStatus(wReportTask,wMPNo,dwPoint,Time2Min(pTQuery),bRc);
 #endif
 		csg_structdata_2_gybuf(datatype,idindex,bsign,(HPARA)&uDataSet,pData);
 		return TRUE;//读不到要求回复FF
@@ -2602,7 +2607,7 @@ BOOL LoopGetDataByTime(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn,TCSG_DATA_SHELL_BAS
 						byClass = BIT0;
 					else if(sds.frz_type == 'M')
 						byClass = BIT1;
-					bRc	= GetFrzData(sds.frz_type,sds.data_type,sds.data_size,pLoopInfo->pnArray[wPn],dwCurDI,&tQuery,Data(pShBaseUp));
+					bRc	= GetFrzData(sds.frz_type,sds.data_type,sds.data_size,pLoopInfo->pnArray[wPn],dwCurDI,&tQuery,Data(pShBaseUp),0);
 				}
 				MoveNext( pShBaseUp, AT_AFN_0D, dwCurDI );//上行帧滚动
 				if(!bRc)
@@ -2637,7 +2642,7 @@ BOOL LoopGetDataByTime(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn,TCSG_DATA_SHELL_BAS
 	return TRUE;
 }
 
-BOOL GetTaskData(uint16 wPn,uint32 dwDI,TTime *pTime,TCSG_DATA_SHELL_BASE *pShBaseUp)
+static BOOL _GetTaskData(uint16 wReportTask,uint16 wPn,uint32 dwDI,TTime *pTime,TCSG_DATA_SHELL_BASE *pShBaseUp)
 {
 BOOL bRc;
 uint8 *pData = NULL;
@@ -2665,11 +2670,22 @@ TSize_dataset sds;
 		bRc = sys_afn0d_GetDataIdInfo(dwDI,&sds);
 		if(bRc)
 		{
-			bRc	= GetFrzData(sds.frz_type,sds.data_type,sds.data_size,wPn,dwDI,pTime,pData);
+			bRc	= GetFrzData(sds.frz_type,sds.data_type,sds.data_size,wPn,dwDI,pTime,pData,wReportTask);
 		}
 	}
 	MoveNext(pShBaseUp,AT_AFN_0D,dwDI);
 	return bRc;
+}
+
+/* 普通查询和补报取数不修改正常上报的失败记录。 */
+BOOL GetTaskData(uint16 wPn,uint32 dwDI,TTime *pTime,TCSG_DATA_SHELL_BASE *pShBaseUp)
+{
+	return _GetTaskData(0,wPn,dwDI,pTime,pShBaseUp);
+}
+
+BOOL GetTaskReportData(uint16 wTaskNo,uint16 wPn,uint32 dwDI,TTime *pTime,TCSG_DATA_SHELL_BASE *pShBaseUp)
+{
+	return _GetTaskData(wTaskNo,wPn,dwDI,pTime,pShBaseUp);
 }
 
 void mpReadAreaResult(uint32 dwDI,uint8 byFrameNo,TCSG_DATA_SHELL_BASE *pShBaseUp)

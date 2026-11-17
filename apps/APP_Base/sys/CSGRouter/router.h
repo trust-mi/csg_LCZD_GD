@@ -134,6 +134,8 @@ BOOL IsMinuteDataInCache(uint16 mpno,uint32 frztime,uint32 dataId);
 uint16 _GetMinuteNumofFrztime(uint32 frztime);
 //
 void RouterDaemon(void);
+//读取路由定长参数，校验完整应答后返回len字节参数内容
+BOOL router_readParam(uint8 afn,uint32 dataId,uint8 *buf,uint16 len);
 BOOL ondeal_CSGRouterCtrl(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len);
 //负荷曲线采集
 BOOL cco_loaddata_enable(void);

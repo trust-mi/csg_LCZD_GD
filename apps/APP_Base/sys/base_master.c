@@ -22,7 +22,8 @@
 
 #define	M_MAX_TXDFM_SIZE		512
 #define	M_MAX_RXDFM_SIZE		2048	//(抄表规约中兰吉尔需要的接收空间大)
-extern BOOL M645_IsCurvePointValid(uint16,uint32,uint32);
+extern BOOL M645_IsCurveCheckSupported(uint32 originalId);
+extern void M645_CheckCurveRange(uint16 mpno,const uint32 *originalIds,uint8 num,const TCurveCheckRange *range,uint8 *valid);
 extern int32 acquire_BroadCasts_user(uint32 user_critical);
 extern uint8 Tx_M645_07_Read(BOOL bAddPrefix,uint32 dwDI,uint8 *pData,uint8 byDataLen,uint8 *pAddr,uint8 *pOutBuf);
 extern CSG_METER_T *pGetMeter(uint16 mNo);
@@ -36,6 +37,7 @@ extern uint16 sys_afn0c_GetDataIdIndex(uint32 dataid);
 extern BOOL SwitchToTask(uint16 taskno,uint32 dwTkTime,TCSGXTaskCfg *pCfg,uint8 *pReal2Frz);
 extern void InitCSGTaskCtrl(void);
 extern uint32 Search645_07Frame(uint8 byDirect,BOOL bForce,HPARA hBuf,uint32 dwLen,uint32 *pdwOffset);
+extern uint32 protocol_CsgId2Dlt645Id(uint32 dwID, TRANS_DIR td);
 #ifdef PEE_DEEP_APP
 void ondeal_plug_event(uint16 datalen,uint8 *pBuf);
 #endif
@@ -46,6 +48,7 @@ extern FZSta FzStatus;
 
 static TTASKSCHED* pGetTaskSched(uint8 byType);
 static BOOL GetReadyTaskInfo(TMaster *pMaster);
+BOOL _GetTaskQueueIndex(TTASKSCHED *pSched,uint16 wTaskNo,uint32 dwTaskTime,uint16 *pIndex);
 static BOOL _addr2Channel2(TMaster *pMaster,TSA *psa,uint8 *pbyChannelNo);
 uint16 GetTaskId(TMaster *pMaster);
 
@@ -166,6 +169,7 @@ uint16 ptno = pPort->wPortNo;
 
 	if(i >= TASK_MAX_RETRY_NUM)
 	{
+        memset(&pTaskQ->task_cycle[min_index],0,sizeof(pTaskQ->task_cycle[min_index]));
 		pTaskQ->task_cycle[min_index].frztime = dwTaskTime;
 		pTaskQ->task_cycle[min_index].status[ptno] = byStatus;
 		pTaskQ->task_cycle[min_index].cjtime[ptno] = dwCJTime;
@@ -450,7 +454,7 @@ void ClearTaskRunInfo(void)
 ///////////////////////////////////////////////////////////////
 BOOL Is_Important_DI(uint32 indata,uint32 *poutdata,uint8 *poutbit)
 {
-    T_IMPORTANT_DI imp_dataset[] = {
+    static const T_IMPORTANT_DI imp_dataset[] = {
 		//------------645协议----------------------------
 		{2,0x0001FF00,0},  /* 正向有功 */
 		{2,0x0002FF00,1},  /* 反向有功 */
@@ -1022,7 +1026,6 @@ static void _MasterRxMonitor(void)
 	{
 		_Master_RxMonitor2(FALSE);
 	}
-
 }
 #endif
 
@@ -1032,6 +1035,141 @@ void Tx_Search_645(TCommIO *pTx,uint8 *pAddr,BOOL bDlt645_2007)
 	pTx->WritePtr	= Tx_M645_07_Read(TRUE,0x00010000,NULL,0,pAddr,pTx->Buf);
 }
 
+/* 按原有规则检查本地电表数据是否有效，不修改任务采集标志。
+ * 曲线数据由调用方另行按时间范围检查完整性。 */
+static BOOL _HasLegacyMeterData(uint16 wMPNo,uint32 dwTaskTime,uint8 byDiNum,
+                               uint32 *pDiArry,BOOL bReal2Frz)
+{
+    DBC_READDATA_T dbRds[DBC_MAX_READ_NUM] = {0};
+    DBC_READRECORDBEGIN_T dbRec;
+    BOOL bHisData;
+    uint32 dataid;
+    uint8 i,szBuf[2048] = {0},readnum = 0,iRc;
+    uint16 len;
+
+    if(!byDiNum || !pDiArry || !pGetMeter(wMPNo))
+        return FALSE;
+	dataid = sys_afn0c_GetDataIdIndex(pDiArry[0]);
+	bHisData = (dataid == 0xFFFF) ? TRUE : FALSE;
+	if( !bHisData && bReal2Frz)
+	{//1、实时转存按照冻结数据判断
+		bHisData = TRUE;
+	}
+	if( !bHisData )
+	{//2.1、实时数据
+		for(i=0; i<byDiNum; i++)
+		{
+			if(Is_Important_DI(pDiArry[i],&dataid,NULL))
+			{
+				SET_DBC_ReadData_T(&dbRds[readnum],wMPNo,0x0C,dataid);
+				if(++readnum >= DBC_MAX_READ_NUM)
+					break;
+			}
+		}
+		if(readnum == 0) /* 如果没有重要数据标识,以采集方案的第一个数据为准 */
+		{
+			SET_DBC_ReadData_T(&dbRds[readnum],wMPNo,0x0C,pDiArry[0]);
+			readnum++;
+		}
+
+		if(dataCenter_mult_ReadNormalData(&dbRds[0],readnum,szBuf,sizeof(szBuf)))
+		{
+			DBC_READDATA_RESP_T *presp = (DBC_READDATA_RESP_T *)szBuf;
+			DBC_NORMDATA_RESP_T *pNormal = (DBC_NORMDATA_RESP_T *)&presp->dataitem;
+			if(presp->arrynum == readnum)
+			{
+				for(i=0; i<readnum; i++)
+				{
+					if(pNormal->datalen == 0)
+						break;
+					if((pNormal->datalen == 1) && (pNormal->databuf[0] == dt_null))
+						break;
+					else if((pNormal->databuf[0]==dt_array) || (pNormal->databuf[0]==dt_structure))
+					{
+						if(bIsNullBuf(&pNormal->databuf[2],(uint32)pNormal->databuf[1]))
+							break;
+					}
+					if((uint32)(pNormal->createdtime-8*60*60) < dwTaskTime*60) //非本周期数据
+						break;
+					if((uint32)(pNormal->createdtime-8*60*60) >= (dwTaskTime+180)*60) //非本周期数据
+						break;
+					pNormal = (DBC_NORMDATA_RESP_T *)((uint8*)pNormal + sizeof(DBC_NORMDATA_RESP_T) + pNormal->datalen - 1);
+				}
+				if(i >= readnum)
+				{//collection successful
+					return TRUE;
+				}
+			}
+		}
+	}
+        else
+	{//2.2、历史数据
+		dbRec.idnum = 0;
+		for(i=0; i<byDiNum; i++)
+		{
+			if(Is_Important_DI(pDiArry[i],&dataid,NULL))
+			{
+				if(dbRec.idnum == 0)
+					SET_DBC_ReadRecord_T(&dbRec,wMPNo,0x0D,2,dwTaskTime*60,dwTaskTime*60+60,0,dataid);
+				else
+					SET_DBC_ReadRecord_ID_T(&dbRec,dataid);
+				if(dbRec.idnum >= DBC_MAX_RECORD_ID_NUM)
+					break;
+			}
+		}
+		if(dbRec.idnum == 0)
+		{
+			uint32 dwQueryId = pDiArry[0];
+
+			if((pDiArry[0]==0x06E80102)||(pDiArry[0] == 0xE0000367))
+				dwQueryId=0x06E80101;
+			else if (pDiArry[0] == 0x06E80002)
+				dwQueryId = 0x06E80001;
+			else if (pDiArry[0] == 0xE000036F)
+				dwQueryId = 0x05E80001;
+			else
+				dwQueryId = pDiArry[0];
+			SET_DBC_ReadRecord_T(&dbRec, wMPNo, 0x0D, 2, dwTaskTime * 60, dwTaskTime * 60 + 60, 0, dwQueryId);
+		}
+		len = sizeof(szBuf);
+		iRc = dataCenter_ReadRecordBegin(&dbRec,szBuf,&len);
+		if((iRc == DBC_ERR_SUCCESS)||(iRc == DBC_ERR_BREAK))
+		{
+			DBC_READRECORDBEGIN_RESP_T *pRecord = (DBC_READRECORDBEGIN_RESP_T *)szBuf;
+			DBC_RECORD_RESP_T *pItem = &pRecord->dataitem;
+			CSG_METER_T *p_mp = pGetMeter(wMPNo);
+
+			if(pRecord->dbhandle[0])
+			{
+				if(pRecord->arrynum == dbRec.idnum)
+				{
+					for(i=0; i<pRecord->arrynum; i++)
+					{
+						if(pItem->datalen == 0)
+							break;
+						if((pItem->datalen == 1) && (pItem->databuf[0] == dt_null))
+							break;
+						else if((pItem->databuf[0]==dt_array) || (pItem->databuf[0]==dt_structure))
+						{
+							if(bIsNullBuf(&pItem->databuf[2],(uint32)pItem->databuf[1]))
+								break;
+						}
+						if(memcmp(pItem->crcaux,p_mp->cfg.basic.addr.szaddr,6) != 0)
+							break;
+						pItem = (DBC_RECORD_RESP_T *)((uint8*)((pItem->datalen) ? (&pItem->databuf + pItem->datalen) : (&pItem->databuf + 1)));
+					}
+					if(i >= pRecord->arrynum)
+					{//collection successful
+						dataCenter_ReadRecordEnd((char*)pRecord->dbhandle,szBuf,sizeof(szBuf));
+						return TRUE;
+					}
+				}
+				dataCenter_ReadRecordEnd((char*)pRecord->dbhandle,szBuf,sizeof(szBuf));
+			}
+		}
+	}
+    return FALSE;
+}
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : _IsMeterCjOK
 //	函数功能 : 判断测量点是否采集成功
@@ -1044,242 +1182,213 @@ void Tx_Search_645(TCommIO *pTx,uint8 *pAddr,BOOL bDlt645_2007)
 //           : [OUT]pOutNum - 已采集成功的数据项数量
 //           : [OUT]pOutId -已采集成功的数据项
 ///////////////////////////////////////////////////////////////
-BOOL _IsMeterCjOK(uint16 wMPNo,uint16 wTaskNo,uint32 dwTaskTime,uint8 byDiNum,uint32 *pDiArry,BOOL bReal2Frz,uint8 *pOutNum,uint32 *pOutId)
+BOOL _IsMeterCjOK(uint16 mpNo,uint16 taskNo,uint32 taskTime,uint8 diCount,uint32 *ids,BOOL real2Frz,uint8 *succNum,uint32 *succIds)
 {
-TBaseTaskRunInfo *pRunInfo=pGetBaseTaskRunInfo(wTaskNo,dwTaskTime);
-DBC_READDATA_T dbRds[DBC_MAX_READ_NUM]={0};
-DBC_READRECORDBEGIN_T dbRec;
-BOOL bHisData = FALSE;
-uint32 dataid = 0;
-uint8 i,szBuf[2048]={0};
-uint8 readnum = 0;
-uint8 bitindex= 0;
-uint16 len;
-uint8 iRc;
+    TBaseTaskRunInfo *run = pGetBaseTaskRunInfo(taskNo,taskTime);
+    uint8 i,bitIndex,count = 0;
+    uint8 meterBit = (uint8)(1 << (mpNo & 7));
 
-	CHECKPTR(pRunInfo,FALSE);
-    if(pRunInfo->collect_mp_flags[wMPNo>>3] & (1<<(wMPNo&0x07)))
-	{
-		if((pRunInfo->failure_mp_flags[wMPNo>>3] & (1<<(wMPNo&0x07))) == 0)
-			return TRUE;
-	}
-	else
-	{
-		dataid = sys_afn0c_GetDataIdIndex(pDiArry[0]);
-		/* 任务结束时刻有记录，并不能证明整个 CCO 时间窗口的数据完整。 */
-		for(i=0; i<byDiNum; i++)
-		{
-		    if(HIWORD(pDiArry[i]) == 0x0612)
-		    {
-		        if(pOutNum)
-		            *pOutNum = 0;
-		        return FALSE;
-		    }
-		}
-		bHisData = (dataid == 0xFFFF) ? TRUE : FALSE;
-		if( !bHisData && bReal2Frz)
-		{//1、实时转存按照冻结数据判断
-			bHisData = TRUE;
-		}
-		if( !bHisData )
-		{//2.1、实时数据
-			for(i=0; i<byDiNum; i++)
-			{
-				if(Is_Important_DI(pDiArry[i],&dataid,NULL))
-				{
-					SET_DBC_ReadData_T(&dbRds[readnum],wMPNo,0x0C,dataid);
-					if(++readnum >= DBC_MAX_READ_NUM)
-						break;
-				}
-			}
-			if(readnum == 0) /* 如果没有重要数据标识,以采集方案的第一个数据为准 */
-			{
-				SET_DBC_ReadData_T(&dbRds[readnum],wMPNo,0x0C,pDiArry[0]);
-				readnum++;
-			}
-
-			if(dataCenter_mult_ReadNormalData(&dbRds[0],readnum,szBuf,sizeof(szBuf)))
-			{
-				DBC_READDATA_RESP_T *presp = (DBC_READDATA_RESP_T *)szBuf;
-				DBC_NORMDATA_RESP_T *pNormal = (DBC_NORMDATA_RESP_T *)&presp->dataitem;
-				if(presp->arrynum == readnum)
-				{
-					for(i=0; i<readnum; i++)
-					{
-						if(pNormal->datalen == 0)
-							break;
-						if((pNormal->datalen == 1) && (pNormal->databuf[0] == dt_null))
-							break;
-						else if((pNormal->databuf[0]==dt_array) || (pNormal->databuf[0]==dt_structure))
-						{
-							if(bIsNullBuf(&pNormal->databuf[2],(uint32)pNormal->databuf[1]))
-								break;
-						}
-						if((uint32)(pNormal->createdtime-8*60*60) < dwTaskTime*60) //非本周期数据
-							break;
-						if((uint32)(pNormal->createdtime-8*60*60) >= (dwTaskTime+180)*60) //非本周期数据
-							break;
-						pNormal = (DBC_NORMDATA_RESP_T *)((uint8*)pNormal + sizeof(DBC_NORMDATA_RESP_T) + pNormal->datalen - 1);
-					}
-					if(i >= readnum)
-					{//collection successful
-						pRunInfo->collect_mp_flags[wMPNo>>3] |= (1<<(wMPNo&0x07));
-						pRunInfo->failure_mp_flags[wMPNo>>3] &= ~(1<<(wMPNo&0x07));
-						return TRUE;
-					}
-				}
-			}
-		}
-        else
-		{//2.2、历史数据
-			dbRec.idnum = 0;
-			for(i=0; i<byDiNum; i++)
-			{
-				if(Is_Important_DI(pDiArry[i],&dataid,NULL))
-				{
-					if(dbRec.idnum == 0)
-						SET_DBC_ReadRecord_T(&dbRec,wMPNo,0x0D,2,dwTaskTime*60,dwTaskTime*60+60,0,dataid);
-					else
-						SET_DBC_ReadRecord_ID_T(&dbRec,dataid);
-					if(dbRec.idnum >= DBC_MAX_RECORD_ID_NUM)
-						break;
-				}
-			}
-			if(dbRec.idnum == 0)
-			{
-				uint32 dwQueryId = pDiArry[0];
-
-				if((pDiArry[0]==0x06E80102)||(pDiArry[0] == 0xE0000367))
-					dwQueryId=0x06E80101;
-				else if (pDiArry[0] == 0x06E80002)
-					dwQueryId = 0x06E80001;
-				else if (pDiArry[0] == 0xE000036F)
-					dwQueryId = 0x05E80001;
-				else
-					dwQueryId = pDiArry[0];
-				SET_DBC_ReadRecord_T(&dbRec, wMPNo, 0x0D, 2, dwTaskTime * 60, dwTaskTime * 60 + 60, 0, dwQueryId);
-			}
-			len = sizeof(szBuf);
-			iRc = dataCenter_ReadRecordBegin(&dbRec,szBuf,&len);
-			if((iRc == DBC_ERR_SUCCESS)||(iRc == DBC_ERR_BREAK))
-			{
-				DBC_READRECORDBEGIN_RESP_T *pRecord = (DBC_READRECORDBEGIN_RESP_T *)szBuf;
-				DBC_RECORD_RESP_T *pItem = &pRecord->dataitem;
-				CSG_METER_T *p_mp = pGetMeter(wMPNo);
-
-				if(pRecord->dbhandle[0])
-				{
-					if(pRecord->arrynum == dbRec.idnum)
-					{
-						for(i=0; i<pRecord->arrynum; i++)
-						{
-							if(pItem->datalen == 0)
-								break;
-							if((pItem->datalen == 1) && (pItem->databuf[0] == dt_null))
-								break;
-							else if((pItem->databuf[0]==dt_array) || (pItem->databuf[0]==dt_structure))
-							{
-								if(bIsNullBuf(&pItem->databuf[2],(uint32)pItem->databuf[1]))
-									break;
-							}
-							if(memcmp(pItem->crcaux,p_mp->cfg.basic.addr.szaddr,6) != 0)
-								break;
-							pItem = (DBC_RECORD_RESP_T *)((uint8*)((pItem->datalen) ? (&pItem->databuf + pItem->datalen) : (&pItem->databuf + 1)));
-						}
-						if(i >= pRecord->arrynum)
-						{//collection successful
-							pRunInfo->collect_mp_flags[wMPNo>>3] |= (1<<(wMPNo&0x07));
-							pRunInfo->failure_mp_flags[wMPNo>>3] &= ~(1<<(wMPNo&0x07));
-							dataCenter_ReadRecordEnd((char*)pRecord->dbhandle,szBuf,sizeof(szBuf));
-							return TRUE;
-						}
-					}
-					dataCenter_ReadRecordEnd((char*)pRecord->dbhandle,szBuf,sizeof(szBuf));
-				}
-			}
-		}
-	}
-    //返回已采集成功的标识
-	readnum = 0;
-	if(pOutNum && pOutId)
-	{
-		if(pRunInfo->collect_mp_flags[wMPNo>>3] & (1<<(wMPNo&0x07)))
-		{
-			for(i=0; i<byDiNum; i++)
-			{
-				if(Is_Important_DI(pDiArry[i],&dataid,&bitindex))
-				{
-					if(pRunInfo->data_item_mask[wMPNo] & (1<<bitindex))
-					{
-						pOutId[ readnum++ ] = pDiArry[i];
-					}
-				}
-			}
-		}
-		*pOutNum = readnum;
-	}
-	return FALSE;
+    if(succNum)
+        *succNum = 0;
+    if(!run || mpNo >= CSG_MAX_MP_NUM || !diCount || diCount > 64)
+        return FALSE;
+    if(run->collect_mp_flags[mpNo >> 3] & meterBit)
+    {
+        if(!(run->failure_mp_flags[mpNo >> 3] & meterBit))
+            return TRUE;
+    }
+    else if(_HasLegacyMeterData(mpNo,taskTime,diCount,ids,real2Frz))
+    {
+        _SetTaskCJStatusOK(taskNo,taskTime,mpNo);
+        return TRUE;
+    }
+    if(succNum && succIds && (run->collect_mp_flags[mpNo >> 3] & meterBit))
+    {
+        for(i = 0; i < diCount; i++)
+        {
+            if(Is_Important_DI(ids[i],NULL,&bitIndex) &&
+               (run->data_item_mask[mpNo] & (1 << bitIndex)))
+                succIds[count++] = ids[i];
+        }
+        *succNum = count;
+    }
+    return FALSE;
 }
 
-// 补采逐点核对数据库，不能直接沿用旧的数据项成功标志
-static BOOL _IsMeterPointCjOK(TMaster *m,uint8 *succNum,uint32 *succIds)
+/* 按原始数据标识识别0610、0612曲线数据。 */
+static BOOL _IsCurveDataId(uint32 id)
 {
-	CSG_METER_T *meter = pGetMeter(m->wSeqMetNo);
-	TBaseTaskRunInfo *run;
-	uint32 curves[64],others[64],completed[64],dataid;
-	uint8 i,nc=0,no=0,ns=0,legacyNum=0;
-	BOOL otherOK = TRUE;
+    return HIWORD(id) == 0x0610 || HIWORD(id) == 0x0612;
+}
 
-	*succNum = 0;
-	if(m->byTaskQueue!=1 || !meter || meter->cfg.basic.protocol!=1)
-		return _IsMeterCjOK(m->wSeqMetNo,m->wTaskNo,m->dwBaseTkTime,m->tskCfg.byDiNum,m->tskCfg.DiArray,m->bReal2Frz,succNum,succIds);
-	for(i=0; i<m->tskCfg.byDiNum; i++)
-	{
-		if(HIWORD(m->tskCfg.DiArray[i]) == 0x0610)
-			curves[nc++] = m->tskCfg.DiArray[i];
-		else
-			others[no++] = m->tskCfg.DiArray[i];
-	}
-	if(!nc)
-		return _IsMeterCjOK(m->wSeqMetNo,m->wTaskNo,m->dwBaseTkTime,m->tskCfg.byDiNum,m->tskCfg.DiArray,m->bReal2Frz,succNum,succIds);
-	run = pGetBaseTaskRunInfo(m->wTaskNo,m->dwBaseTkTime);
-	CHECKPTR(run,FALSE);
-	// 根据本时间点的实际记录重建采集状态，电能分方向检查
-	run->collect_mp_flags[m->wSeqMetNo>>3] &= ~(1<<(m->wSeqMetNo&7));
-	run->failure_mp_flags[m->wSeqMetNo>>3] |= (1<<(m->wSeqMetNo&7));
-	run->data_item_mask[m->wSeqMetNo] = 0;
-	if(no)
-	{
-		otherOK = _IsMeterCjOK(m->wSeqMetNo,m->wTaskNo,m->dwBaseTkTime,no,others,m->bReal2Frz,&legacyNum,succIds);
-		if(otherOK)
-		{
-			legacyNum = no;
-			memcpy(succIds,others,no*sizeof(uint32));
-		}
-		for(i=0; i<legacyNum; i++)
-			fresh_task_fail(m->wSeqMetNo,m->wTaskNo,m->dwBaseTkTime,succIds[i]);
-	}
-	for(i=0; i<nc; i++)
-	{
-		BOOL valid;
+/* 非实时任务只要包含曲线数据，就按曲线范围检查流程处理。 */
+static BOOL _TaskHasCurveData(TCSGXTaskCfg *cfg)
+{
+    uint8 i;
 
-		dataid = protocol_CsgId2Dlt645Id(curves[i],TD12);
-		valid = M645_IsCurvePointValid(m->wSeqMetNo,dataid,m->dwBaseTkTime);
-		if(valid)
-		{
-			completed[ns++] = curves[i];
-			fresh_task_fail(m->wSeqMetNo,m->wTaskNo,m->dwBaseTkTime,curves[i]);
-		}
-	}
-	memcpy(succIds+legacyNum,completed,ns*sizeof(uint32));
-	*succNum = legacyNum+ns;
-	if(otherOK && ns==nc)
-	{
-		_SetTaskCJStatusOK(m->wTaskNo,m->dwBaseTkTime,m->wSeqMetNo);
-		return TRUE;
-	}
-	run->failure_mp_flags[m->wSeqMetNo>>3] |= (1<<(m->wSeqMetNo&7));
-	return FALSE;
+    if(task_get_datatype(cfg) == REQ_REAL)
+        return FALSE;
+    for(i = 0; i < cfg->byDiNum && i < ArraySize(cfg->DiArray); i++)
+        if(_IsCurveDataId(cfg->DiArray[i]))
+            return TRUE;
+    return FALSE;
+}
+
+/* 普通采集复用原有成功标志；历史补采在发请求前核对已有曲线。 */
+static BOOL _IsMeterPointCjOK(TMaster *master,uint8 *succNum,uint32 *succIds)
+{
+    TBaseTaskRunInfo *run;
+    TCurveCheckRange range;
+    uint32 curves[64];
+    uint8 valid[64],i,n=0,bit;
+    BOOL complete=TRUE;
+
+    *succNum = 0;
+    if(task_get_datatype(&master->tskCfg)==REQ_REAL)
+        return FALSE;
+    if(!_TaskHasCurveData(&master->tskCfg))
+        return _IsMeterCjOK(master->wSeqMetNo,master->wTaskNo,master->dwBaseTkTime,
+            master->tskCfg.byDiNum,master->tskCfg.DiArray,master->bReal2Frz,succNum,succIds);
+    if(!master->tskCfg.byDiNum || master->tskCfg.byDiNum>ArraySize(curves) ||
+        master->wSeqMetNo>=CSG_MAX_MP_NUM || !pGetMeter(master->wSeqMetNo))
+        return FALSE;
+    run = pGetBaseTaskRunInfo(master->wTaskNo,master->dwBaseTkTime);
+    if(!run)
+        return FALSE;
+    bit = (uint8)(1 << (master->wSeqMetNo & 7));
+    /* 复用原有任务成功标志；失败项不能凭类别位跳过完整性检查。 */
+    if((run->collect_mp_flags[master->wSeqMetNo>>3] & bit) &&
+        !(run->failure_mp_flags[master->wSeqMetNo>>3] & bit))
+        return TRUE;
+    /* 普通任务不预读、不回读曲线数据库，成功由协议层完整接收后登记。 */
+    if(master->byTaskQueue!=1)
+        return FALSE;
+
+    range.startTimeMin = master->cjMpCfg.dwWinStart;
+    range.intervalMin = master->cjMpCfg.dwCjInterval;
+    range.pointCount = master->cjMpCfg.wPointNum;
+    for(i=0; i<master->tskCfg.byDiNum; i++)
+        if(_IsCurveDataId(master->tskCfg.DiArray[i]))
+            curves[n++] = master->tskCfg.DiArray[i];
+    M645_CheckCurveRange(master->wSeqMetNo,curves,n,&range,valid);
+    run->data_item_mask[master->wSeqMetNo] = 0;
+    run->failure_mp_flags[master->wSeqMetNo>>3] |= bit;
+    run->collect_mp_flags[master->wSeqMetNo>>3] &= ~bit;
+    n = 0;
+    for(i=0; i<master->tskCfg.byDiNum; i++)
+    {
+        uint32 id = master->tskCfg.DiArray[i];
+        BOOL ok;
+        if(_IsCurveDataId(id))
+            ok = valid[n++];
+        else
+            ok = _HasLegacyMeterData(master->wSeqMetNo,master->dwBaseTkTime,1,&id,master->bReal2Frz);
+        if(ok)
+        {
+            succIds[(*succNum)++] = id;
+            fresh_task_fail(master->wSeqMetNo,master->wTaskNo,master->dwBaseTkTime,id);
+        }
+        else
+            complete = FALSE;
+    }
+    if(complete)
+        _SetTaskCJStatusOK(master->wTaskNo,master->dwBaseTkTime,master->wSeqMetNo);
+    else
+        run->failure_mp_flags[master->wSeqMetNo>>3] |= bit;
+    return complete;
+}
+
+/* 从待采DI生成请求，避免共用协议标志的项目互相清除。 */
+static void _InitPendingMeterFlags(TMaster *master,TZBChannel *channel,
+                                  uint8 succNum,uint32 *succIds)
+{
+    uint32 pendingIds[64];
+    uint8 i,j,n=0;
+
+    if(!channel->gyInfo.fInitCJFlag || master->tskCfg.byDiNum>ArraySize(pendingIds))
+        return;
+    if(!_TaskHasCurveData(&master->tskCfg))
+    {
+        if(succNum)
+            channel->gyInfo.fInitCJFlag(succNum,succIds,channel->framePara.cj_Flags,1);
+        return;
+    }
+    /* 新一轮曲线从首段开始，不能继承上轮超时退出的分段状态。 */
+    memset(channel->framePara.App,0,sizeof(channel->framePara.App));
+    for(i=0; i<master->tskCfg.byDiNum; i++)
+    {
+        for(j=0; j<succNum; j++)
+            if(master->tskCfg.DiArray[i]==succIds[j])
+                break;
+        if(j==succNum)
+            pendingIds[n++] = master->tskCfg.DiArray[i];
+    }
+    memset(channel->framePara.cj_Flags,0,sizeof(channel->framePara.cj_Flags));
+    if(n)
+        channel->gyInfo.fInitCJFlag(n,pendingIds,channel->framePara.cj_Flags,0);
+}
+
+/* 无可发送的协议请求不代表曲线数据齐全；曲线任务不能据此直接置成功。 */
+static void _SkipMeterWithoutRequest(TMaster *master,uint16 mpNo)
+{
+    uint8 i;
+
+    if(_TaskHasCurveData(&master->tskCfg))
+    {
+        /* 0612不适用于非载波端口；其他无请求的曲线不能直接算成功。 */
+        if(LLBYTE(master->dwPortOAD)==0x1F)
+            return;
+        for(i=0; i<master->tskCfg.byDiNum; i++)
+            if(HIWORD(master->tskCfg.DiArray[i])!=0x0612 ||
+                !M645_IsCurveCheckSupported(master->tskCfg.DiArray[i]))
+                return;
+    }
+    _SetTaskCJStatusOK(master->wTaskNo,master->dwBaseTkTime,mpNo);
+}
+
+/* 统一生成采集时间范围，协议请求与数据库完整性检查使用相同的起点、间隔和点数。 */
+static BOOL _ConfigureTaskCurveRange(TMaster *master)
+{
+    TCjMpCfg *range = &master->cjMpCfg;
+    TCSGXTaskCfg *cfg = &master->tskCfg;
+    uint32 count,span;
+    TTASKSCHED *sched = pGetTaskSched(master->byTaskQueue);
+    TTKBODY *body = NULL;
+    uint16 index;
+
+    if(sched && _GetTaskQueueIndex(sched,master->wTaskNo,master->dwBaseTkTime,&index))
+        body = &sched->task_normal_body[index];
+    if(!cfg->byDiNum || cfg->byDiNum > ArraySize(cfg->DiArray))
+        return FALSE;
+    range->bMulti = FALSE;
+    range->wPointNum = 1;
+    range->dwWinStart = master->dwBaseTkTime;
+    range->dwWinEnd = master->dwBaseTkTime;
+    range->dwCjInterval = 0;
+    /* 普通任务转入补采仍采原窗口；历史扫描新建的任务按单点补采。 */
+    if((master->byTaskQueue!=1 || (body && body->tk_curve_window)) && cfg->bMulti &&
+       cfg->dwUpIntervalMin && cfg->dwCjIntervalMin)
+    {
+        count = cfg->dwUpIntervalMin / cfg->dwCjIntervalMin;
+        if(count > 255) /* 协议点数仅占一个字节，超限时拒绝，避免截断。 */
+            return FALSE;
+        if(count > 1)
+        {
+            range->dwWinEnd = csgTimeAlignDown(master->dwBaseTkTime,0,cfg->dwCjIntervalMin);
+            span = (count - 1) * cfg->dwCjIntervalMin;
+            if(span > range->dwWinEnd || cfg->dwCjIntervalMin > 0xFFFFFFFFUL / 60)
+                return FALSE;
+            range->bMulti = TRUE;
+            range->wPointNum = (uint16)count;
+            range->dwWinStart = range->dwWinEnd - span;
+            range->dwCjInterval = cfg->dwCjIntervalMin;
+        }
+    }
+    /* 范围时间单位为分钟，协议采集间隔转换为秒。 */
+    master->framePara.dwDataSaveTime = range->dwWinStart;
+    master->framePara.byMpPointNum = (uint8)range->wPointNum;
+    master->framePara.dwMpCjInterval = range->dwCjInterval * 60;
+    return TRUE;
 }
 
 static BOOL _SwitchToNext(TMaster *pMaster,uint16 *pwNo)
@@ -1443,6 +1552,8 @@ static uint32 _TaskSched_Ctrl(TMaster *pMaster,uint32 ctlPara,uint32 dwData)
 	case TKCTRL_START:    //任务开始
         pTaskBody->tk_start_time = dwData;
 		pTaskBody->tk_end_time   = 0;
+        if(pMaster->byTaskQueue==0)
+            pTaskBody->tk_curve_window = pMaster->cjMpCfg.bMulti;
         if(pTaskBody->state == PS_SUSPEND)
 		{//task recovery
 
@@ -1558,48 +1669,12 @@ uint32 bSuspend = FALSE;
 			break;
 		}
 		//根据已缓存的配置计算多点采集窗口
-		if((pMaster->byTaskQueue != 1) && pMaster->tskCfg.bMulti
-			&& pMaster->tskCfg.dwUpIntervalMin && pMaster->tskCfg.dwCjIntervalMin)
-		{
-			uint32 dwWinEnd;
-			uint16 wN;
-
-			wN = (uint16)(pMaster->tskCfg.dwUpIntervalMin / pMaster->tskCfg.dwCjIntervalMin);
-			if(wN < 1)
-				wN = 1;
-			dwWinEnd = csgTimeAlignDown(pMaster->dwBaseTkTime,0,pMaster->tskCfg.dwCjIntervalMin);
-
-			pMaster->cjMpCfg.bMulti = (wN > 1) ? TRUE : FALSE;
-			pMaster->cjMpCfg.wPointNum = (wN > 1) ? wN : 1;
-			pMaster->cjMpCfg.dwWinEnd = dwWinEnd;
-			pMaster->cjMpCfg.dwWinStart = dwWinEnd - (wN-1) * pMaster->tskCfg.dwCjIntervalMin;
-			pMaster->cjMpCfg.dwCjInterval = pMaster->tskCfg.dwCjIntervalMin;
-
-			if(pMaster->cjMpCfg.bMulti)
-			{
-				pMaster->framePara.dwDataSaveTime = pMaster->cjMpCfg.dwWinStart;
-				pMaster->framePara.byMpPointNum  = (uint8)pMaster->cjMpCfg.wPointNum;
-				pMaster->framePara.dwMpCjInterval = pMaster->cjMpCfg.dwCjInterval * 60;
-			}
-			else
-			{
-				pMaster->framePara.dwDataSaveTime = pMaster->dwBaseTkTime;
-				pMaster->framePara.byMpPointNum   = 1;
-				pMaster->framePara.dwMpCjInterval = 0;
-			}
-		}
-		else
-		{
-			pMaster->cjMpCfg.bMulti = FALSE;
-			pMaster->cjMpCfg.wPointNum = 1;
-			pMaster->cjMpCfg.dwWinStart = pMaster->dwBaseTkTime;
-			pMaster->cjMpCfg.dwWinEnd = pMaster->dwBaseTkTime;
-			pMaster->cjMpCfg.dwCjInterval = 0;
-
-			pMaster->framePara.dwDataSaveTime = pMaster->dwBaseTkTime;
-			pMaster->framePara.byMpPointNum   = 1;
-			pMaster->framePara.dwMpCjInterval = 0;
-		}
+        if(!_ConfigureTaskCurveRange(pMaster))
+        {
+            _TaskSched_Ctrl(pMaster,TKCTRL_FINISH,GetSec());
+            pMaster->m_collect_status = MSTS_SCHEDLING;
+            break;
+        }
 
 		pMaster->bReal2Frz = pMaster->framePara.byReal_Frz;
 		Init_cj_task(pMaster->wTaskNo,pMaster->dwBaseTkTime,&pMaster->tskCfg);
@@ -1633,11 +1708,11 @@ uint32 bSuspend = FALSE;
 								pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags,0);
 							if(bIsNullBuf(pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags,sizeof(pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags)))
 							{//无可采集标识
-								_SetTaskCJStatusOK(pMaster->wTaskNo,pMaster->dwBaseTkTime,pMaster->wSeqMetNo);
+								_SkipMeterWithoutRequest(pMaster,pMaster->wSeqMetNo);
 							}
 						}
 #ifdef FUNC_VPP
-						if(!_check_cjHitFlag(pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags,sizeof(pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags)))
+						if(!_TaskHasCurveData(&pMaster->tskCfg) && !_check_cjHitFlag(pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags,sizeof(pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags)))
 						{
 							app_Trace("plc task %d mp %d channel %d no cj data",pMaster->wTaskNo,pMaster->wSeqMetNo,palIndex);					
 						}
@@ -1649,13 +1724,10 @@ uint32 bSuspend = FALSE;
 								pMaster->ParalleUse[palIndex] = 1;
 								pMaster->byParalleNum++;
 								pMaster->ParalleRunInfo[palIndex].mpno = pMaster->wSeqMetNo;
-								if(byTmp && pMaster->ParalleRunInfo[palIndex].gyInfo.fInitCJFlag)
-								{
-									pMaster->ParalleRunInfo[palIndex].gyInfo.fInitCJFlag(byTmp,&succId[0],pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags,1);
-								}
-	#if(EN_TRACE_LOG)
+                                _InitPendingMeterFlags(pMaster,&pMaster->ParalleRunInfo[palIndex],byTmp,succId);
+#if(EN_TRACE_LOG)
 								app_Trace("Init paralle_%d mp %d",palIndex,pMaster->ParalleRunInfo[palIndex].mpno);
-	#endif
+#endif
 							}
 						}
 					}
@@ -1720,7 +1792,7 @@ uint32 bSuspend = FALSE;
 										pMaster->ParalleRunInfo[palIndex].gyInfo.fInitCJFlag(pMaster->tskCfg.byDiNum,&pMaster->tskCfg.DiArray[0],
 											pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags,0);
 									if(bIsNullBuf(pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags,sizeof(pMaster->ParalleRunInfo[palIndex].framePara.cj_Flags)))
-										_SetTaskCJStatusOK(pMaster->wTaskNo,pMaster->dwBaseTkTime,pMaster->ParalleRunInfo[palIndex].mpno);
+										_SkipMeterWithoutRequest(pMaster,pMaster->ParalleRunInfo[palIndex].mpno);
 									ResetRxdPtr(&pMaster->protocol);
 								}
 								else
@@ -1770,7 +1842,7 @@ uint32 bSuspend = FALSE;
 							pMaster->ParalleRunInfo[0].framePara.cj_Flags,0);
 						if(bIsNullBuf(pMaster->ParalleRunInfo[0].framePara.cj_Flags,sizeof(pMaster->ParalleRunInfo[0].framePara.cj_Flags)))
 						{//无可采集标识
-							_SetTaskCJStatusOK(pMaster->wTaskNo,pMaster->dwBaseTkTime,pMaster->wSeqMetNo);
+							_SkipMeterWithoutRequest(pMaster,pMaster->wSeqMetNo);
 						}
 #ifdef FUNC_LVTS
 						if(pMaster->wSeqMetNo >= 1640 && pMaster->wSeqMetNo <= 1651)
@@ -1800,7 +1872,7 @@ uint32 bSuspend = FALSE;
 #endif
 					}
 #ifdef FUNC_VPP
-					if(!_check_cjHitFlag(pMaster->ParalleRunInfo[0].framePara.cj_Flags,sizeof(pMaster->ParalleRunInfo[0].framePara.cj_Flags)))
+					if(!_TaskHasCurveData(&pMaster->tskCfg) && !_check_cjHitFlag(pMaster->ParalleRunInfo[0].framePara.cj_Flags,sizeof(pMaster->ParalleRunInfo[0].framePara.cj_Flags)))
 					{
 						pMaster->wSeqMetNo = 0;
 						pMaster->m_collect_status = MSTS_SCHEDLING;
@@ -1814,10 +1886,7 @@ uint32 bSuspend = FALSE;
 						{//4.2.1、采集失败继续采集，采集成功则跳过
 							pMaster->ParalleUse[0]      = 1;
 							pMaster->ParalleRunInfo[0].mpno = pMaster->wSeqMetNo;
-							if(byTmp && pMaster->ParalleRunInfo[0].gyInfo.fInitCJFlag)
-							{
-								pMaster->ParalleRunInfo[0].gyInfo.fInitCJFlag(byTmp,&succId[0],pMaster->ParalleRunInfo[0].framePara.cj_Flags,1);
-							}
+                                _InitPendingMeterFlags(pMaster,&pMaster->ParalleRunInfo[0],byTmp,succId);
 						}
 					}
 				}
@@ -1871,7 +1940,7 @@ uint32 bSuspend = FALSE;
 									pMaster->ParalleRunInfo[0].gyInfo.fInitCJFlag(pMaster->tskCfg.byDiNum,&pMaster->tskCfg.DiArray[0],
 										pMaster->ParalleRunInfo[0].framePara.cj_Flags,0);
 								if(bIsNullBuf(pMaster->ParalleRunInfo[0].framePara.cj_Flags,sizeof(pMaster->ParalleRunInfo[0].framePara.cj_Flags)))
-									_SetTaskCJStatusOK(pMaster->wTaskNo,pMaster->dwBaseTkTime,pMaster->ParalleRunInfo[0].mpno);
+									_SkipMeterWithoutRequest(pMaster,pMaster->ParalleRunInfo[0].mpno);
 								ResetRxdPtr(&pMaster->protocol);
 							}
 							else
@@ -2007,6 +2076,7 @@ static void _RxMonitor(TMaster *pMaster)
 static void _OnEvent(uint32 dwEventID)
 {
 	TMaster *pMaster=os_GethApp();
+
 
 	if(dwEventID & (MEV_COMMIDLE))
 	{//收到空闲消息则检查发送处理(空闲消息的的时间固定)
@@ -2480,7 +2550,7 @@ uint8 max_recj_round;
 			if(IsTaskExecSuccess(pPort,pBodyList[i].tk_id,pBodyList[i].tk_base_time))
 			{
 				pBodyList[i].state = PS_INVALID;
-				_SetHisTaskStatus(pPort,pBodyList[i].tk_id,pBodyList[i].tk_base_time,dwTime,TASK_EXEC_SUCCESS);
+                _SetHisTaskStatus(pPort,pBodyList[i].tk_id,pBodyList[i].tk_base_time,dwTime,TASK_EXEC_SUCCESS);
 #if(EN_TRACE_LOG)
 				app_Trace("p_%d recj task %d %s success del at %s",pPort->wPortNo,pBodyList[i].tk_id,ctimestr(0,pBodyList[i].tk_base_time),ctimestr(0,dwNowMin));
 #endif
@@ -2758,9 +2828,6 @@ BOOL bFlag = FALSE;
 			dwFirstTaskTime = task_time;
 		}
 
-		Trace("MPRECJ task=%d multi=%d upMin=%u cjMin=%u winEnd=%u taskTime=%u",
-			pcfg->wTaskId,pcfg->bMulti,pcfg->dwUpIntervalMin,
-			pcfg->dwCjIntervalMin,dwCurWinEnd,task_time);
 #if((MUSER == MAR_GUI_ZHOU) && (APP_SEL == APP_FK))
 		start_time = (task_time-(1440 * 7))/1440 * 1440;
 #else
@@ -2793,7 +2860,7 @@ BOOL bFlag = FALSE;
 		while(task_time >= start_time)
 		{
 			_GetHisTaskStatus(pcfg->wTaskId,task_time,&task_stamp_t);
-			if(bMulti)
+            if(bMulti)
 			{
 				bFlag = (task_stamp_t.status[ptno] != TASK_EXEC_SUCCESS);
 			}

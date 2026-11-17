@@ -1248,7 +1248,7 @@ BOOL ondeal_CSGSetTime(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 	case 0x34://分段广播校时
 		{
 			pdt = (TCSG_DateTimeSmHDMY *)&pData[4];
-			if(!CSG_Check_BCD(pData,sizeof(TCSG_DateTimeSmHDMY)))
+			if(!CSG_Check_BCD(pdt,sizeof(TCSG_DateTimeSmHDMY)))
 				break;
 			CSG_DTToTimeSmHDMY(pdt,&ttime,TD12);
 			if(!TimeIsValid(&ttime))
@@ -1398,13 +1398,14 @@ BOOL ondeal_CSGSetMeterPara(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
         if(csg_mp_IsValid(mNo))
 		{
 #ifdef FUNC_DATASHARE
-			if (!p_new_mp->nvalid)
+			if (!p_new_mp->nvalid || memcmp(&p_mp->cfg.basic.addr,&p_new_mp->addr,sizeof(TCSG_E0800002)))
 			{
 				p_mp->cfg.pdinfo.flag = 0;
 				if (p_mp->cfg.basic.nport == 0x1F)
 					add_del_dev((uint8 *)p_mp->cfg.basic.addr.szaddr,1,p_mp->cfg.basic.nport);
 				else
 					add_del_dev((uint8 *)p_mp->cfg.basic.addr.szaddr,0,p_mp->cfg.basic.nport);
+				p_mp->cfg.pdinfo.flag = 0;
 			}
 #endif
 			if((p_mp->cfg.basic.TA != p_new_mp->TA) || (p_mp->cfg.basic.TV != p_new_mp->TV))

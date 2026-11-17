@@ -462,7 +462,7 @@ void DealTaskData(TCSG_DATA_SHELL_BASE *pShBaseUp,TCSG_FULL_FRAME_AFN_BASE *pAfn
 											{//数据不在缓冲区内
 												readRecord(wPn,Time2Sec(pTime),Time2Sec(pETime),0x0D,dataId,2,0);
 											}							
-											GetTaskData(wPn,dwDI,pTime,pShBaseUp);	
+											GetTaskReportData(byTaskNo,wPn,dwDI,pTime,pShBaseUp);
 										}
 										Trace("add data id %08X",dwDI);
 										pDataTime = (TCSG_DateTimeYMDHM_Positive*)Data(pShBaseUp);					//填充数据时间
@@ -582,7 +582,7 @@ void DealTaskData(TCSG_DATA_SHELL_BASE *pShBaseUp,TCSG_FULL_FRAME_AFN_BASE *pAfn
 										MoveNext( pShBaseUp, ATE_RATECNT, 0 );
 									}
 
-									GetTaskData(wPn,dwDI,pTime,pShBaseUp);										//填充任务数据
+									GetTaskReportData(byTaskNo,wPn,dwDI,pTime,pShBaseUp);										//填充任务数据
 
 									pDataTime = (TCSG_DateTimeYMDHM_Positive*)Data(pShBaseUp);					//填充数据时间
 									CSG_DTToTimeYMDHM_Positive(pDataTime,pTime,TD21);
@@ -639,7 +639,7 @@ void DealTaskData(TCSG_DATA_SHELL_BASE *pShBaseUp,TCSG_FULL_FRAME_AFN_BASE *pAfn
 										readRecord(wPn,Time2Sec(pTime),Time2Sec(pETime),0x0D,dataId,2,0);
 									}
 								}
-								GetTaskData(wPn,dwDI,pTime,pShBaseUp);										//填充任务数据
+								GetTaskReportData(byTaskNo,wPn,dwDI,pTime,pShBaseUp);										//填充任务数据
 							}
 						}
 					}

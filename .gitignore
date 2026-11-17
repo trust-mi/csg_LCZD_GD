@@ -29,3 +29,11 @@ Debug/
 output/
 sys.*/
 configFile/
+
+###local backup exclusions###
+.vscode/
+*.positions
+_tmp_*.json
+tests/
+*.dll
+apps/APP_Base/document/extend.html

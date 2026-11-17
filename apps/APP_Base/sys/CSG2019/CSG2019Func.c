@@ -2029,3 +2029,16 @@ uint16 Period2Mins(uint8 unit,uint16 nvalue)
 
 //#endif
 
+
+/* 上报时间计算使用：零周期保持无效，月周期保留月数。 */
+uint32 csgPeriodToMinutes(uint8 unit,uint16 period)
+{
+	switch(unit)
+	{
+	case 0:
+	case 3: return period;
+	case 1: return (uint32)period*60;
+	case 2: return (uint32)period*1440;
+	default: return 0;
+	}
+}

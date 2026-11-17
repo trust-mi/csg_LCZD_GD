@@ -11,6 +11,7 @@
 #include "MCSG645.h"
 #include "MCSG645_code.h"
 #include "SdataCenter.h"
+#include <stdlib.h>
 typedef char M645_PrivateSpaceFits[(sizeof(TMDLT645)<=sizeof(((TMasterFramePara *)0)->App)) ? 1 : -1];
 extern void  WriteOpen(uint16 wMPNo,uint32 dwNo,uint8 byNo,uint32 *pdwData,uint32 *pPara);
 extern void AddReUpList(uint16 wTaskNo,uint16 wMPNo,uint32 dwDI,uint32 dwSaveTime);
@@ -1102,6 +1103,8 @@ BOOL M645_LoadLoadGapFromDb(uint16 wMPNo, uint8 byClass)
 	//增加采集项时正反向成对；删除成功项时不重新置位
 	if(initType != 0)
 		return;
+
+	//确保数据06100601与06100602成对存在
 	if(GetFlagEx(MSF_LOAD_DD_AP,pOutFlag))
 		SetFlagEx(MSF_LOAD_DD_AR,pOutFlag);
 	else if(GetFlagEx(MSF_LOAD_DD_AR,pOutFlag))
@@ -1402,7 +1405,7 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 					{
 						uint16 meterGapMin = g_loadGapMin[mpno][GapClass];
 						uint16 taskGapMin  = (uint16)(pFramePara->dwMpCjInterval/60);
-						uint16 upInterv    = (uint16)(taskGapMin * pFramePara->byMpPointNum);
+						uint32 upInterv    = (uint32)taskGapMin * pFramePara->byMpPointNum;
 						uint16 wN;
 						if(pFramePara->byMpPointNum <= 1)
 						{// 补采/单点任务：保持原有点数，不重算间隔
@@ -1418,10 +1421,9 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 								pApp->curveSplitMode = 1;
 								pApp->curveSplitIndex = 0;
 								pApp->curveSplitValid = 0;
+                                pApp->curveSplitEnergyValid = TRUE;
 								pApp->curveSplitTotal = pFramePara->byMpPointNum;
-								pApp->curveSplitPointNum = 1;
 								pApp->curveSplitFlag = iflag;
-								pApp->curveSplitGapMin = taskGapMin;
 								pApp->curveSplitMpNo = mpno;
 								pApp->curveSplitTaskTime = pFramePara->dwTaskTime;
 								pApp->curveSplitDataId = dataid;
@@ -1457,7 +1459,6 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 						pApp->curveRequestNum = 1;
 						databuf[datalen++] = 0x01;//采集周期冻结个数
 					}
-					/* 所有负荷标志均在点数后附加时标，顺序为分、时、日、月、年。 */
 					Min2Time(reqSaveTime,&ttime);
 					databuf[datalen++] = Bin2Bcd(ttime.Min);
 					databuf[datalen++] = Bin2Bcd(ttime.Hour);
@@ -1502,12 +1503,16 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 				uint8 ccoPointNum = 1;
 				uint8 remain = 0;
 				uint16 ccoGapMin = (uint16)(pFramePara->dwMpCjInterval/60);
-				if(pApp->curveSplitMode != 2)
-				{
-					pApp->ccoRequestNum = 0;
-					memset(pApp->ccoValidPoints,0,sizeof(pApp->ccoValidPoints));
-				}
 				csg_MPAddr2No(pSa->addr,&mpno);
+                /* 新请求或分段所属任务、表计变化时，只重置一次接收结果。 */
+                if(pApp->curveSplitMode != 2 ||
+                    (pFramePara->byMpPointNum > 1 && ccoGapMin &&
+                     (pApp->curveSplitTaskTime != pFramePara->dwTaskTime ||
+                      pApp->curveSplitMpNo != mpno)))
+                {
+                    pApp->ccoRequestNum = 0;
+                    memset(pApp->ccoValidPrefix,0,sizeof(pApp->ccoValidPrefix));
+                }
 				reqSaveTime = pFramePara->dwDataSaveTime;
 				if((pFramePara->byMpPointNum > 1) && ccoGapMin)
 				{
@@ -1516,24 +1521,19 @@ static BOOL mdlt645_TxMonitor(HPARA pPara,TSA *pSa,uint8 *pBuf,uint16 *pwFrameLe
 						|| (pApp->curveSplitMpNo != mpno))
 					{
 						pApp->curveSplitMode = 2;
-						pApp->ccoRequestNum = 0;
-						memset(pApp->ccoValidPoints,0,sizeof(pApp->ccoValidPoints));
 						pApp->curveSplitIndex = 0;
-						pApp->curveSplitTotal = (uint8)((pFramePara->byMpPointNum + 1)/2);
-						pApp->curveSplitPointNum = 2;
-						pApp->curveSplitGapMin = ccoGapMin;
 						pApp->curveSplitMpNo = mpno;
 						pApp->curveSplitTaskTime = pFramePara->dwTaskTime;
 						pApp->curveSplitDataId = 0x0612FFFF;
 						pApp->curveSplitBaseTime = pFramePara->dwDataSaveTime;
 					}
 					remain = (uint8)(pFramePara->byMpPointNum
-						- pApp->curveSplitIndex * pApp->curveSplitPointNum);
-					ccoPointNum = (remain >= pApp->curveSplitPointNum)
-						? pApp->curveSplitPointNum : remain;
+						- pApp->curveSplitIndex * CCO_CURVE_POINTS_PER_FRAME);
+					ccoPointNum = (remain >= CCO_CURVE_POINTS_PER_FRAME)
+						? CCO_CURVE_POINTS_PER_FRAME : remain;
 					reqSaveTime = pApp->curveSplitBaseTime
 						+ (uint32)pApp->curveSplitIndex
-						* pApp->curveSplitPointNum * ccoGapMin;
+						* CCO_CURVE_POINTS_PER_FRAME * ccoGapMin;
 					pFramePara->dwDataSaveTime = reqSaveTime;
 				}
 				Min2Time(reqSaveTime,&ttime);
@@ -3033,53 +3033,130 @@ static uint16 _CurveValueLen(uint8 *buf,uint16 len)
 	return size<=len ? size : 0;
 }
 
-// 按请求DI检查对应分量，不能以数组中任一值有效代替整个数据项有效
+/* 任务DI映射到完整记录的存储DI；是否有效由请求字段和表类型共同决定。
+ * CCO仅支持现有的块请求及零线电流请求。 */
+typedef struct {
+    uint32 storageId;        /* 完整记录使用的存储DI */
+    uint32 firstSubId;       /* 首个子项DI，后续子项连续编号；为0表示不匹配子项 */
+    uint8 elementCount;     /* 存储记录的元素总数，包含空值占位 */
+} TCurveFieldRule;
+
+typedef struct {
+    uint32 storageId;        /* 本次校验对应的存储DI */
+    uint8 elementCount;     /* 完整记录应包含的元素总数 */
+    uint16 requiredMask;    /* 请求子项对应的必需字段；块请求默认全部必需 */
+} TCurveCheckInfo;
+
+static const TCurveFieldRule g_curveFieldRules[] = {
+    {0x061001FF,0x06100101,3}, /* 电压：A相、B相、C相。 */
+    {0x061002FF,0x06100201,3}, /* 电流：A相、B相、C相。 */
+    {0x061003FF,0x06100300,4}, /* 有功功率：总、A相、B相、C相。 */
+    {0x061004FF,0x06100400,4}, /* 无功功率：总、A相、B相、C相。 */
+    {0x061005FF,0x06100500,4}, /* 功率因数：总、A相、B相、C相。 */
+    {0x061006FF,0x06100601,4}, /* 正向有功、反向有功、正向无功、反向无功电能。 */
+    {0x061007FF,0x06100701,4}, /* 四个象限的无功电能。 */
+    {0x061008FF,0x06100801,2}, /* 有功需量、无功需量。 */
+    {0x06100CFF,0x06100C01,4},
+    {0x06100DFF,0x06100D01,4},
+    {0x06100EFF,0x06100E01,4},
+    {0x061030FF,0x06103001,2},
+    {0x061201FF,0,3},
+    {0x061202FF,0,3},
+    {0x061203FF,0,4},
+    {0x061204FF,0,4},
+    {0x061205FF,0,4},
+    {0x061206FF,0,4},
+    {0x061207FF,0,4},
+    {0x061208FF,0,2},
+    {0x06120900,0,3} /* 解析后存储零线电流及两个空值占位。 */
+};
+
+static BOOL _GetCurveCheckInfo(uint32 originalId,TCurveCheckInfo *info)
+{
+    uint8 i;
+    const TCurveFieldRule *rule;
+
+    for(i=0; i<ArraySize(g_curveFieldRules); i++)
+    {
+        rule = &g_curveFieldRules[i];
+        if(originalId != rule->storageId &&
+            !(rule->firstSubId && originalId>=rule->firstSubId
+              && originalId-rule->firstSubId<rule->elementCount))
+            continue;
+        info->storageId = rule->storageId;
+        info->elementCount = rule->elementCount;
+        info->requiredMask = originalId==rule->storageId ?
+            (uint16)((1U<<rule->elementCount)-1) :
+            (uint16)(1U<<(originalId-rule->firstSubId));
+        return TRUE;
+    }
+    return FALSE;
+}
+
+BOOL M645_IsCurveCheckSupported(uint32 originalId)
+{
+    TCurveCheckInfo info;
+
+    return _GetCurveCheckInfo(originalId,&info);
+}
+
+/* 检查编码及请求字段；单相块只豁免B、C相，零线记录尾部为存储占位。 */
 static BOOL _CurveDataValid(uint16 mpno,uint32 id,uint8 *buf,uint16 len)
 {
-	uint16 offset = 0,size;
-	uint8 i,n = 1,first = 1,last = 1;
-	CSG_METER_T *meter = pGetMeter(mpno);
+    uint16 offset,size,requiredMask;
+    uint8 i,n;
+    TCurveCheckInfo info;
+    CSG_METER_T *meter = pGetMeter(mpno);
+    BOOL supported;
 
-	if(!len || !meter)
-		return FALSE;
-	if(buf[0]!=dt_array && buf[0]!=dt_structure)
-		return _CurveValueLen(buf,len)==len && buf[0]!=dt_null;
-	if(len<2 || !buf[1] || buf[1]>16)
-		return FALSE;
-	n = buf[1];
-	offset = 2;
-	if(id==0x06100602)
-		first = last = 2;
-	else if((id&0xFF)==0xFF)
-	{
-		switch(id)
-		{
-		case 0x061001FF: case 0x061002FF:
-			last = meter->cfg.basic.ntype==1 ? 1 : 3;
-			break;
-		case 0x061003FF: case 0x061004FF: case 0x061005FF:
-			last = meter->cfg.basic.ntype==1 ? 1 : 4;
-			break;
-		case 0x061006FF:
-			last = meter->cfg.basic.ntype==1 ? 2 : 4;
-			break;
-		default:
-			last = n;
-			break;
-		}
-	}
-	if(last>n)
-		return FALSE;
-	for(i = 1; i<=n; i++)
-	{
-		size = _CurveValueLen(buf+offset,(uint16)(len-offset));
-		if(!size)
-			return FALSE;
-		if(i>=first && i<=last && buf[offset]==dt_null)
-			return FALSE;
-		offset+=size;
-	}
-	return offset==len;
+    if(!len || !meter)
+        return FALSE;
+    supported = _GetCurveCheckInfo(id,&info);
+    if(buf[0]!=dt_array && buf[0]!=dt_structure)
+        return !supported && _CurveValueLen(buf,len)==len && buf[0]!=dt_null;
+    if(len<2 || !buf[1] || buf[1]>16)
+        return FALSE;
+    n = buf[1];
+    if(supported)
+    {
+        if(n != info.elementCount)
+            return FALSE;
+        requiredMask = info.requiredMask;
+        if(id==0x06120900)
+            requiredMask = 1; /* 零线电流及两个空占位。 */
+        else if(meter->cfg.basic.ntype==1 && (id&0xFF)==0xFF)
+        {
+            switch(id)
+            {
+            case 0x061001FF: case 0x061002FF:
+            case 0x061201FF: case 0x061202FF:
+                requiredMask = 1; /* A相必须有效。 */
+                break;
+            case 0x061003FF: case 0x061004FF: case 0x061005FF:
+            case 0x061203FF: case 0x061204FF: case 0x061205FF:
+                requiredMask = 3; /* 总值和A相必须有效。 */
+                break;
+            default:
+                break; /* 电能方向、象限和需量不属于相别豁免。 */
+            }
+        }
+    }
+    else
+    {
+        /* 对规则表未覆盖的其他既有曲线格式，保留原有校验方式。 */
+        requiredMask = (id&0xFF)==0xFF ? (uint16)((1UL<<n)-1) : 1;
+    }
+    offset = 2;
+    for(i=0; i<n; i++)
+    {
+        size = _CurveValueLen(buf+offset,(uint16)(len-offset));
+        if(!size)
+            return FALSE;
+        if((requiredMask & (1U<<i)) && buf[offset]==dt_null)
+            return FALSE;
+        offset += size;
+    }
+    return offset==len;
 }
 
 // 每次只检索一个冻结时间点，核对表号、地址、DI和冻结时间
@@ -3175,33 +3252,223 @@ done:
 		dataCenter_ReadRecordEnd(handle,NULL,0);
 	return found;
 }
-BOOL M645_IsCurvePointValid(uint16 mpno,uint32 id,uint32 time)
+/* 每个存储DI只打开一次范围查询，分页检查所需采样点。
+ * 返回值表示时间点是否齐全；各请求DI的字段有效性通过valid数组返回。
+ * 调用方已校验时间范围、点数、间隔和表计档案。 */
+static BOOL _CheckCurveStoredRange(uint16 mpno,uint32 storageId,
+    const uint32 *ids,uint8 num,const TCurveCheckRange *range,uint8 *valid)
 {
-	uint32 dbid = id;
-	uint8 buf[50];
-	uint16 len = sizeof(buf);
-	BOOL hit,valid;
+    DBC_READRECORDBEGIN_T request;
+    DBC_READRECORDBEGIN_RESP_T *firstPage;
+    DBC_RECORD_RESP_T *record;
+    CSG_METER_T *meter = pGetMeter(mpno);
+    TCurveCheckInfo checkInfo;
+    uint8 buffer[2048],readResult,*seenPoints;
+    uint8 idIndex;
+    uint16 bufferLength,recordOffset,payloadSize;
+    uint16 pageRecordCount,recordIndex,totalRecordCount,readRecordCount;
+    uint16 matchedPointCount = 0;
+    uint32 timeOffset,pointIndex;
+    char queryHandle[20] = {0};
+    BOOL complete = FALSE;
 
-	if(id==0x06100601 || id==0x06100602 || id==0x06100101 || id==0x06100201 || id==0x06100300 || id==0x06100500)
-		dbid = id|0xFF;
-	hit = _ReadCurvePoint(mpno,dbid,time,buf,&len);
-	valid = hit && _CurveDataValid(mpno,id,buf,len);
-	return valid;
+    /* 1、分配本次查询的去重位图，并设置查询范围。
+     * 位图只在本函数内使用，不保存跨轮次的采集状态。 */
+    seenPoints = (uint8*)malloc((range->pointCount + 7U) / 8);
+    if(!seenPoints)
+    {
+        return FALSE;
+    }
+    memset(seenPoints,0,(range->pointCount + 7U) / 8);
+    memset(&request,0,sizeof(request));
+    request.metid = mpno;
+    request.afn = 0x0D;
+    request.choice = 2;
+    request.tm_from = range->startTimeMin * 60;
+    request.tm_to = (range->startTimeMin + (uint32)(range->pointCount-1) * range->intervalMin) * 60 + 1;
+    request.idnum = 1;
+    request.dataids[0] = storageId;
+
+    /* 2、打开查询，读取第一页的句柄和记录数量。 */
+    bufferLength = sizeof(buffer);
+    readResult = dataCenter_ReadRecordBegin(&request,buffer,&bufferLength);
+    recordOffset = sizeof(DBC_READRECORDBEGIN_RESP_T)-sizeof(DBC_RECORD_RESP_T);
+    if((readResult!=DBC_ERR_SUCCESS && readResult!=DBC_ERR_BREAK) || bufferLength<recordOffset)
+    {
+        goto cleanup;
+    }
+    firstPage = (DBC_READRECORDBEGIN_RESP_T *)buffer;
+    memcpy(queryHandle,firstPage->dbhandle,sizeof(queryHandle));
+    queryHandle[sizeof(queryHandle)-1] = 0;
+    totalRecordCount = firstPage->recordcount;
+    readRecordCount = firstPage->currentnum;
+    pageRecordCount = firstPage->arrynum;
+    /* 即使返回BREAK，已取得的句柄也必须在退出时关闭。 */
+    if(readResult!=DBC_ERR_SUCCESS || readRecordCount>totalRecordCount || pageRecordCount>readRecordCount)
+    {
+        goto cleanup;
+    }
+
+    for(;;)
+    {
+        /* 3、遍历当前页：先检查记录边界，再筛选本表、本DI的数据。 */
+        for(recordIndex=0; recordIndex<pageRecordCount; recordIndex++)
+        {
+            if((uint32)recordOffset+sizeof(DBC_RECORD_RESP_T)-1>bufferLength)
+            {
+                goto cleanup;
+            }
+            record = (DBC_RECORD_RESP_T *)(buffer+recordOffset);
+            payloadSize = record->datalen ? record->datalen : 1;
+            if((uint32)recordOffset+sizeof(DBC_RECORD_RESP_T)-1+payloadSize>bufferLength)
+            {
+                goto cleanup;
+            }
+            recordOffset += (uint16)(sizeof(DBC_RECORD_RESP_T)-1+payloadSize);
+
+            if(record->metid!=mpno || record->dataid!=storageId ||
+                memcmp(record->crcaux,meter->cfg.basic.addr.szaddr,6)!=0)
+            {
+                continue;
+            }
+            if(!record->datalen || record->datalen>50 ||
+                record->frozentime<request.tm_from || record->frozentime>=request.tm_to)
+            {
+                continue;
+            }
+
+            /* 4、定位要求的采样点；非采样时刻跳过，重复记录只检查第一次。 */
+            timeOffset = record->frozentime - request.tm_from;
+            pointIndex = 0;
+            if(range->pointCount>1)
+            {
+                if(timeOffset % (range->intervalMin * 60))
+                {
+                    continue;
+                }
+                pointIndex = timeOffset / (range->intervalMin * 60);
+            }
+            if(seenPoints[pointIndex >> 3] & (1 << (pointIndex & 7)))
+            {
+                continue;
+            }
+            seenPoints[pointIndex >> 3] |= (uint8)(1 << (pointIndex & 7));
+            matchedPointCount++;
+
+            /* 5、同一存储记录可对应多个请求子项，分别检查其必需字段。
+             * 字段无效只清除对应DI的valid，不改变已找到的时间点数量。 */
+            for(idIndex=0; idIndex<num; idIndex++)
+            {
+                if(!valid[idIndex])
+                {
+                    continue;
+                }
+                if(!_GetCurveCheckInfo(ids[idIndex],&checkInfo) || checkInfo.storageId!=storageId)
+                {
+                    continue;
+                }
+                if(!_CurveDataValid(mpno,ids[idIndex],record->databuf,record->datalen))
+                {
+                    valid[idIndex] = FALSE;
+                }
+            }
+        }
+
+        /* 6、当前页处理完毕：点数齐全则结束，否则继续读取下一页。 */
+        if(matchedPointCount==range->pointCount)
+        {
+            complete = TRUE;
+            break;
+        }
+        if(readRecordCount>=totalRecordCount || !queryHandle[0])
+        {
+            break;
+        }
+        bufferLength = sizeof(buffer);
+        readResult = dataCenter_ReadRecordStep(queryHandle,buffer,&bufferLength);
+        if(readResult!=DBC_ERR_SUCCESS || bufferLength<sizeof(uint16))
+        {
+            goto cleanup;
+        }
+        pageRecordCount = ((DBC_READRECORDSTEP_T *)buffer)->arrynum;
+        if(!pageRecordCount || pageRecordCount>totalRecordCount-readRecordCount)
+        {
+            goto cleanup;
+        }
+        readRecordCount += pageRecordCount;
+        recordOffset = sizeof(uint16);
+    }
+
+cleanup:
+    /* 所有打开查询后的退出路径，都在这里关闭句柄并释放位图。 */
+    if(queryHandle[0])
+    {
+        dataCenter_ReadRecordEnd(queryHandle,NULL,0);
+    }
+    free(seenPoints);
+    return complete;
+}
+
+void M645_CheckCurveRange(uint16 mpno,const uint32 *originalIds,uint8 num,
+    const TCurveCheckRange *range,uint8 *valid)
+{
+    uint8 i,j;
+    uint64 lastTime;
+    TCurveCheckInfo info,other;
+    CSG_METER_T *meter;
+
+    if(!valid)
+        return;
+    memset(valid,0,num);
+    if(!originalIds || !range || !range->pointCount)
+        return;
+    if(range->pointCount>1 && !range->intervalMin)
+        return;
+    lastTime = (uint64)range->startTimeMin
+        + (uint64)(range->pointCount-1)*range->intervalMin;
+    if(lastTime > 0xFFFFFFFFUL/60)
+        return;
+    meter = pGetMeter(mpno);
+    if(!meter)
+        return;
+    for(i=0; i<num; i++)
+        valid[i] = (uint8)_GetCurveCheckInfo(originalIds[i],&info);
+
+    /* 相别、方向等子项共用存储DI，一次读取后校验记录结构及时间点是否齐全。 */
+    for(i=0; i<num; i++)
+    {
+        if(!_GetCurveCheckInfo(originalIds[i],&info))
+            continue;
+        for(j=0; j<i; j++)
+            if(_GetCurveCheckInfo(originalIds[j],&other)
+                && other.storageId==info.storageId)
+                break;
+        if(j<i)
+            continue;
+        if(!_CheckCurveStoredRange(mpno,info.storageId,originalIds,num,range,valid))
+        {
+            /* 缺点、查询失败或分页异常时，同一存储DI的各子项均不能判为齐全。 */
+            for(j=i; j<num; j++)
+                if(_GetCurveCheckInfo(originalIds[j],&other) && other.storageId==info.storageId)
+                    valid[j] = FALSE;
+        }
+    }
 }
 
 static void _SaveCurveRecord(uint16 mpno,uint32 requestId,uint32 storageId,uint32 time,uint8 *buf,uint16 len,BOOL *valid)
 {
-	db_WriteRecordData(mpno,storageId,time,buf,len);
-	if(!_CurveDataValid(mpno,requestId,buf,len))
+	BOOL saved = db_WriteRecordData(mpno,storageId,time,buf,len);
+	if(!saved || !_CurveDataValid(mpno,requestId,buf,len))
 		*valid = FALSE;
 }
 
 // 正反向按同一冻结时间合并，保留另一方向已有有效值
-static BOOL _SaveCurveEnergy(uint16 mpno,uint32 id,uint32 time,uint8 *value,uint16 valueLen)
+static BOOL _SaveCurveEnergy(uint16 mpno,uint32 id,uint32 time,uint8 *value,uint16 valueLen,BOOL *valid)
 {
 	uint8 old[50],data[50],i,direction = (uint8)(id&0xFF);
 	uint16 oldLen = sizeof(old),oldOffset = 2,size,len = 2;
 	BOOL haveOld = _ReadCurvePoint(mpno,0x061006FF,time,old,&oldLen);
+	BOOL saved;
 
 	if(!haveOld || oldLen<2 || old[0]!=dt_array || old[1]!=4)
 		haveOld = FALSE;
@@ -3227,11 +3494,14 @@ static BOOL _SaveCurveEnergy(uint16 mpno,uint32 id,uint32 time,uint8 *value,uint
 		if(haveOld)
 			oldOffset+=size;
 	}
-	db_WriteRecordData(mpno,0x061006FF,time,data,len);
-	return _CurveDataValid(mpno,0x061006FF,data,len);
+	saved = db_WriteRecordData(mpno,0x061006FF,time,data,len);
+	if(!saved || !valueLen || value[0]==dt_null ||
+        !_CurveDataValid(mpno,id,data,len))
+		*valid = FALSE;
+	return saved && _CurveDataValid(mpno,0x061006FF,data,len);
 }
 
-/* Validate the complete timestamp range returned by a load-curve request. */
+/* 校验负荷曲线响应的起始时间、返回点数及允许偏移时的时间范围。 */
 static BOOL _CurveTimeValid(uint32 reqTime,uint16 taskGapMin,uint8 taskPointNum,uint32 dataTime,uint16 meterGapMin,uint8 rxPointNum)
 {
 	uint64 reqEnd, dataEnd;
@@ -3240,7 +3510,7 @@ static BOOL _CurveTimeValid(uint32 reqTime,uint16 taskGapMin,uint8 taskPointNum,
 	if(rxPointNum == 0)
 		return FALSE;
 
-	/* A supplement/single-point task may have no interval. */
+	/* 补采或单点任务可能未设置间隔；起始时间一致时按以下条件校验点数。 */
 	if(dataTime == reqTime)
 	{
 		if((taskGapMin == 0) || (taskPointNum == 0))
@@ -3256,13 +3526,13 @@ static BOOL _CurveTimeValid(uint32 reqTime,uint16 taskGapMin,uint8 taskPointNum,
 		return rxPointNum <= taskPointNum;
 	}
 
-	/* Relax timestamp matching only for a valid multi-point task. */
+	/* 仅在任务间隔有效、任务为多点且表计间隔大于任务间隔时，允许起始时间偏移。 */
 	if((taskGapMin == 0) || (taskPointNum <= 1) ||
 		(meterGapMin <= taskGapMin))
 		return FALSE;
 
 	reqPointNum = ((uint32)taskGapMin * taskPointNum) / meterGapMin;
-	/* Match the minimum one-point request, retaining the window check. */
+	/* 与发送端至少请求一个点的处理保持一致，仍需校验返回数据是否位于任务时间窗口内。 */
 	if(reqPointNum == 0)
 		reqPointNum = 1;
 	if(rxPointNum > reqPointNum)
@@ -3274,6 +3544,7 @@ static BOOL _CurveTimeValid(uint32 reqTime,uint16 taskGapMin,uint8 taskPointNum,
 	return ((uint64)dataTime >= reqTime) && (dataEnd < reqEnd);
 }
 
+/* 推进0610单点拆帧：未结束时重新置位采集标志，结束时恢复窗口起始时间并清除拆帧状态。 */
 static void _CurveSplit0610Next(TMasterFramePara *pPara)
 {
 	TMDLT645 *pApp=(TMDLT645 *)pPara->App;
@@ -3293,7 +3564,7 @@ static void _CurveSplit0610Next(TMasterFramePara *pPara)
 	}
 }
 
-static void _Rx_CurveEx(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pInBuf,uint8 byLen)
+static uint8 _DecodeCurvePoints(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pInBuf,uint8 byLen,BOOL *segmentValid)
 {
 uint8 pointSize = 0, totalPoints = 0, pt = 0;
 uint8 *pData = NULL, *pCur = NULL;
@@ -3309,12 +3580,14 @@ TTime tTime;
 uint16 gapMin = 15;
 uint16 taskGapMin;
 uint8  gapClass;
-BOOL pointValid=TRUE, energyValid=TRUE;
+BOOL pointValid=TRUE, allPointsValid=TRUE, energyValid=TRUE;
 
+    if(segmentValid)
+        *segmentValid = FALSE;
 	dwType = pPara->dwMainOad;
 	if(byLen < 5)
 	{
-		return;
+		return 0;
 	}
 	tTime.wYear = (uint16)(2000+Bcd2Bin(pBuf[4]));
 	tTime.Mon = Bcd2Bin(pBuf[3]);
@@ -3340,24 +3613,30 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 	pointSize = _GetCurveDataSize(pPara->dwMainOad);
 	if(pointSize == 0)
 	{
-		return;
+		return 0;
 	}
 	if((byLen - 5) % pointSize)
 	{
-		return;
+		return 0;
 	}
 	totalPoints = (byLen - 5) / pointSize;
 	if(totalPoints == 0)
 	{
-		return;
+		return 0;
 	}
 
 	taskGapMin = (uint16)(pPara->dwMpCjInterval/60);
+	if(pApp->curveSplitMode==1)
+	{
+		if(HIWORD(dwType)!=0x0610 || pApp->curveSplitDataId!=dwType ||
+			pApp->curveSplitMpNo!=wMPNo || pApp->curveSplitTaskTime!=pPara->dwTaskTime ||
+			pApp->curveSplitIndex>=pApp->curveSplitTotal || totalPoints!=1 ||
+			data_time!=pApp->curveSplitBaseTime+(uint32)pApp->curveSplitIndex*taskGapMin)
+			return 0;
+	}
 	if(!_CurveTimeValid(pPara->dwDataSaveTime,taskGapMin,pPara->byMpPointNum,data_time,gapMin,totalPoints))
 	{
-		app_Trace("[Rx_Curv] MP=%02X datatime=%d taskTime=%d taskGap=%u meterGap=%u points=%u",
-			wMPNo,data_time,pPara->dwDataSaveTime,taskGapMin,gapMin,totalPoints);
-		return;
+		return 0;
 	}
 
 	pBuf += 5;
@@ -3366,6 +3645,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 	for(pt = 0; pt < totalPoints; pt++)
 	{
 		pCur = pData + pt * pointSize;
+        pointValid = TRUE;
 
 		switch(dwType)
 		{
@@ -3396,7 +3676,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061201FF:
 			Num = pointSize/2;
 			if(Num>3)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = max(3,Num);
 			dataLen	= 2;
@@ -3448,7 +3728,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x06120900:
 			Num = pointSize/3;
 			if(Num>3)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = max(3,Num);
 			dataLen = 2;
@@ -3529,7 +3809,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061203FF:
 			Num = pointSize/3;
 			if(Num>4)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = max(4,Num);
 			dataLen = 2;
@@ -3560,7 +3840,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061204FF:
 			Num = pointSize/3;
 			if(Num>4)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = max(4,Num);
 			dataLen = 2;
@@ -3617,7 +3897,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061205FF:
 			Num = pointSize/2;
 			if(Num>4)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = max(4,Num);
 			dataLen = 2;
@@ -3647,7 +3927,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061206FF:
 			Num = pointSize/4;
 			if(Num>4)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = 4;
 			dataLen = 2;
@@ -3689,7 +3969,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061207FF:
 			Num = pointSize/4;
 			if(Num>4)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = 4;
 			dataLen = 2;
@@ -3715,7 +3995,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061208FF:
 			Num = pointSize/3;
 			if(Num>2)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = max(2,Num);
 			dataLen = 2;
@@ -3749,7 +4029,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x06110EFF:
 			Num = pointSize/5;
 			if(Num>4)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = 4;
 			dataLen = 2;
@@ -3778,7 +4058,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061106FF:
 			Num = pointSize/5;
 			if(Num>2)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = 2;
 			dataLen = 2;
@@ -3807,7 +4087,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061107FF:
 			Num = pointSize/5;
 			if(Num>4)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = 4;
 			dataLen = 2;
@@ -3837,7 +4117,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x06110AFF:
 			Num = pointSize/5;
 			if(Num>2)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = 2;
 			dataLen = 2;
@@ -3878,7 +4158,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 			}
 			else
 				pointValid = FALSE;
-			if(!_SaveCurveEnergy(wMPNo,dwType,data_time+pt*gapMin,Data,dataLen))
+			if(!_SaveCurveEnergy(wMPNo,dwType,data_time+pt*gapMin,Data,dataLen,&pointValid))
 				energyValid = FALSE;
 			break;
 		case 0x06100701:
@@ -3919,7 +4199,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 			break;
 		case 0x02800001://零线电流
 			if(byLen < 3)
-				return;
+				return 0;
 			dataLen = 0;
 			dwTmp	= MDW(0,(uint8)(pBuf2[2]&0x7f),pBuf2[1],pBuf2[0]);
 			if(IsBCD(dwTmp))
@@ -3940,7 +4220,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 			break;
 		case 0x0220000D://零序电流
 			if(byLen < 3)
-				return;
+				return 0;
 			dataLen = 0;
 			dwTmp	= MDW(0,(uint8)(pBuf2[2]&0x7f),pBuf2[1],pBuf2[0]);
 			if(IsBCD(dwTmp))
@@ -3962,7 +4242,7 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 		case 0x061030FF:	//高精度组合无功总电能块
 			Num = pointSize/5;
 			if(Num>2)
-				return;
+				return 0;
 			Data[0] = dt_array;
 			Data[1] = 2;
 			dataLen = 2;
@@ -3988,13 +4268,24 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 				Data[dataLen++] = dt_null;
 			_SaveCurveRecord(wMPNo,dwType,pPara->dwMainOad,data_time+pt*gapMin,&Data[0], dataLen,&pointValid);
 			break;
+        default:
+            pointValid = FALSE;
+            break;
 		}
+        if(!pointValid)
+            allPointsValid = FALSE;
 	}
 	if(HIWORD(dwType)==0x0610)
 	{
-		BOOL complete = pointValid && totalPoints==pApp->curveRequestNum;
+		BOOL complete = allPointsValid && totalPoints==pApp->curveRequestNum;
 		if(pApp->curveSplitMode==1)
 		{
+            /* 电能块完成条件也要累计整段，不能只看最后一帧的合并结果。 */
+            if(pApp->curveSplitIndex==0)
+                pApp->curveSplitEnergyValid = TRUE;
+            if(!energyValid)
+                pApp->curveSplitEnergyValid = FALSE;
+            energyValid = pApp->curveSplitEnergyValid;
 			if(complete)
 				pApp->curveSplitValid++;
 			complete = complete && (uint8)(pApp->curveSplitIndex+1)==pApp->curveSplitTotal && pApp->curveSplitValid==pApp->curveSplitTotal;
@@ -4010,6 +4301,14 @@ BOOL pointValid=TRUE, energyValid=TRUE;
 	for(pt=0; pt<totalPoints; pt++)
 	    AddReUpList(pPara->wTaskNo,wMPNo,pPara->dwMainOad,data_time+(uint32)pt*gapMin);
 	_CurveSplit0610Next(pPara);
+    if(segmentValid)
+        *segmentValid = allPointsValid;
+    return totalPoints;
+}
+
+static void _Rx_CurveEx(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pInBuf,uint8 byLen)
+{
+    _DecodeCurvePoints(pPara,wMPNo,pInBuf,byLen,NULL);
 }
 
 static void _Rx_CurveCycleFrz(TMasterFramePara* pPara, uint16 wMPNo, uint8* pInBuf, uint8 byLen)
@@ -4071,122 +4370,113 @@ static void _Rx_CurveCycleFrz(TMasterFramePara* pPara, uint16 wMPNo, uint8* pInB
 }
 
 static void _Rx_CurveCCO(TMasterFramePara *pPara,uint16 wMPNo,uint8 *pInBuf,uint8 byLen)
-{//模块负荷记录
-	TCCOLoad *pload = (TCCOLoad*)pInBuf;
-	uint32 dataid;
-	uint8 item_num[9] = {3,3,4,4,4,4,4,2,1};
-	uint8 item_len[9] = {2,3,3,3,2,4,4,3,3};
-	uint8 i,*pbuf=&pload->databuf[0];
-	uint8 len=0,tmp_len=0;
-	uint8 szBuf[128]={0};
-	uint8 idx=0;
-	TMDLT645 *pApp=(TMDLT645 *)pPara->App;
-	uint16 offset, size, seen = 0;
-	uint8 j, pt, expectedPoints = 1, expectedGap = 15;
-	TTime expectedTime;
-	uint8 timeBuf[5];
-	BOOL bNeedNext = (pApp->curveSplitMode == 2)
-		&& ((uint8)(pApp->curveSplitIndex + 1) < pApp->curveSplitTotal);
+{
+    TCCOLoad *load = (TCCOLoad *)pInBuf;
+    TMDLT645 *app = (TMDLT645 *)pPara->App;
+    uint8 i,j,expectedPoints=1,expectedGap=15;
+    uint8 decodedPoints,curveBuf[128],timeBuf[5];
+    uint16 offset,size,seen=0,pointOffset=0,totalPoints=1;
+    uint32 dataid,requestTime=pPara->dwDataSaveTime;
+    TTime expectedTime;
+    BOOL needNext=FALSE,segmentValid;
 
-	/* 写入数据或推进分段采集前，先校验整个帧。 */
-	if((byLen < 11) || !pApp->ccoRequestNum ||
-		(pload->id_num != pApp->ccoRequestNum))
-		return;
-	if(pPara->dwMpCjInterval)
-		expectedGap = (uint8)(pPara->dwMpCjInterval/60);
-	if(pApp->curveSplitMode == 2)
-	{
-		expectedPoints = (uint8)(pPara->byMpPointNum - pApp->curveSplitIndex * 2);
-		if(expectedPoints > 2)
-			expectedPoints = 2;
-	}
-	Min2Time(pPara->dwDataSaveTime,&expectedTime);
-	timeBuf[0] = Bin2Bcd(expectedTime.Min);
-	timeBuf[1] = Bin2Bcd(expectedTime.Hour);
-	timeBuf[2] = Bin2Bcd(expectedTime.Day);
-	timeBuf[3] = Bin2Bcd(expectedTime.Mon);
-	timeBuf[4] = Bin2Bcd((uint8)(expectedTime.wYear-2000));
-	if((pload->point_num != expectedPoints) || (pload->interv != expectedGap) ||
-		memcmp(pload->start_time,timeBuf,5))
-		return;
-	offset = 11;
-	for(i=0; i<pload->id_num; i++)
-	{
-		if(offset + 4 > byLen)
-			return;
-		dataid = MDW(pInBuf[offset+3],pInBuf[offset+2],pInBuf[offset+1],pInBuf[offset]);
-		offset += 4;
-		for(j=0; j<pApp->ccoRequestNum; j++)
-			if(pApp->ccoRequestIds[j] == dataid)
-				break;
-		if((j == pApp->ccoRequestNum) || (seen & (1<<j)))
-			return;
-		seen |= (1<<j);
-		size = _GetCurveDataSize(dataid);
-		if(!size || offset + size * expectedPoints > byLen ||
-			size * expectedPoints + 5 > sizeof(szBuf))
-			return;
-		offset += size * expectedPoints;
-	}
-	if(offset != byLen)
-		return;
-	dataid = pload->firstid;
+    if(byLen<11 || !app->ccoRequestNum
+        || app->ccoRequestNum>ArraySize(app->ccoRequestIds)
+        || load->id_num!=app->ccoRequestNum)
+        return;
+    if(pPara->dwMpCjInterval)
+    {
+        if(pPara->dwMpCjInterval/60>255 || pPara->dwMpCjInterval/60==0)
+            return;
+        expectedGap = (uint8)(pPara->dwMpCjInterval/60);
+    }
+    if(app->curveSplitMode==2)
+    {
+        totalPoints = pPara->byMpPointNum;
+        pointOffset = (uint16)app->curveSplitIndex*CCO_CURVE_POINTS_PER_FRAME;
+        if(pointOffset>=totalPoints)
+            return;
+        expectedPoints = (uint8)min(CCO_CURVE_POINTS_PER_FRAME,totalPoints-pointOffset);
+        requestTime = app->curveSplitBaseTime + (uint32)pointOffset*expectedGap;
+        needNext = pointOffset+expectedPoints<totalPoints;
+    }
 
-	for(i=0; i<pload->id_num; i++)
-	{
-        if((dataid < 0x06120101) || (dataid > 0x06120900))
-			break;
-		idx = (uint8)(LHBYTE(dataid) - 1);
-		if(LLBYTE(dataid) == 0xFF)
-			tmp_len = item_num[idx] * item_len[idx] * pload->point_num;
-		else
-			tmp_len = item_len[idx] * pload->point_num;
-		//按照标准645规约中0610曲线格式组包
-		memset(szBuf,0,sizeof(szBuf));
-		len = 0;
-		memcpy(&szBuf[len],pload->start_time,5);
-        len += 5;
-		memcpy(&szBuf[len],pbuf,tmp_len);
-		len += tmp_len;
-        //处理数据
-		pPara->dwMainOad = dataid;
-		_Rx_CurveEx(pPara,wMPNo,szBuf,len);
-		for(j=0; j<pApp->ccoRequestNum; j++)
-			if(pApp->ccoRequestIds[j] == dataid)
-				break;
-		size = tmp_len / expectedPoints;
-		for(pt=0; pt<expectedPoints; pt++)
-			if(!check_dataSame(pbuf + pt*size,size,0xFF))
-				pApp->ccoValidPoints[j]++;
-		if(!bNeedNext && (pApp->ccoValidPoints[j] ==
-			((pApp->curveSplitMode == 2) ? pPara->byMpPointNum : 1)))
-			fresh_task_fail(wMPNo,pPara->wTaskNo,pPara->dwTaskTime,dataid);
-		if(bNeedNext)
-		{
-			uint16 flag,blockFlag;
-			uint32 nextId = dataid;
-			if(protocol_645_id2flag(&nextId,&flag,&blockFlag,TD12))
-				SetFlagEx(blockFlag,pPara->cj_Flags);
-		}
-		//下一个数据项
-		pbuf += tmp_len;
-		if(i + 1 < pload->id_num)
-		{
-			dataid = MDW(pbuf[3],pbuf[2],pbuf[1],pbuf[0]);
-			pbuf += 4;
-		}
-	}
-	if(pApp->curveSplitMode == 2)
-	{
-		if(bNeedNext)
-			pApp->curveSplitIndex++;
-		else
-		{
-			pPara->dwDataSaveTime = pApp->curveSplitBaseTime;
-			pApp->curveSplitMode = 0;
-			pApp->curveSplitIndex = 0;
-		}
-	}
+    /* 根据分段索引计算时间，避免下一帧尚未发送时，上一段的重复响应被再次计入。 */
+    Min2Time(requestTime,&expectedTime);
+    timeBuf[0] = Bin2Bcd(expectedTime.Min);
+    timeBuf[1] = Bin2Bcd(expectedTime.Hour);
+    timeBuf[2] = Bin2Bcd(expectedTime.Day);
+    timeBuf[3] = Bin2Bcd(expectedTime.Mon);
+    timeBuf[4] = Bin2Bcd((uint8)(expectedTime.wYear-2000));
+    if(load->point_num!=expectedPoints || load->interv!=expectedGap
+        || memcmp(load->start_time,timeBuf,5))
+        return;
+
+    /* 写入本帧的任何数据项之前，先校验所有数据标识及数据长度。 */
+    offset = 11;
+    for(i=0; i<load->id_num; i++)
+    {
+        if(offset+4>byLen)
+            return;
+        dataid = MDW(pInBuf[offset+3],pInBuf[offset+2],pInBuf[offset+1],pInBuf[offset]);
+        offset += 4;
+        for(j=0; j<app->ccoRequestNum; j++)
+            if(app->ccoRequestIds[j]==dataid)
+                break;
+        if(j==app->ccoRequestNum || (seen & (1U<<j))
+            || HIWORD(dataid)!=0x0612 || !M645_IsCurveCheckSupported(dataid))
+            return;
+        seen |= (uint16)(1U<<j);
+        size = _GetCurveDataSize(dataid)*expectedPoints;
+        if(!size || offset+size>byLen || size+5>sizeof(curveBuf))
+            return;
+        offset += size;
+    }
+    if(offset!=byLen)
+        return;
+
+    offset = 11;
+    for(i=0; i<load->id_num; i++)
+    {
+        dataid = MDW(pInBuf[offset+3],pInBuf[offset+2],pInBuf[offset+1],pInBuf[offset]);
+        offset += 4;
+        size = _GetCurveDataSize(dataid)*expectedPoints;
+        memcpy(curveBuf,load->start_time,5);
+        memcpy(curveBuf+5,pInBuf+offset,size);
+        pPara->dwMainOad = dataid;
+        decodedPoints = _DecodeCurvePoints(pPara,wMPNo,curveBuf,(uint8)(size+5),
+            &segmentValid);
+        segmentValid = segmentValid && decodedPoints==expectedPoints;
+        for(j=0; j<app->ccoRequestNum; j++)
+            if(app->ccoRequestIds[j]==dataid)
+                break;
+
+         /* 如果前面的分段无效或缺失，则连续有效数据前缀保持不完整。
+         * 重复分段不会被重复计入。 */
+        if(segmentValid && app->ccoValidPrefix[j]==pointOffset)
+            app->ccoValidPrefix[j] = (uint8)(pointOffset+expectedPoints);
+        if(!needNext && app->ccoValidPrefix[j]==totalPoints)
+            fresh_task_fail(wMPNo,pPara->wTaskNo,pPara->dwTaskTime,dataid);
+        if(needNext)
+        {
+            uint16 flag,blockFlag;
+            uint32 nextId = dataid;
+            if(protocol_645_id2flag(&nextId,&flag,&blockFlag,TD12))
+                SetFlagEx(blockFlag,pPara->cj_Flags);
+        }
+        offset += size;
+    }
+    if(app->curveSplitMode==2)
+    {
+        if(needNext)
+            app->curveSplitIndex++;
+        else
+        {
+            pPara->dwDataSaveTime = app->curveSplitBaseTime;
+            app->curveSplitMode = 0;
+            app->curveSplitIndex = 0;
+        }
+    }
 }
 
 //整点冻结
@@ -5974,7 +6264,7 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 			Trace("645 recv length[%d]err DI[%x]!!!",pBuf[9],dwDI);
 		else if(byErr == 1)
 		{
-			if(HIWORD(pApp->last_cj_dataid) != 0x0610)
+			if(HIWORD(pApp->last_cj_dataid)!=0x0610 && HIWORD(pApp->last_cj_dataid)!=0x0612)
 				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,pApp->last_cj_dataid);
 			if(_IsSinglemp0610Block(wMPNo,pApp->last_cj_dataid))
 			{
@@ -6002,7 +6292,7 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 		}
 		else
 		{//对正反有无功电能在回应异常的情况下，需要检验是否需要重读
-			if(HIWORD(pApp->last_cj_dataid) != 0x0610)
+			if(HIWORD(pApp->last_cj_dataid)!=0x0610 && HIWORD(pApp->last_cj_dataid)!=0x0612)
 				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,pApp->last_cj_dataid);
 		}
 		return;
@@ -6028,14 +6318,8 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	if(dwDI != 0x05060001)
 	{
 		uint32 csgId = protocol_CsgId2Dlt645Id(dwDI,TD21);
-		if((HIWORD(csgId) == 0x0610) && (pRxFm->byDataLen == 4))
-		{
-			if(GetMin()/15 != pFramePara->dwDataSaveTime/15)
-			{
-				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,csgId);
-			}
-		}
-		else if(HIWORD(csgId) != 0x0610)
+		/* 曲线仅在完整解码并保存后登记成功，空响应不能置位。 */
+		if(HIWORD(csgId)!=0x0610 && HIWORD(csgId)!=0x0612)
 			fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,csgId);
 	}
 #if(1)

@@ -97,6 +97,7 @@ BOOL LoopGetDataByTime(TCSG_FULL_FRAME_AFN_BASE	*pAfnBaseDwn,
 
 void DealTaskData(TCSG_DATA_SHELL_BASE *pShBaseUp,TCSG_FULL_FRAME_AFN_BASE *pAfnBaseDwn,TCSG_DATA_UNIT_ID DataUnit,TTime *pTime,TTime *pETime);
 BOOL GetTaskData(uint16 wPn,uint32 dwDI,TTime *pTime,TCSG_DATA_SHELL_BASE *pShBaseUp);
+BOOL GetTaskReportData(uint16 wTaskNo,uint16 wPn,uint32 dwDI,TTime *pTime,TCSG_DATA_SHELL_BASE *pShBaseUp);
 void mpReadAreaResult(uint32 dwDI,uint8 byFrameNo,TCSG_DATA_SHELL_BASE *pShBaseUp);
 T3Bytes Dword2T3Byte(uint32 dwSrc);
 void DataofDB2CSGBCD(uint8 byType, void * pOut,const void * pIn);
@@ -164,12 +165,12 @@ typedef struct _TCSGUpTimeCalc {
 	uint32 dwCjIntervalMin;  /* 采集周期（分） */
 	uint8  byUpUnit;         /* 0分 1时 2日 3月 */
 	uint8  byCjUnit;         /* 0分 1时 2日 3月 */
+	uint8  bySampleRatio;    /* 抽取倍率，0按1处理 */
 }TCSGUpTimeCalc;
 
-void   csgUpTimeCalcInit(TCSGUpTimeCalc *pCalc,uint8 byUpUnit,uint16 wUpPeriod,uint8 byCjUnit,uint16 wCjPeriod,uint32 dwUpBaseMin);
+uint32 csgPeriodToMinutes(uint8 unit,uint16 period);
 uint32 csgTimeAlignDown(uint32 dwTimeMin,uint32 dwBaseMin,uint32 dwIntervalMin);
-uint32 csgUpTimeData2Report(uint32 dwDataMin,const TCSGUpTimeCalc *pCalc);
-uint32 csgUpTimeReportDataStart(uint32 dwReportMin,const TCSGUpTimeCalc *pCalc);
+BOOL   csgUpTimeReportWindow(uint32 dwReportMin,const TCSGUpTimeCalc *pCalc,uint32 *pStart,uint32 *pEnd);
 
 BOOL csgtask_get_info(TASK_PARA_TYPE tpType,uint8 byTaskNo,uint8* pPara,uint32 size);
 uint8 csgtask_getType(uint32 dataId);

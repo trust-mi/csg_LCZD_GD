@@ -3452,7 +3452,10 @@ void AddDefaultRealtimeTask(uint8 type,BOOL bTaskValid)
 	TCSG_E0000230 *pCommCfg=(TCSG_E0000230 *)Buff;
 
 	cjUnit   = 0;
-	cjInterv = 2;
+	if(GetMPNum(0,NULL) <= 10)
+		cjInterv = 2;
+	else
+		cjInterv = 5;
 	cjCount  = 0;
 	cjDataId[cjCount++] = 0x0001FF00;
 	cjDataId[cjCount++] = 0x0002FF00;
@@ -3495,41 +3498,63 @@ void AddDefaultRealtimeTask(uint8 type,BOOL bTaskValid)
 }
 
 #ifdef FUNC_CURVE_REPORT
-typedef struct _T0612STATUS{
-	uint32 savetime;   //存储时标
-	uint8  flag;       //需补报标识
-}T0612STATUS;
+/* 仅记录正常上报取数失败，按任务、测量点、完整DI和数据时间隔离。 */
+typedef struct {
+	uint32 savetime;
+	uint32 dataId;
+	uint16 taskno;
+	uint16 mpno;
+}TCurveReportFailure;
 
-T0612STATUS curve_0612_status[CSG_MAX_MP_NUM];
+static TCurveReportFailure curve_report_failures[MAX_REUP_POINT];
+static uint16 curve_failure_used;
+static uint16 curve_failure_replace;
 
-void saveCurveStatus(uint16 mpno,uint32 dataId,uint32 savetime,BOOL bResult)
-{
-	if(HIWORD(dataId) != 0x0612)
-		return;
-	if(mpno >= CSG_MAX_MP_NUM)
-		return;
-	if(bResult)
-	{//数据有效
-		curve_0612_status[mpno].savetime = 0;
-		curve_0612_status[mpno].flag = 0;
-	}
-	else
-	{//数据无效
-		curve_0612_status[mpno].savetime = savetime;
-		curve_0612_status[mpno].flag = 1;		
-	}
-}
+static BOOL _IsFailed(uint16 taskno,uint16 mpno,uint32 dataId,uint32 savetime)
+{//查找正常上报取数失败记录，去重
+	uint16 i;
+	TCurveReportFailure *pFail;
 
-static BOOL _IsFailed(uint16 mpno,uint32 savetime)
-{
-	if(mpno >= CSG_MAX_MP_NUM)
-		return FALSE;
-	if(curve_0612_status[mpno].savetime == savetime)
+	for(i=0; i<curve_failure_used; i++)
 	{
-		if(curve_0612_status[mpno].flag == 1)
+		pFail = &curve_report_failures[i];
+		if(pFail->taskno == taskno && pFail->mpno == mpno &&
+			pFail->dataId == dataId && pFail->savetime == savetime)
 			return TRUE;
 	}
 	return FALSE;
+}
+
+void saveCurveStatus(uint16 taskno,uint16 mpno,uint32 dataId,uint32 savetime,BOOL bResult)
+{//保存正常上报取数失败记录
+	uint16 i;
+	TCurveReportFailure *pFail;
+
+	if(bResult)
+		return;//其他通道读取成功时，直接返回
+	if(HIWORD(dataId) != 0x0610 && HIWORD(dataId) != 0x0612)
+		return;
+	if(_IsFailed(taskno,mpno,dataId,savetime))
+		return;
+
+	//缓存未满时追加，已满时循环覆盖
+	if(curve_failure_used < MAX_REUP_POINT)
+	{
+		i = curve_failure_used;
+		curve_failure_used++;
+	}
+	else
+	{
+		i = curve_failure_replace;
+		curve_failure_replace++;
+		if(curve_failure_replace >= MAX_REUP_POINT)
+			curve_failure_replace = 0;
+	}
+	pFail = &curve_report_failures[i];
+	pFail->taskno = taskno;
+	pFail->mpno = mpno;
+	pFail->dataId = dataId;
+	pFail->savetime = savetime;
 }
 
 BOOL _IsExistCurveIdTask(uint16 dataOI)
@@ -3597,28 +3622,6 @@ static void _curve_DealReportTask(uint32 taskId,BOOL bFlag)
 
 #endif //#ifdef FUNC_CURVE_REPORT
 
-void csgUpTimeCalcInit(TCSGUpTimeCalc *pCalc,uint8 byUpUnit,uint16 wUpPeriod,
-                       uint8 byCjUnit,uint16 wCjPeriod,uint32 dwUpBaseMin)
-{
-	memset(pCalc,0,sizeof(*pCalc));
-	pCalc->byUpUnit    = byUpUnit;
-	pCalc->dwUpBaseMin = dwUpBaseMin;
-	switch(byUpUnit)
-	{
-	case 0: pCalc->dwUpIntervalMin = wUpPeriod; break;
-	case 1: pCalc->dwUpIntervalMin = (uint32)wUpPeriod*60; break;
-	case 2: pCalc->dwUpIntervalMin = (uint32)wUpPeriod*1440; break;
-	case 3: pCalc->dwUpIntervalMin = wUpPeriod; break; /* 月 */
-	}
-	switch(byCjUnit)
-	{
-	case 0: pCalc->dwCjIntervalMin = wCjPeriod; break;
-	case 1: pCalc->dwCjIntervalMin = (uint32)wCjPeriod*60; break;
-	case 2: pCalc->dwCjIntervalMin = (uint32)wCjPeriod*1440; break;
-	case 3: pCalc->dwCjIntervalMin = wCjPeriod; break; /* 月 */
-	}
-}
-
 uint32 csgTimeAlignDown(uint32 dwTimeMin,uint32 dwBaseMin,uint32 dwIntervalMin)
 {
 	if(dwIntervalMin == 0 || dwTimeMin < dwBaseMin)
@@ -3626,29 +3629,106 @@ uint32 csgTimeAlignDown(uint32 dwTimeMin,uint32 dwBaseMin,uint32 dwIntervalMin)
 	return dwBaseMin + ((dwTimeMin - dwBaseMin)/dwIntervalMin)*dwIntervalMin;
 }
 
-uint32 csgUpTimeData2Report(uint32 dwDataMin,const TCSGUpTimeCalc *pCalc)
+/* 正常上报与补报共用数据窗口，结束时间为开区间，单位均为分钟。 */
+BOOL csgUpTimeReportWindow(uint32 dwReportMin,const TCSGUpTimeCalc *pCalc,
+                          uint32 *pStart,uint32 *pEnd)
 {
-	uint32 dwData;
-	if(!pCalc || (pCalc->byUpUnit > 2) || (pCalc->dwUpIntervalMin == 0)
-		|| (dwDataMin < pCalc->dwUpBaseMin))
-		return pCalc ? pCalc->dwUpBaseMin : 0;
-	dwData = dwDataMin;
-	if((pCalc->dwUpBaseMin % pCalc->dwUpIntervalMin) && pCalc->dwCjIntervalMin
-		&& (dwDataMin > pCalc->dwUpBaseMin + pCalc->dwCjIntervalMin))
-		dwData = dwDataMin - pCalc->dwCjIntervalMin;
-	return pCalc->dwUpBaseMin
-		+ ((dwData - pCalc->dwUpBaseMin)/pCalc->dwUpIntervalMin + 1)*pCalc->dwUpIntervalMin;
+	uint32 interval, sample, ratio, count, start, end, span;
+
+	if(!pCalc || !pStart || !pEnd || pCalc->byUpUnit > 2 || pCalc->byCjUnit > 2)
+		return FALSE;
+	interval = pCalc->dwUpIntervalMin;
+	sample = pCalc->dwCjIntervalMin;
+	ratio = pCalc->bySampleRatio ? pCalc->bySampleRatio : 1;
+	if(!interval || !sample || dwReportMin < pCalc->dwUpBaseMin)
+		return FALSE;
+	if(interval/sample > 1)
+	{
+		count = ((interval/sample) + ratio - 1)/ratio;
+		end = csgTimeAlignDown(dwReportMin,
+			pCalc->dwUpBaseMin - pCalc->dwUpBaseMin%60,interval);
+		/* 回退跨度不超过上报周期，先检查再相减，避免无符号下溢。 */
+		span = (count-1)*sample*ratio;
+		if(end < span || end == (uint32)0xFFFFFFFF)
+			return FALSE;
+		start = end-span;
+		end++;
+	}
+	else
+	{
+		end = dwReportMin;
+		if(pCalc->dwUpBaseMin%interval)
+		{
+			if(sample > (uint32)0xFFFFFFFF-end)
+				return FALSE;
+			end += sample;
+		}
+		if(end < interval)
+			return FALSE;
+		start = end-interval;
+	}
+	*pStart = start;
+	*pEnd = end;
+	return TRUE;
 }
 
-uint32 csgUpTimeReportDataStart(uint32 dwReportMin,const TCSGUpTimeCalc *pCalc)
+static uint32 csgUpTimeData2Report(uint32 dwDataMin,const TCSGUpTimeCalc *pCalc)
 {
-	uint32 dwStart;
-	if(!pCalc || (pCalc->byUpUnit > 2) || (pCalc->dwUpIntervalMin == 0))
-		return pCalc ? pCalc->dwUpBaseMin : 0;
-	dwStart = csgTimeAlignDown(dwReportMin,pCalc->dwUpBaseMin,pCalc->dwUpIntervalMin);
-	if(pCalc->dwUpBaseMin % pCalc->dwUpIntervalMin)
-		dwStart += pCalc->dwCjIntervalMin;
-	return dwStart;
+	uint32 interval, sample, ratio, start, end, step, report;
+	uint32 last, delta, gap, count;
+
+	interval = pCalc->dwUpIntervalMin;
+	sample = pCalc->dwCjIntervalMin;
+	ratio = pCalc->bySampleRatio ? pCalc->bySampleRatio : 1;
+	if(dwDataMin < pCalc->dwUpBaseMin)
+		return 0;
+
+	step = (uint32)sample*ratio;
+	if(dwDataMin%step)
+		return 0;
+	/* 反算首个可能覆盖该点的上报轮次，再用相同窗口确认抽取点。 */
+	if(interval/sample > 1)
+	{
+		last = csgTimeAlignDown(pCalc->dwUpBaseMin,
+			pCalc->dwUpBaseMin - pCalc->dwUpBaseMin%60,interval);
+		delta = dwDataMin > last ? dwDataMin-last : 0;
+	}
+	else
+	{
+		last = pCalc->dwUpBaseMin;
+		if(pCalc->dwUpBaseMin%interval)
+		{
+			if(sample > (uint32)0xFFFFFFFF-last)
+				return 0;
+			last += sample;
+		}
+		gap = interval-((interval-1)/step)*step;
+		/* 原窗口末点为last-gap，分开处理负值，避免使用有符号时标。 */
+		if(last >= gap)
+		{
+			last -= gap;
+			delta = dwDataMin > last ? dwDataMin-last : 0;
+		}
+		else
+		{
+			gap -= last;
+			if(dwDataMin > (uint32)0xFFFFFFFF-gap)
+				return 0;
+			delta = dwDataMin+gap;
+		}
+	}
+	report = pCalc->dwUpBaseMin;
+	count = delta/interval + (delta%interval != 0);
+	if(count > ((uint32)0xFFFFFFFF-report)/interval)
+		return 0;
+	report += count*interval;
+	if(!csgUpTimeReportWindow(report,pCalc,&start,&end))
+		return 0;
+	/* 正常组帧会将窗口内的抽取时间向下规整到采样网格。 */
+	last = start + ((end-start-1)/step)*step;
+	if(dwDataMin < start/step*step || dwDataMin > last/step*step)
+		return 0;
+	return report;
 }
 
 void AddReUpList(uint16 wTaskNo,uint16 wMPNo,uint32 dwDI,uint32 dwSaveTime)
@@ -3661,6 +3741,7 @@ void AddReUpList(uint16 wTaskNo,uint16 wMPNo,uint32 dwDI,uint32 dwSaveTime)
 	uint16 wInterv = 0;
 	uint8 byRatio = 1;
 	uint32 dwUpInterv;
+	BOOL bWindowChecked = FALSE;
 
 	if (HIWORD(dwDI) == 0x0610)
 		cuv_index = 0;
@@ -3684,31 +3765,33 @@ void AddReUpList(uint16 wTaskNo,uint16 wMPNo,uint32 dwDI,uint32 dwSaveTime)
 	else
 		dwUpInterv = wInterv;
 	
-	/* 按任务上报参数计算该数据点的理论上报时间，未到或已正常上报的不补报 */
+	/* 使用已读取的普通任务配置，未到期或尚未处理的窗口不提前补报。 */
+	if(wTaskNo <= CSG_COMM_TASK_NUM_1 && cfg.byUpPeriodUnit <= 2 && cfg.byPeriodUnit <= 2)
 	{
-		TTask_Para TaskPara;
 		TCSGUpTimeCalc UpCalc;
 		TTime tUpBase;
-		uint32 dwReportMin;
+		uint32 dwReportMin, uptime1, uptime2;
 
-		memset(&TaskPara,0,sizeof(TaskPara));
-		if(csgtask_get_info(COMMTASK,(uint8)wTaskNo,TaskPara.TaskBuf,sizeof(TaskPara.TaskBuf)))
-		{
-			CSG_DTToTimeYDMHm(&TaskPara.CommTaskPara.upBaseTime,&tUpBase,TD12);
-			csgUpTimeCalcInit(&UpCalc,
-				TaskPara.CommTaskPara.byUpPeriodUnit,TaskPara.CommTaskPara.byUpPeriod,
-				TaskPara.CommTaskPara.bySamplePeriodUnit,TaskPara.CommTaskPara.bySamplePeriod,
-				Time2Min(&tUpBase));
-			if((UpCalc.byUpUnit <= 2) && UpCalc.dwUpIntervalMin && (dwSaveTime >= UpCalc.dwUpBaseMin))
-			{
-				dwReportMin = csgUpTimeData2Report(dwSaveTime,&UpCalc);
-				if(GetMin() < dwReportMin)
-					return;
-			}
-		}
+		CSG_DTToTimeYDMHm(&cfg.upBaseTime,&tUpBase,TD12);
+		UpCalc.byUpUnit = cfg.byUpPeriodUnit;
+		UpCalc.byCjUnit = cfg.byPeriodUnit;
+		UpCalc.dwUpBaseMin = Time2Min(&tUpBase);
+		UpCalc.dwUpIntervalMin = csgPeriodToMinutes(cfg.byUpPeriodUnit,cfg.byUpPeriod);
+		UpCalc.dwCjIntervalMin = csgPeriodToMinutes(cfg.byPeriodUnit,cfg.byPeriod);
+		UpCalc.bySampleRatio = cfg.bySampleRatio;
+		bWindowChecked = TRUE;
+		dwReportMin = csgUpTimeData2Report(dwSaveTime,&UpCalc);
+		if(!dwReportMin || GetMin() < dwReportMin)
+			return;
+		uptime1 = getCommTaskUpTime((uint8)wTaskNo,0)/60;
+		uptime2 = getCommTaskUpTime((uint8)wTaskNo,1)/60;
+		/* 标记在正常任务组帧后推进；CCO已读空的点可在组帧期间补报。 */
+		if((uptime1 < dwReportMin) && (uptime2 < dwReportMin) &&
+			!_IsFailed(wTaskNo,wMPNo,dwDI,dwSaveTime))
+			return;
 	}
 
-	if(GetMin()/dwUpInterv == dwSaveTime/dwUpInterv) //当前周期
+	if(!bWindowChecked && GetMin()/dwUpInterv == dwSaveTime/dwUpInterv) //月任务等保留原判断
 	{
 		uint32 uptime1,uptime2;
 		uint32 uptime = (uint32)((dwSaveTime/dwUpInterv)*dwUpInterv*60);
@@ -3718,7 +3801,7 @@ void AddReUpList(uint16 wTaskNo,uint16 wMPNo,uint32 dwDI,uint32 dwSaveTime)
 		uptime2 = (uptime2/(dwUpInterv*60))*(dwUpInterv*60);
 		if((uptime != uptime1) && (uptime != uptime2))
 		{//还未上报或者上报未完成
-			if(_IsFailed(wMPNo,dwSaveTime)&&(cuv_index == 1))
+			if(_IsFailed(wTaskNo,wMPNo,dwDI,dwSaveTime))
 			{
 				//.上报中数据读取失败，需补报
 				//Trace("---------mp %d time %s failed---",wMPNo,ctimestr(0,dwSaveTime));
@@ -3785,6 +3868,10 @@ static BOOL _check_factTaskValid(uint8 task)
 void DefTaskCheck(BOOL bInit)
 {
 	BOOL bAdd = FALSE;
+#if (APP_FK == APP_SEL)
+	static uint16 wLastMPNum = 0;
+	uint16 wMPNum = GetMPNum(0,NULL);
+#endif
 
 	//1、动态添加/删除默认任务
 #if ((APP_SEL == APP_FK) && ((MUSER == MAR_GUANG_DONG)||(MUSER == MAR_GUANG_ZHOU)))
@@ -3821,10 +3908,16 @@ void DefTaskCheck(BOOL bInit)
         AddDefaultRealtimeTask(5,FALSE);
         AddDefaultRealtimeTask(5,TRUE);
     }
-    else if(!_check_factTaskValid(5))
+	//测量点数量变化时，重新生成默认实时任务，更新采集周期
+    else if(!_check_factTaskValid(5) || (wMPNum != wLastMPNum))
     {
         AddDefaultRealtimeTask(5,TRUE);
     }
+	wLastMPNum = wMPNum;
+#else
+	/* 切换为非负控产品后，停用旧固件遗留的默认实时任务。 */
+	if(_check_factTaskValid(5))
+		AddDefaultRealtimeTask(5,FALSE);
 #endif
 	
 	//3、控制结束后停止任务

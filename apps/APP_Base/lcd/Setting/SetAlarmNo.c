@@ -101,7 +101,7 @@ TSelecAlarm *pAlarm = (TSelecAlarm *)(((size_t)pWin->hWinVar) + ArraySize(g_wsAN
 	tTTime.Hour	= (uint8)ASCII2INT(&pAlarm->szTDate[11], 2);
 	tTTime.Min	= (uint8)ASCII2INT(&pAlarm->szTDate[14], 2);
 
-	if( (dwAlmNo<0xE2000001)||(dwAlmNo>0xE2000087))
+	if( (dwAlmNo<0xE2000001)||(dwAlmNo>0xE20000FC))
 	{
 		MsgBoxAutoClose("提示","无效告警标识!",2);
 		return;

@@ -741,8 +741,10 @@ static void _cll_rx_ProxyFrame(uint8 fid,HPARA hPayLoad)
 					presp->datalen = 0;
 				gdw698_free(pBuf);
 			}
-			cllMsg_Rx->wDatalen = (uint16)(sizeof(CLL_PROXYFRAME_RESP_T)+presp->datalen);
 		}
+		//数据复制完成后再通知等待方；失败应答也返回，由调用方检查帧内容
+		cllMsg_Rx->wDatalen = (uint16)(sizeof(CLL_PROXYFRAME_RESP_T)+presp->datalen);
+		cllMsg_Rx->byRxValid = 1;
 	}
 }
 
