@@ -310,10 +310,10 @@ void TimeInOrder(TTask_Para *pTaskPara,uint8 byTaskNo,uint8 byTaskType,TTime *pS
 TCSGUpTimeCalc UpCalc;
 uint32 dwNowMin = GetSec()/60;
 uint32 dwInterval,dwCjInterval;
-uint32 dwUpBaseTime;
+uint32 dwUpBaseTime,dwSampleBaseTime;
 uint16 wUpInterval,wCjInterval;
 uint8 byUpUnit,byCjUnit,bySampleRatio;
-TTime Time;
+TTime Time,tSampleBase;
 	if(!pTaskPara || !pSTime || !pETime || !pUpTime)
 	{
 		return;
@@ -328,6 +328,7 @@ TTime Time;
 		wCjInterval = pTaskPara->CommTaskPara.bySamplePeriod;
 		bySampleRatio = pTaskPara->CommTaskPara.bySampleRatio;
 		CSG_DTToTimeYDMHm(&pTaskPara->CommTaskPara.upBaseTime, &Time, TD12);
+		CSG_DTToTimeYDMHm(&pTaskPara->CommTaskPara.sampleBaseTime, &tSampleBase, TD12);
 		break;
 	case 1: /* RELAYTASK */
 		byUpUnit    = pTaskPara->RealyTaskPara.byUpPeriodUnit;
@@ -336,6 +337,7 @@ TTime Time;
 		wCjInterval = pTaskPara->RealyTaskPara.bySamplePeriod;
 		bySampleRatio = pTaskPara->RealyTaskPara.bySampleRatio;
 		CSG_DTToTimeYDMHm(&pTaskPara->RealyTaskPara.upBaseTime, &Time, TD12);
+		CSG_DTToTimeYDMHm(&pTaskPara->RealyTaskPara.sampleBaseTime, &tSampleBase, TD12);
 		break;
 	case 2: /* MPTASK */
 		byUpUnit    = pTaskPara->MpTaskPara.byUpPeriodUnit;
@@ -344,15 +346,18 @@ TTime Time;
 		wCjInterval = pTaskPara->MpTaskPara.bySamplePeriod;
 		bySampleRatio = pTaskPara->MpTaskPara.bySampleRatio;
 		CSG_DTToTimeYDMHm(&pTaskPara->MpTaskPara.upBaseTime, &Time, TD12);
+		CSG_DTToTimeYDMHm(&pTaskPara->MpTaskPara.sampleBaseTime, &tSampleBase, TD12);
 		break;
 	default:
 		return;
 	}
 	dwUpBaseTime     = Time2Min(&Time);			//上报基准时间
+	dwSampleBaseTime = Time2Min(&tSampleBase);	//采集基准时间
 
 	UpCalc.byUpUnit = byUpUnit;
 	UpCalc.byCjUnit = byCjUnit;
 	UpCalc.dwUpBaseMin = dwUpBaseTime;
+	UpCalc.dwSampleBaseMin = dwSampleBaseTime;
 	UpCalc.dwUpIntervalMin = csgPeriodToMinutes(byUpUnit,wUpInterval);
 	UpCalc.dwCjIntervalMin = csgPeriodToMinutes(byCjUnit,wCjInterval);
 	UpCalc.bySampleRatio = bySampleRatio;
@@ -370,11 +375,13 @@ TTime Time;
 		if((uint32)(dwNowMin - dwUpTime) > dwInterval)
 			dwUpTime = dwNowMin - dwInterval;
 		dwUpTime = csgTimeAlignDown(dwUpTime,dwUpBaseTime,dwInterval);
-		if(!csgUpTimeReportWindow(dwUpTime+dwInterval,&UpCalc,&dwWindowStart,&dwWindowEnd))
+		
+		dwUpTime += dwInterval;
+		if(!csgUpTimeReportWindow(dwUpTime,&UpCalc,&dwWindowStart,&dwWindowEnd))
 			return;
 		Min2Time(dwWindowStart, pSTime);
 		Min2Time(dwWindowEnd, pETime);
-		Min2Time((uint32)(dwUpTime + dwInterval), pUpTime);
+		Min2Time(dwUpTime, pUpTime);
 		return;
 	}
 

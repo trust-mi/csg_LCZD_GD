@@ -141,6 +141,8 @@ static void _push_mqtt_message(THead *head,cJSON *pRoot)
 		cJSON_free(p);
 	}
 }
+
+#ifdef FUNC_DATASHARE
 /*************************************************************
 *	函 数 名 : _push_online
 *	函数功能 : 微应用上线
@@ -167,8 +169,6 @@ _exit:
 	cJSON_Delete(pRoot);
 }
 
-
-#ifdef FUNC_DATASHARE
 /*************************************************************
 *	函 数 名 : _push_get_RemoteSignal
 *	函数功能 : 查询槽位信息

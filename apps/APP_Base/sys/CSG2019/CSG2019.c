@@ -592,7 +592,9 @@ BOOL bZDSBFrameSuc = FALSE;	//主动上报组帧成功
 						dwTimeGap *= byPeriod;
 						if (byRatio == 0)								//为现场任务配置抽取倍率为0修改，默认修正为1
 							byRatio = 1;
-						dwTimeGap *= byRatio;
+						/* 多点窗口已覆盖这一拍的全部采集点，按采集周期逐点上报。再用倍率拉开步长会走到还没采集的时刻。 */
+						if(dwTimeGap == 0 || dwEndTime <= dwStartTime || (dwEndTime-dwStartTime) <= dwTimeGap)
+							dwTimeGap *= byRatio;
 					}
 
 					if (dwTimeGap)										//有效上报间隔
@@ -978,7 +980,7 @@ static void MakeLinkFrame(uint32 dwDI)
 	pFram=(TCSG_EXCEPT_TAIL *)buf;
 	pBuf=&pFram->_byDataStartAddr;
 	memset(&SignCsg,0,sizeof(TCSG_AFN02_E0001000_t));
-	memset(&Heartbeat,0,sizeof(TCSG_AFN02_E0001000_t));
+	memset(&Heartbeat,0,sizeof(TCSG_AFN02_E0001001_t));
 	pFram->Head.byStart_1	= 0x68;
 	pFram->Head.byStart_2	= 0x68;
 

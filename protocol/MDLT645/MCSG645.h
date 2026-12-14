@@ -79,6 +79,24 @@ typedef struct _TLoadDDInfo{
 	uint32 apdd;
 }TLoadDDInfo;
 
+/* 同一测量点、同一冻结时间的正反向电能，到齐后一次写入 061006FF。
+   多点采集窗口最多 12 个冻结时间。 */
+#define M645_LOAD_DD_CACHE_NUM 12
+#pragma pack(1)
+typedef struct _TLoadDDPoint{
+	uint32 frztime;
+	uint32 ap;
+	uint32 ar;
+	uint8  apState;		/* 0未到，1有效，2无有效数据 */
+	uint8  arState;
+}TLoadDDPoint;
+typedef struct _TLoadDDCache{
+	uint16 mpno;
+	uint8  num;
+	TLoadDDPoint point[M645_LOAD_DD_CACHE_NUM];
+}TLoadDDCache;
+#pragma pack()
+
 typedef struct _TMDLT645 {
 	TSA		mpAddr;
 	uint8	byFrameFlag;		//帧标识(BIT0-发送分帧,BIT1-接收无数据需重发另外一个DI)
@@ -140,7 +158,8 @@ typedef struct _TMDLT645 {
 	uint8   curveSplitValid;      /* 正常任务拆帧中已完整回复的点数 */
     uint8   curveSplitEnergyValid; /* 电能块在全部拆分帧中均有效 */
 	uint32  curveSplitBaseTime;   /* 本轮拆帧第一个采集点的存储时间，单位：分钟时间戳 */
-    TLoadDDInfo ddInfo;      //暂存06100601数据
+    TLoadDDInfo ddInfo;      //小时冻结 05040101/05040201 暂存
+    TLoadDDCache loadDd;     //曲线 06100601/06100602 按冻结时间暂存
 	//全事件采集临时数据
     uint32  event_flag;      //事件标识
     uint8   event_inc_num;   //事件新增数量

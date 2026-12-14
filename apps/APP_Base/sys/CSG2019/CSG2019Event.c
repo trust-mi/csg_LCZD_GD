@@ -84,6 +84,7 @@ uint32 GetEventSize(TCsgEvent *pEvent)
 	case 16: dwSize += sizeof(TCsgERD16); break;
 	case 17: dwSize += sizeof(TCsgERD17); break;
 	#endif
+	case 18: dwSize += sizeof(TCsgERD18); break;
 	case 99: dwSize += sizeof(TCsgERD99); break;
 	}
 	return dwSize;
@@ -759,6 +760,23 @@ static void ERD17ToBuf(TCsgEvent *pEvent,uint8 *pBuf)
 }
 #endif
 
+static void ERD18ToBuf(TCsgEvent *pEvent,uint8 *pBuf)
+{
+	TCSG_POINT	afn0EPoint;
+	TTime		tUp;
+	
+	CHECKPTR0(pEvent);
+	CHECKPTR0(pBuf);
+	
+	afn0EPoint.pEventERD18 = (TCSG_ERD18*)pBuf;
+	Sec2Time(pEvent->ERD.ERD18.dwTime,&tUp);
+	CSG_DTToTimeSmHDMY(&afn0EPoint.pEventERD18->tTime,&tUp,TD21);
+	afn0EPoint.pEventERD18->mode = pEvent->ERD.ERD18.mode;
+	afn0EPoint.pEventERD18->di = pEvent->ERD.ERD18.di;
+	memcpy(afn0EPoint.pEventERD18->actPwrPct,&pEvent->ERD.ERD18.actPwrPct,sizeof(afn0EPoint.pEventERD18->actPwrPct));
+	afn0EPoint.pEventERD18->result = pEvent->ERD.ERD18.result;
+}
+
  BOOL Event2Buf(TCsgEvent *pEvent,uint8 *pBuf)
 {
 	if(pEvent->byType == 1)
@@ -827,6 +845,10 @@ static void ERD17ToBuf(TCsgEvent *pEvent,uint8 *pBuf)
 		ERD17ToBuf(pEvent,pBuf);
 	}
 	#endif
+	else if(pEvent->byType == 18)
+	{//ERD18
+		ERD18ToBuf(pEvent,pBuf);
+	}
 	else return FALSE;
 	return TRUE;
 }

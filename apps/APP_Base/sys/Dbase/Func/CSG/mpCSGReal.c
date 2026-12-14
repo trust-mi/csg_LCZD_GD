@@ -462,6 +462,37 @@ void mpCSGWriteERD17(uint8 byEventNo,uint16 wMPNo,uint32 dwStime,uint32 dwEtime)
 }
 #endif
 
+void mpCSGWriteERD18(uint8 byEventNo,uint16 wMPNo,uint8 mode,uint32 di,uint8 result,uint16 *pwData)
+{
+	TCsgEvent tmpEvent;
+	
+	CHECKPTR0(pwData);
+	memset(&tmpEvent,0,sizeof(tmpEvent));
+	tmpEvent.byType = 18;
+	tmpEvent.byEventNo = byEventNo;
+	tmpEvent.dwTime = GetSec();
+	tmpEvent.wMPNo = wMPNo;
+	tmpEvent.ERD.ERD18.dwTime = GetSec();
+	tmpEvent.ERD.ERD18.mode = mode;
+	tmpEvent.ERD.ERD18.di = di;
+	tmpEvent.ERD.ERD18.result = result;
+	if(LLBYTE(di) == 0xFF)
+	{
+		memcpy(&tmpEvent.ERD.ERD18.actPwrPct,pwData,sizeof(tmpEvent.ERD.ERD18.actPwrPct));
+	}
+	else
+	{
+		uint8 i = LLBYTE(di);
+		if (i >= 1 && i <= 12)
+		{
+			memset(&tmpEvent.ERD.ERD18.actPwrPct,0,sizeof(tmpEvent.ERD.ERD18.actPwrPct));
+			memcpy(&tmpEvent.ERD.ERD18.actPwrPct[i-1],pwData,sizeof(tmpEvent.ERD.ERD18.actPwrPct[i-1]));
+		}
+	}
+	
+	csgWriteEvent(wMPNo,&tmpEvent);
+}
+
 void mpCSGWriteAlmARD3(uint16 wMPNo,uint8 byAlmNo,uint32 dwDDNo,uint32 dwNewDD)
 {
 TCsgAlm Alm;

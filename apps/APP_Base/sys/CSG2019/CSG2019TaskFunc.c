@@ -811,6 +811,10 @@ void task_get_csgxxtask_cfg(uint16 wNo,TCSGXTaskCfg *pcfg)
 			{
 				if(csg_mp_IsValid_Ex(i))
 				{
+#ifdef FUNC_LVTS
+					if(i >= 1600 && i <= 1611)
+						continue;//跳过分支测量点
+#endif
 					p_mp = pGetMeter(i);
 					if((p_mp->cfg.evtclass.event_level == 0) || (p_mp->cfg.evtclass.event_level == wTmpNo))
 					{//测量点是否配置在该分级里（注意：测量点分级号为0时，都进行抄读，此非技术协议要求）
@@ -835,6 +839,35 @@ void task_get_csgxxtask_cfg(uint16 wNo,TCSGXTaskCfg *pcfg)
 #else
 		pcfg->byIsValid = FALSE;
 #endif
+	}
+
+	// 全测点日冻结任务排除不支持日冻结的光伏设备，避免反复补采影响采集
+	if(pcfg->byIsValid && pcfg->isAllMet && pcfg->byDiNum)
+	{
+		BOOL bAllDayFrz = TRUE;
+		CSG_METER_T *p_mp;
+
+		for(i = 0; i < pcfg->byDiNum; i++)
+		{
+			if(HIWORD(pcfg->DiArray[i]) != 0x0506)
+			{
+				bAllDayFrz = FALSE;
+				break;
+			}
+		}
+		if(bAllDayFrz)
+		{
+			for(k = 0; k < CSG_MAX_MP_NUM; k++)
+			{
+				if(!(pcfg->szMet[k >> 3] & (1 << (k & 0x07))))
+					continue;
+				p_mp = pGetMeter(k);
+				if(p_mp && (p_mp->cfg.basic.ntype == Bin2Bcd(0x28)))//光伏设备
+				{
+					pcfg->szMet[k >> 3] &= (uint8)(~(1 << (k & 0x07)));
+				}
+			}
+		}
 	}
 }
 
@@ -2401,12 +2434,12 @@ static void _init_taskcfg_sgz_jzq(void)
 	const uint8 COMMTask09[] = {0x09,0x2F,0x01,0x10,0x00,0x01,0x05,0x17,0x00,0x0F,0x00,0x00,0x00,0x01,0x05,0x17,0x00,0x0F,0x01,0x00,0x00,0x01,0x00,0x00,0x06,0xFF,
 								0x01,0x0A,0x02,0xFF,0x02,0x0A,0x02,0xFF,0x03,0x0A,0x02,0xFF,0x01,0x0B,0x02,0xFF,0x02,0x0B,0x02,0xFF,0x03,0x0B,0x02};
 	//（1分钟）实时数据任务0、1
-	const uint8 COMMTask18[] = {0x09,0x2F,0x01, 0x01,0x00,0x01,0x06,0x14, 0x00,0x01,0x00, 0x00,0x00,0x01,0x06,0x14, 0x00,0x01, 0x01,0x00,0x00,
-								0x01,0x00,0x00,
-								0x06,0x00,0xFF,0x01,0x02,0x00,0xFF,0x02,0x02,0x00,0xFF,0x03,0x02,0x00,0xFF,0x04,0x02,0x00,0xFF,0x06,0x02,0x00,0xFF,0x07,0x02};
-	const uint8 COMMTask30[] = {0x09,0x37,0x01, 0x01,0x00,0x01,0x06,0x14, 0x00,0x01,0x00, 0x00,0x00,0x01,0x06,0x14, 0x00,0x01, 0x01,0x00,0x00,
-								0x01,0x00,0x00,
-								0x08,0x00,0xFF,0x01,0x00,0x00,0xFF,0x02,0x00,0x00,0x00,0x03,0x00,0x00,0x00,0x04,0x00,0x00,0x00,0x05,0x00,0x00,0x00,0x06,0x00,0x00,0x00,0x07,0x00,0x00,0x00,0x08,0x00};
+// 	const uint8 COMMTask18[] = {0x09,0x2F,0x01, 0x01,0x00,0x01,0x06,0x14, 0x00,0x01,0x00, 0x00,0x00,0x01,0x06,0x14, 0x00,0x01, 0x01,0x00,0x00,
+// 								0x01,0x00,0x00,
+// 								0x06,0x00,0xFF,0x01,0x02,0x00,0xFF,0x02,0x02,0x00,0xFF,0x03,0x02,0x00,0xFF,0x04,0x02,0x00,0xFF,0x06,0x02,0x00,0xFF,0x07,0x02};
+// 	const uint8 COMMTask30[] = {0x09,0x37,0x01, 0x01,0x00,0x01,0x06,0x14, 0x00,0x01,0x00, 0x00,0x00,0x01,0x06,0x14, 0x00,0x01, 0x01,0x00,0x00,
+// 								0x01,0x00,0x00,
+// 								0x08,0x00,0xFF,0x01,0x00,0x00,0xFF,0x02,0x00,0x00,0x00,0x03,0x00,0x00,0x00,0x04,0x00,0x00,0x00,0x05,0x00,0x00,0x00,0x06,0x00,0x00,0x00,0x07,0x00,0x00,0x00,0x08,0x00};
 	for (i = 0; i < ArraySize(dbWrArry); i++)
 	{
 		dbWrArry[i].metid = 0;
@@ -2459,7 +2492,7 @@ static void _init_taskcfg_sgz_jzq(void)
 	dbWrArry[arrynum].pdatabuff = (uint8*)&COMMTask09[0];
 	arrynum++;
 	
-	dbWrArry[arrynum].dataid = 0xE0000312;
+	/*dbWrArry[arrynum].dataid = 0xE0000312;
 	dbWrArry[arrynum].datalen = sizeof(COMMTask18);
 	dbWrArry[arrynum].pdatabuff = (uint8*)&COMMTask18[0];
 	arrynum++;
@@ -2467,7 +2500,7 @@ static void _init_taskcfg_sgz_jzq(void)
 	dbWrArry[arrynum].dataid = 0xE000031E;
 	dbWrArry[arrynum].datalen = sizeof(COMMTask30);
 	dbWrArry[arrynum].pdatabuff = (uint8*)&COMMTask30[0];
-	arrynum++;
+	arrynum++;*/
 	dataCenter_mult_WriteNormalData(&dbWrArry[0], arrynum, NULL, 0);
 }
 
@@ -3118,7 +3151,7 @@ static void _init_taskcfg_guizhou(void)
 		0xFF,0x05,0x10,0x06,0xFF,0x06,0x10,0x06};
 	//3.2、0612
 //	const uint8 Id215_0612_chl[] = {0x01,0x00,0x01,0x01,0x05,0x00,0x0F};
-//	const uint8 Id245_0612_cfg[] = {0x09,0x21,0x01,0x00,0x00,0xFF,0xFF,0xFF,0xFF,0xFF,0x06,0xFF,0x01,0x12,0x06,0xFF,0x02,0x12,0x06,0xFF,0x03,0x12,0x06,0xFF,0x04,0x12,0x06, \
+//	const uint8 Id245_0612_cfg[] = {0x09,0x21,0x01,0x00,0x00,0xFF,0xFF,0xFF,0xFF,0xFF,0x06,0xFF,0x01,0x12,0x06,0xFF,0x02,0x12,0x06,0xFF,0x03,0x12,0x06,0xFF,0x04,0x12,0x06,
 //		0xFF,0x05,0x12,0x06,0xFF,0x06,0x12,0x06};
 	//3.3、0610 单相表
 	const uint8 Id217_0610_single_chl[] = {0x01,0x00,0x01,0x01,0x05,0x00,0x0F};
@@ -3307,7 +3340,6 @@ void AddDefaultTask(uint8 type,BOOL bTaskValid)
 		cjUnit   = 0;
 		cjInterv = 2;
 		cjCount  = 0;
-#if (APP_FK != APP_SEL)
 		cjDataId[cjCount++] = 0x0001FF00;
 		cjDataId[cjCount++] = 0x0002FF00;
 		cjDataId[cjCount++] = 0x0003FF00;
@@ -3316,7 +3348,6 @@ void AddDefaultTask(uint8 type,BOOL bTaskValid)
 		cjDataId[cjCount++] = 0x0202FF00;
 		cjDataId[cjCount++] = 0x0203FF00;
 		cjDataId[cjCount++] = 0x0206FF00;
-#endif
 		cjDataId[cjCount++] = 0x0220000D; //零序电流
 		cjDataId[cjCount++] = 0x04000101; //日期
 		cjDataId[cjCount++] = 0x04000102; //时间
@@ -3442,59 +3473,161 @@ void AddDefaultTask(uint8 type,BOOL bTaskValid)
 	sys_CSGxxParaWrite(0,(uint32)(0xE000023A + type),Buff,sizeof(Buff));
 }
 
-void AddDefaultRealtimeTask(uint8 type,BOOL bTaskValid)
+static BOOL _check_factTaskValid(uint8 task)
 {
+	uint8 Buff[512] = {0};
+	TCSG_E0000230 *pCommCfg=(TCSG_E0000230 *)Buff;
+	TCSG_E0000200 *pChlPara=(TCSG_E0000200 *)Buff;
+
+	sys_CSGxxParaRead(0,0xE000020A+task,Buff,sizeof(Buff));
+	if((pChlPara->meterReadPeriod == 0) || (pChlPara->meterReadPeriodUnit > 3))
+	{
+		//app_Trace("index %d task fail 1",task);
+		return FALSE;
+	}
+	else
+	{
+		sys_CSGxxParaRead(0,0xE000023A+task,Buff,sizeof(Buff));
+		if(pCommCfg->byValid == 0)
+		{
+			//app_Trace("index %d task fail 2",task);
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+static uint8 _CollectMeterTypeMPs(const uint8 *pRawTypes,uint8 typeCnt,uint16 *pOutMp,uint8 maxMp)
+{
+	uint16 mpNo;
+	uint8 i, cnt = 0;
+	CSG_METER_T *p_mp;
+
+	for(mpNo = 0; mpNo < CSG_MAX_MP_NUM && cnt < maxMp; mpNo++)
+	{
+		if(!csg_mp_IsValid_Ex(mpNo))
+			continue;
+		p_mp = pGetMeter(mpNo);
+		if(!p_mp)
+			continue;
+		for(i = 0; i < typeCnt; i++)
+		{
+			if(p_mp->cfg.basic.ntype == Bin2Bcd(pRawTypes[i]))
+			{
+				pOutMp[cnt++] = mpNo;
+				break;
+			}
+		}
+	}
+	return cnt;
+}
+
+static void _WriteRealtimeTask5(const uint16 *pMpList,uint8 mpCnt,uint8 cjInterv,BOOL bTaskValid)
+{
+	static const uint32 s_defaultRealDi[] = {
+		0x0001FF00, 0x0002FF00, 0x0003FF00, 0x0004FF00,
+		0x0201FF00, 0x0202FF00, 0x0203FF00, 0x0206FF00
+	};
 	uint8 Buff[250] = {0};
 	TCSG_E0000200 ChlCfg;
-	uint8 *pData=NULL;
-	uint8 cjUnit,cjInterv;
-    uint32 cjCount=0,cjDataId[60];
-	TCSG_E0000230 *pCommCfg=(TCSG_E0000230 *)Buff;
-
-	cjUnit   = 0;
-	if(GetMPNum(0,NULL) <= 10)
-		cjInterv = 2;
-	else
-		cjInterv = 5;
-	cjCount  = 0;
-	cjDataId[cjCount++] = 0x0001FF00;
-	cjDataId[cjCount++] = 0x0002FF00;
-	cjDataId[cjCount++] = 0x0003FF00;
-	cjDataId[cjCount++] = 0x0004FF00;
-	cjDataId[cjCount++] = 0x0201FF00;
-	cjDataId[cjCount++] = 0x0202FF00;
-	cjDataId[cjCount++] = 0x0203FF00;
-	cjDataId[cjCount++] = 0x0206FF00;
+	uint8 *pData = NULL;
+	TCSG_E0000230 *pCommCfg = (TCSG_E0000230 *)Buff;
+	uint8 useCount = (uint8)ArraySize(s_defaultRealDi);
+	uint8 i, maxDaCnt;
+	uint16 DA;
+	uint32 offset;
 
 	memset(&ChlCfg, 0, sizeof(ChlCfg));
-	//1、有效抄表通道定义
-    ChlCfg.meterReadBaseTime.byYear = 0x05;
+	//1、有效抄表通道定义(0xE000020F)
+	ChlCfg.meterReadBaseTime.byYear = 0x05;
 	ChlCfg.meterReadBaseTime.byMon  = 0x01;
 	ChlCfg.meterReadBaseTime.byDay  = 0x01;
 	ChlCfg.meterReadBaseTime.byHour = 0x00;
-#if(MUSER == MAR_GUI_ZHOU)
-	ChlCfg.meterReadBaseTime.byMin  = 0x01;
-#elif(MUSER == MAR_SHEN_ZHEN)//深圳现场问题，需要延时5分钟
-	cjInterv = 15;
-	ChlCfg.meterReadBaseTime.byMin  = 0x05;
-#else
 	ChlCfg.meterReadBaseTime.byMin  = 0x00;
-#endif
-	ChlCfg.meterReadPeriod = (bTaskValid == TRUE) ? cjInterv : 0;
-	ChlCfg.meterReadPeriodUnit = (bTaskValid == TRUE) ? cjUnit : 0;
-    sys_CSGxxParaWrite(0,(uint32)(0xE000020A + type),(uint8*)&ChlCfg,sizeof(ChlCfg));
-    //2、抄表通道参数配置
-	pCommCfg->byValid = (bTaskValid == TRUE) ? 1 : 0;
-	pCommCfg->wSave   = 0;
-	pCommCfg->byType  = 0xFF;
+
+	ChlCfg.meterReadPeriod     = (bTaskValid == TRUE) ? cjInterv : 0;
+	ChlCfg.meterReadPeriodUnit = 0;
+	sys_CSGxxParaWrite(0, (uint32)(0xE000020A + 5), (uint8*)&ChlCfg, sizeof(ChlCfg));
+
+	//2、抄表通道参数配置(0xE000023F)
+	pCommCfg->byValid        = (bTaskValid == TRUE) ? 1 : 0;
+	pCommCfg->wSave          = 0;
+	pCommCfg->byType         = 0xFF;
 	pCommCfg->byVipAttribute = 0xFF;
-	pCommCfg->byDACnt = 0xFF;
 	pData = &pCommCfg->byContent;
-	pData[0] = 0xFF;
-	pData[1] = 0xFF;
-	pData[2] = cjCount;
-    memcpy(&pData[3],(uint8*)&cjDataId[0],4*cjCount);
-	sys_CSGxxParaWrite(0,(uint32)(0xE000023A + type),Buff,sizeof(Buff));
+
+	if(bTaskValid && pMpList && (mpCnt > 0))
+	{
+		maxDaCnt = (uint8)((sizeof(Buff) - (uint32)(pData - Buff) - 1 - (uint32)useCount * 4) / 2);
+		if(mpCnt > maxDaCnt)
+			mpCnt = maxDaCnt;
+		pCommCfg->byDACnt = mpCnt;
+		for(i = 0; i < mpCnt; i++)
+		{
+			DA = Pn2DA(pMpList[i]);
+			pData[i * 2]     = LOBYTE(DA);
+			pData[i * 2 + 1] = HIBYTE(DA);
+		}
+		offset = (uint32)mpCnt * 2;
+		pData[offset] = useCount;
+		memcpy(&pData[offset + 1], (const uint8*)s_defaultRealDi, (uint32)useCount * 4);
+	}
+	else
+	{
+		pCommCfg->byDACnt = 0xFF;
+		pData[0] = 0xFF;
+		pData[1] = 0xFF;
+		pData[2] = useCount;
+		memcpy(&pData[3], (const uint8*)s_defaultRealDi, (uint32)useCount * 4);
+	}
+	sys_CSGxxParaWrite(0, (uint32)(0xE000023A + 5), Buff, sizeof(Buff));
+}
+
+/* 合并分支/光伏等指定电能表类型到槽位5，按总表数自动调整采集周期并启停。 */
+void AddMeterTypeRealtimeTask(BOOL bInit,BOOL bTaskAllow)
+{
+	static const uint8 s_targetTypes[] = {
+		0x14, /* 分支数据监测单元 */
+		0x28  /* 光伏协议转换器 */
+	};
+	static uint8 s_lastInterv = 0;
+	static uint8 s_lastMpCnt = 0;
+	static uint16 s_lastMpList[64] = {0};
+	uint16 mpList[64];
+	uint8 mpCnt, cjInterv;
+	BOOL bValid, bChanged;
+
+	mpCnt    = _CollectMeterTypeMPs(s_targetTypes, (uint8)ArraySize(s_targetTypes),
+	                                mpList, (uint8)ArraySize(mpList));
+	cjInterv = (GetMPNum(0, NULL) <= 20) ? 5 : 15;
+	bValid   = (bTaskAllow && (mpCnt > 0)) ? TRUE : FALSE;
+
+	bChanged = (_check_factTaskValid(5) != bValid) ? TRUE : FALSE;
+	if(bValid && !bChanged)
+	{
+		if((s_lastInterv != cjInterv) || (s_lastMpCnt != mpCnt) ||
+		   (memcmp(s_lastMpList, mpList, (uint32)mpCnt * sizeof(uint16)) != 0))
+			bChanged = TRUE;
+	}
+
+	if(bInit)
+	{
+		_WriteRealtimeTask5(NULL, 0, cjInterv, FALSE);
+		if(bValid)
+			_WriteRealtimeTask5(mpList, mpCnt, cjInterv, TRUE);
+		s_lastInterv = bValid ? cjInterv : 0;
+		s_lastMpCnt  = bValid ? mpCnt : 0;
+		if(bValid)
+			memcpy(s_lastMpList, mpList, (uint32)mpCnt * sizeof(uint16));
+	}
+	else if(bChanged)
+	{
+		_WriteRealtimeTask5(mpList, mpCnt, cjInterv, bValid);
+		s_lastInterv = bValid ? cjInterv : 0;
+		s_lastMpCnt  = bValid ? mpCnt : 0;
+		if(bValid)
+			memcpy(s_lastMpList, mpList, (uint32)mpCnt * sizeof(uint16));
+	}
 }
 
 #ifdef FUNC_CURVE_REPORT
@@ -3629,26 +3762,42 @@ uint32 csgTimeAlignDown(uint32 dwTimeMin,uint32 dwBaseMin,uint32 dwIntervalMin)
 	return dwBaseMin + ((dwTimeMin - dwBaseMin)/dwIntervalMin)*dwIntervalMin;
 }
 
+/* 多点窗口终点与这一拍采集任务的曲线终点相同。*/
+static uint32 csgMultiPointWindowEnd(uint32 dwAsOfMin,const TCSGUpTimeCalc *pCalc)
+{
+	uint32 interval,sample,due,base,taskTime;
+
+	interval = pCalc->dwUpIntervalMin;
+	sample = pCalc->dwCjIntervalMin;
+	if(interval == 0 || sample == 0)
+		return 0;
+	due = csgTimeAlignDown(dwAsOfMin,pCalc->dwUpBaseMin,interval);
+	base = pCalc->dwSampleBaseMin;
+	if(due < base)
+		return 0;
+	taskTime = (base/interval)*interval + ((due-base)/interval)*interval;
+	return (taskTime/sample)*sample;
+}
+
 /* 正常上报与补报共用数据窗口，结束时间为开区间，单位均为分钟。 */
 BOOL csgUpTimeReportWindow(uint32 dwReportMin,const TCSGUpTimeCalc *pCalc,
                           uint32 *pStart,uint32 *pEnd)
 {
-	uint32 interval, sample, ratio, count, start, end, span;
+	uint32 interval, sample, count, start, end, span;
 
 	if(!pCalc || !pStart || !pEnd || pCalc->byUpUnit > 2 || pCalc->byCjUnit > 2)
 		return FALSE;
 	interval = pCalc->dwUpIntervalMin;
 	sample = pCalc->dwCjIntervalMin;
-	ratio = pCalc->bySampleRatio ? pCalc->bySampleRatio : 1;
 	if(!interval || !sample || dwReportMin < pCalc->dwUpBaseMin)
 		return FALSE;
 	if(interval/sample > 1)
 	{
-		count = ((interval/sample) + ratio - 1)/ratio;
-		end = csgTimeAlignDown(dwReportMin,
-			pCalc->dwUpBaseMin - pCalc->dwUpBaseMin%60,interval);
-		/* 回退跨度不超过上报周期，先检查再相减，避免无符号下溢。 */
-		span = (count-1)*sample*ratio;
+		count = interval/sample;
+		if(count <= 1)
+			return FALSE;
+		end = csgMultiPointWindowEnd(dwReportMin,pCalc);
+		span = (count - 1) * sample;
 		if(end < span || end == (uint32)0xFFFFFFFF)
 			return FALSE;
 		start = end-span;
@@ -3680,26 +3829,45 @@ static uint32 csgUpTimeData2Report(uint32 dwDataMin,const TCSGUpTimeCalc *pCalc)
 	interval = pCalc->dwUpIntervalMin;
 	sample = pCalc->dwCjIntervalMin;
 	ratio = pCalc->bySampleRatio ? pCalc->bySampleRatio : 1;
-	if(dwDataMin < pCalc->dwUpBaseMin)
-		return 0;
+	if(!interval || !sample || dwDataMin < pCalc->dwUpBaseMin)
+    	return 0;
 
 	step = (uint32)sample*ratio;
-	if(dwDataMin%step)
+	if(interval/sample > 1)
+		step = sample;
+	if(step == 0 || dwDataMin%step)
 		return 0;
-	/* 反算首个可能覆盖该点的上报轮次，再用相同窗口确认抽取点。 */
+	/* 反算覆盖该点的上报轮次。多点窗口终点是对应采集任务的曲线终点。 */
 	if(interval/sample > 1)
 	{
-		last = csgTimeAlignDown(pCalc->dwUpBaseMin,
-			pCalc->dwUpBaseMin - pCalc->dwUpBaseMin%60,interval);
-		delta = dwDataMin > last ? dwDataMin-last : 0;
+		uint32 base,origin,phase,span,n,taskEnd;
+
+		count = interval/sample;
+		span = (count - 1) * sample;
+		base = pCalc->dwSampleBaseMin;
+		origin = (base/interval)*interval;
+		phase = base%interval;
+		delta = dwDataMin + span - origin;
+		n = delta / interval;
+		taskEnd = origin + n*interval;
+		taskEnd = (taskEnd/sample)*sample;
+		report = taskEnd + phase;
+		report = csgTimeAlignDown(report,pCalc->dwUpBaseMin,interval);
+		if(!csgUpTimeReportWindow(report,pCalc,&start,&end))
+			return 0;
+		if(dwDataMin < start || dwDataMin >= end)
+		{	
+			report += interval;
+			if(!csgUpTimeReportWindow(report,pCalc,&start,&end))
+				return 0;
+		}
+		return report;
 	}
 	else
 	{
 		last = pCalc->dwUpBaseMin;
 		if(pCalc->dwUpBaseMin%interval)
 		{
-			if(sample > (uint32)0xFFFFFFFF-last)
-				return 0;
 			last += sample;
 		}
 		gap = interval-((interval-1)/step)*step;
@@ -3712,21 +3880,13 @@ static uint32 csgUpTimeData2Report(uint32 dwDataMin,const TCSGUpTimeCalc *pCalc)
 		else
 		{
 			gap -= last;
-			if(dwDataMin > (uint32)0xFFFFFFFF-gap)
-				return 0;
 			delta = dwDataMin+gap;
 		}
 	}
 	report = pCalc->dwUpBaseMin;
 	count = delta/interval + (delta%interval != 0);
-	if(count > ((uint32)0xFFFFFFFF-report)/interval)
-		return 0;
 	report += count*interval;
 	if(!csgUpTimeReportWindow(report,pCalc,&start,&end))
-		return 0;
-	/* 正常组帧会将窗口内的抽取时间向下规整到采样网格。 */
-	last = start + ((end-start-1)/step)*step;
-	if(dwDataMin < start/step*step || dwDataMin > last/step*step)
 		return 0;
 	return report;
 }
@@ -3754,11 +3914,11 @@ void AddReUpList(uint16 wTaskNo,uint16 wMPNo,uint32 dwDI,uint32 dwSaveTime)
 	if(!cfg.byIsValid || (wInterv == 0))
 		return;
 
-	//判断抽取倍率，非抽取点时标不入补报队列
+	//判断抽取倍率，非抽取点时标不入补报队列；多点窗口按采集周期逐点上报
 	if(cfg.byPeriodUnit <= 2)
 	{
 		byRatio = (cfg.bySampleRatio == 0) ? 1 : cfg.bySampleRatio;
-		dwUpInterv = (uint32)wInterv * byRatio;
+		dwUpInterv = cfg.bMulti ? (uint32)wInterv : (uint32)wInterv * byRatio;
 		if(dwSaveTime % dwUpInterv)
 			return;
 	}
@@ -3769,13 +3929,15 @@ void AddReUpList(uint16 wTaskNo,uint16 wMPNo,uint32 dwDI,uint32 dwSaveTime)
 	if(wTaskNo <= CSG_COMM_TASK_NUM_1 && cfg.byUpPeriodUnit <= 2 && cfg.byPeriodUnit <= 2)
 	{
 		TCSGUpTimeCalc UpCalc;
-		TTime tUpBase;
+		TTime tUpBase,tSampleBase;
 		uint32 dwReportMin, uptime1, uptime2;
 
 		CSG_DTToTimeYDMHm(&cfg.upBaseTime,&tUpBase,TD12);
+		CSG_DTToTimeYDMHm(&cfg.cjBaseTime,&tSampleBase,TD12);
 		UpCalc.byUpUnit = cfg.byUpPeriodUnit;
 		UpCalc.byCjUnit = cfg.byPeriodUnit;
 		UpCalc.dwUpBaseMin = Time2Min(&tUpBase);
+		UpCalc.dwSampleBaseMin = Time2Min(&tSampleBase);
 		UpCalc.dwUpIntervalMin = csgPeriodToMinutes(cfg.byUpPeriodUnit,cfg.byUpPeriod);
 		UpCalc.dwCjIntervalMin = csgPeriodToMinutes(cfg.byPeriodUnit,cfg.byPeriod);
 		UpCalc.bySampleRatio = cfg.bySampleRatio;
@@ -3831,30 +3993,6 @@ void AddReUpList(uint16 wTaskNo,uint16 wMPNo,uint32 dwDI,uint32 dwSaveTime)
 #endif
 }
 
-static BOOL _check_factTaskValid(uint8 task)
-{
-	uint8 Buff[512] = {0};
-	TCSG_E0000230 *pCommCfg=(TCSG_E0000230 *)Buff;
-	TCSG_E0000200 *pChlPara=(TCSG_E0000200 *)Buff;
-
-	sys_CSGxxParaRead(0,0xE000020A+task,Buff,sizeof(Buff));
-	if((pChlPara->meterReadPeriod == 0) || (pChlPara->meterReadPeriodUnit > 3))
-	{
-		//app_Trace("index %d task fail 1",task);
-		return FALSE;
-	}
-	else
-	{
-		sys_CSGxxParaRead(0,0xE000023A+task,Buff,sizeof(Buff));
-		if(pCommCfg->byValid == 0)
-		{
-			//app_Trace("index %d task fail 2",task);
-			return FALSE;
-		}
-	}
-	return TRUE;
-}
-
 ///////////////////////////////////////////////////////////////
 //	函 数 名 : DefTaskCheck
 //	函数功能 : 检查默认任务配置
@@ -3868,10 +4006,6 @@ static BOOL _check_factTaskValid(uint8 task)
 void DefTaskCheck(BOOL bInit)
 {
 	BOOL bAdd = FALSE;
-#if (APP_FK == APP_SEL)
-	static uint16 wLastMPNum = 0;
-	uint16 wMPNum = GetMPNum(0,NULL);
-#endif
 
 	//1、动态添加/删除默认任务
 #if ((APP_SEL == APP_FK) && ((MUSER == MAR_GUANG_DONG)||(MUSER == MAR_GUANG_ZHOU)))
@@ -3902,23 +4036,7 @@ void DefTaskCheck(BOOL bInit)
 	if(bAdd != _check_factTaskValid(3))
 		AddDefaultTask(3,bAdd);
 
-#if (APP_FK == APP_SEL)
-	if(bInit)
-    {
-        AddDefaultRealtimeTask(5,FALSE);
-        AddDefaultRealtimeTask(5,TRUE);
-    }
-	//测量点数量变化时，重新生成默认实时任务，更新采集周期
-    else if(!_check_factTaskValid(5) || (wMPNum != wLastMPNum))
-    {
-        AddDefaultRealtimeTask(5,TRUE);
-    }
-	wLastMPNum = wMPNum;
-#else
-	/* 切换为非负控产品后，停用旧固件遗留的默认实时任务。 */
-	if(_check_factTaskValid(5))
-		AddDefaultRealtimeTask(5,FALSE);
-#endif
+	AddMeterTypeRealtimeTask(bInit, (BOOL)(!bAdd));
 	
 	//3、控制结束后停止任务
 	if(gVars.csg_ctrl_valid == 0)

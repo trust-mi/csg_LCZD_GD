@@ -83,7 +83,7 @@ TWin *pWin=GetActiveWin();
 TSelecErc *pErc = (TSelecErc *)(((size_t)pWin->hWinVar) + ArraySize(g_wsAN)*sizeof(PARA_WIN_STRUCT));
 	
 	dwErcNo = a2Hex(pErc->ErcNo, 8);
-	dwMpNo  = a2Hex(pErc->mpNo, 4);
+	dwMpNo = (uint32)ASCII2INT(pErc->mpNo, 4);
 
 	tFTime.wYear	= (uint16)ASCII2INT(pErc->szFDate, 4);
 	tFTime.Mon	= (uint8)ASCII2INT(&pErc->szFDate[5], 2);
@@ -97,7 +97,7 @@ TSelecErc *pErc = (TSelecErc *)(((size_t)pWin->hWinVar) + ArraySize(g_wsAN)*size
 	tTTime.Hour	= (uint8)ASCII2INT(&pErc->szTDate[11], 2);
 	tTTime.Min	= (uint8)ASCII2INT(&pErc->szTDate[14], 2);
 
-	if( (dwErcNo<0xE2010001)||(dwErcNo>0xE2010019))
+	if( (dwErcNo<0xE2010001)||(dwErcNo>0xE2010027))
 	{
 		MsgBoxAutoClose("提示","无效事件标识!",2);
 		return;

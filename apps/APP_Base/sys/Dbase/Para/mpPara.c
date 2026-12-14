@@ -1098,6 +1098,7 @@ static void _init_meterParam_guangdong(void)
 } 
 #endif
 
+#if(APP_SEL == APP_FK)
 static void _init_meterParam(void)
 {
 #if(MUSER == MAR_SHEN_ZHEN)
@@ -1106,6 +1107,7 @@ static void _init_meterParam(void)
 	_init_meterParam_guangdong();
 #endif
 }
+#endif
 
 #ifdef FUNC_LVTS
 void init_Fz_meterParam(void)

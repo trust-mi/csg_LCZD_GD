@@ -53,9 +53,9 @@
 //	宏 名 称 : APP_SEL
 //	功    能 : 选择用户类型
 ///////////////////////////////////////////////////////////////
-#define MUSER                   MAR_GUANG_DONG
+#define MUSER                   MAR_GUANG_ZHOU
 
-#define	APP_SEL					APP_STTU // APP_FK // APP_JZQ //..     /* !!! must choose !!! */
+#define	APP_SEL					APP_FK // APP_STTU // APP_JZQ // ..     /* !!! must choose !!! */
 
 //现阶段同一款产品不涉及两个平台，此处暂时使用产品型号，强制规整以下类型
 #if(APP_SEL == APP_STTU)		//台区终端
@@ -106,9 +106,11 @@
 	#define FUNC_MINUTE_CJ          //分钟采集
 	#define FUNC_CURDROP		    //电流骤降
 
-#if(APP_SEL == APP_JZQ)
+#if(APP_SEL == APP_FK)
+	#define PV_CTRL					//光伏调控
+#elif(APP_SEL == APP_JZQ)
 	#define FUNC_LVTS				//低压透明化场景
- #endif
+#endif
 #endif
 
 #if((MUSER == MAR_YUN_NAN) && (APP_SEL == APP_STTU))
@@ -375,6 +377,7 @@ typedef enum {
     ERC_AUTH_ERR = 19,   // 消息认证错误事件
     ERC_DOOR_CLOSE = 21, // 箱门开启事件
 	ERC_GB_TIME = 25,    // 电能表广播校时
+	ERC_GF_CTL = 39,     // 光伏本地调控记录
     ERC_MAX
 } EventRecordCode;
 

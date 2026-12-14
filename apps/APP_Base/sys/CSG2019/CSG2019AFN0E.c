@@ -37,6 +37,7 @@ const TDI2Size afn0EDI2Size[] = {										//¶ÔÓÚ±ä³¤²¿·Ö£¬ÐèÒª¼õÈ¥¶àÓàµÄ×÷Îª´æ´
 	{0xE2010017,sizeof(TCSG_E2010017)},        //¸ººÉ¿ª¹ØÎó¶¯×÷¼ÇÂ¼
 	{0xE2010018,sizeof(TCSG_E2010018)},        //µçÔ´Òì³£¼ÇÂ¼
 	{0xE2010019,sizeof(TCSG_E2010019)},        //µçÄÜ±í¹ã²¥Ð£Ê±¼ÇÂ¼
+	{0xE2010027,sizeof(TCSG_E2010027)},        //¹â·üµ÷¿Ø¼ÇÂ¼
 	#ifdef FUNC_NEW_BD
 	{0xE201001A,sizeof(TCSG_E201001A)},        //
 	{0xE201001B,sizeof(TCSG_E201001B)},        //

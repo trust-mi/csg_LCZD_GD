@@ -161,7 +161,8 @@ uint32 GetAlmSize(TCsgAlm *pAlm);
 
 typedef struct _TCSGUpTimeCalc {
 	uint32 dwUpBaseMin;      /* 上报基准（分） */
-	uint32 dwUpIntervalMin;  /* 上报周期（分），月任务保留原值但不做网格运算 */
+	uint32 dwSampleBaseMin;  /* 采集基准（分），多点窗口终点 */
+	uint32 dwUpIntervalMin;  /* 上报周期（分），月任务保留原值 */
 	uint32 dwCjIntervalMin;  /* 采集周期（分） */
 	uint8  byUpUnit;         /* 0分 1时 2日 3月 */
 	uint8  byCjUnit;         /* 0分 1时 2日 3月 */

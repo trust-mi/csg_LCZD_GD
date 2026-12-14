@@ -87,7 +87,7 @@ TWin *pWin=GetActiveWin();
 TSelecAlarm *pAlarm = (TSelecAlarm *)(((size_t)pWin->hWinVar) + ArraySize(g_wsAN)*sizeof(PARA_WIN_STRUCT));
 	
 	dwAlmNo = a2Hex(pAlarm->AlarmNo, 8);
-	dwMpNo  = a2Hex(pAlarm->mpNo, 4);
+	dwMpNo  = (uint32)ASCII2INT(pAlarm->mpNo, 4);
 
 	tFTime.wYear	= (uint16)ASCII2INT(pAlarm->szFDate, 4);
 	tFTime.Mon	= (uint8)ASCII2INT(&pAlarm->szFDate[5], 2);

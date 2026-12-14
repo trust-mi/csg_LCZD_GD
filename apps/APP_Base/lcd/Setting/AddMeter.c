@@ -397,8 +397,8 @@ uint8 addr[6] = {0};
 		}
 		DF_sprintf(pLcdCfg->BPT,"%04X",p_mp->cfg.basic.TV);
 		DF_sprintf(pLcdCfg->BCT,"%04X",p_mp->cfg.basic.TA);
-		memcpy(pLcdCfg->szPwd,p_mp->cfg.userpwd.szUser,sizeof(p_mp->cfg.userpwd.szPwd));
-		memcpy(pLcdCfg->szUser,p_mp->cfg.userpwd.szPwd,sizeof(p_mp->cfg.userpwd.szUser));
+		memcpy(pLcdCfg->szPwd,p_mp->cfg.userpwd.szPwd,sizeof(p_mp->cfg.userpwd.szPwd));
+		memcpy(pLcdCfg->szUser,p_mp->cfg.userpwd.szUser,sizeof(p_mp->cfg.userpwd.szUser));
 	}
 	else//未修改的计量点，采用默认参数
 	{

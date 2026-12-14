@@ -335,7 +335,7 @@ BOOL proxy_mpParam(uint16 mpNo,TProxyInfo *proxy,uint8 timeOut,uint16 len)
 			proxy->timeOut = 5;
 #ifdef FUNC_LVTS
 		else if(pMp->cfg.basic.nport >=0x34 && pMp->cfg.basic.nport <=0x37)
-			proxy->timeOut = 5;
+			proxy->timeOut = 30;
 #endif
 		else
 			proxy->timeOut = 30;

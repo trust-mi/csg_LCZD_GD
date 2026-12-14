@@ -490,6 +490,14 @@ typedef struct _TCsgERD17{
 }TCsgERD17;
 #endif
 
+typedef struct _TCsgERD18{
+	uint32		dwTime;
+	uint8 		mode;
+	uint32 		di;
+	uint16 		actPwrPct[12];
+	uint8 		result;
+}TCsgERD18;
+
 typedef struct _TCsgERD99{
 	uint32		dwSTime;
 	uint32		dwETime;
@@ -516,6 +524,7 @@ typedef union _UCsgEvent2{
 	TCsgERD16	ERD16;
 	TCsgERD17	ERD17;
 #endif
+	TCsgERD18	ERD18;
 	TCsgERD99	ERD99;
 }UCsgEvent2;
 

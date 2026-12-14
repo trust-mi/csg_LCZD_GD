@@ -81,6 +81,7 @@ static void _OnGfMenuSet(HPARA hPara);
 static void _OnParamType(HPARA hPara);
 static void _OnInvNo(HPARA hPara);
 static void _OnBtnSet(HPARA hPara);
+extern BOOL ondeal_GfParamSetEx(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len);
 extern BOOL ondeal_GfParamSet(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len);
 extern BOOL bDirectGetData(uint16 wMPNo,uint32 *pDIList,uint8 byDINum,uint8 *pOutBuf,uint8 *status);
 extern const WIN_STRUCT g_wsTxt[WS_TXT_SIZE];
@@ -214,7 +215,7 @@ static void _OnBtnSet(HPARA hPara)
 		return;
 	}
 
-	if(ondeal_GfParamSet(pLcdCfg->wMPNo, dataid, pData, len))
+	if(ondeal_GfParamSetEx(pLcdCfg->wMPNo, dataid, pData, len))
 		MsgBox(NULL, "设置成功");
 	else
 		MsgBox(NULL, "设置失败");

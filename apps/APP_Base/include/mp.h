@@ -947,6 +947,7 @@ void mpCSGWriteERD15(uint8 byEventNo,uint8 slot,HPARA hBefore,HPARA hAfter);
 void mpCSGWriteERD16(uint8 byEventNo,uint16 wMPNo);
 void mpCSGWriteERD17(uint8 byEventNo,uint16 wMPNo,uint32 dwStime,uint32 dwEtime);
 #endif
+void mpCSGWriteERD18(uint8 byEventNo,uint16 wMPNo,uint8 mode,uint32 di,uint8 result,uint16 *pwData);
 void mpCSGWriteERD4(uint8 byEventNo,uint16 wMPNo,uint32 dwstoptime, uint32 dwuptime);
 
 void mpCSGWriteAlmARD1(uint16 wMPNo,uint8 byAlmNo,uint8 byStatus);

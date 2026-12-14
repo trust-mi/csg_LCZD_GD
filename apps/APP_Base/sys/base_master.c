@@ -1299,8 +1299,7 @@ static BOOL _IsMeterPointCjOK(TMaster *master,uint8 *succNum,uint32 *succIds)
 }
 
 /* 从待采DI生成请求，避免共用协议标志的项目互相清除。 */
-static void _InitPendingMeterFlags(TMaster *master,TZBChannel *channel,
-                                  uint8 succNum,uint32 *succIds)
+static void _InitPendingMeterFlags(TMaster *master,TZBChannel *channel,uint8 succNum,uint32 *succIds)
 {
     uint32 pendingIds[64];
     uint8 i,j,n=0;
@@ -1322,6 +1321,27 @@ static void _InitPendingMeterFlags(TMaster *master,TZBChannel *channel,
                 break;
         if(j==succNum)
             pendingIds[n++] = master->tskCfg.DiArray[i];
+    }
+    /* 正反向有功按块写入，本轮缺一项时把另一项也重新采集。 */
+    {
+        BOOL hasAp = FALSE, hasAr = FALSE;
+        for(i=0; i<n; i++)
+        {
+            if(pendingIds[i]==0x06100601)
+                hasAp = TRUE;
+            else if(pendingIds[i]==0x06100602)
+                hasAr = TRUE;
+        }
+        if(hasAp!=hasAr && n<ArraySize(pendingIds))
+        {
+            uint32 other = hasAp ? 0x06100602 : 0x06100601;
+            for(i=0; i<master->tskCfg.byDiNum; i++)
+                if(master->tskCfg.DiArray[i]==other)
+                {
+                    pendingIds[n++] = other;
+                    break;
+                }
+        }
     }
     memset(channel->framePara.cj_Flags,0,sizeof(channel->framePara.cj_Flags));
     if(n)
@@ -1370,7 +1390,7 @@ static BOOL _ConfigureTaskCurveRange(TMaster *master)
        cfg->dwUpIntervalMin && cfg->dwCjIntervalMin)
     {
         count = cfg->dwUpIntervalMin / cfg->dwCjIntervalMin;
-        if(count > 255) /* 协议点数仅占一个字节，超限时拒绝，避免截断。 */
+        if(count > 12)//多点采集最多12个点
             return FALSE;
         if(count > 1)
         {

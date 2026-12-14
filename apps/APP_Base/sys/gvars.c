@@ -941,10 +941,6 @@ void VerCheck(void)
 			app_Trace("version change !!!");
 		}
 #elif (MUSER == MAR_GUANG_ZHOU)
-		if(0x010090 == dwVersion)
-		{//广州更新1分钟任务参数
-			_init_taskcfg_guangzhou();
-		}
 #if(APP_SEL == APP_JZQ)
 		if (0x010080 == dwVersion)
 		{
@@ -962,7 +958,11 @@ void VerCheck(void)
 			init_Fz_meterParam();
 		}
 #endif
-
+#elif(APP_SEL == APP_FK)
+		if (0x010090 == dwVersion)
+		{//广州更新1分钟任务参数
+			_init_taskcfg_guangzhou();
+		}
 #endif
 #endif
 

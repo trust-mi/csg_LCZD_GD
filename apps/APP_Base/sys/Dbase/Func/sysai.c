@@ -750,7 +750,7 @@ static void curDrop_deal(uint8 inter,uint8 thresHold,uint32 lastrange)
 	if (!_curDrop_value(2,inter,interValue))
 		return;
 
-	Trace("curDrop_deal IA %d IB %d IC %d",interValue[3],interValue[4],interValue[5]);
+//	Trace("curDrop_deal IA %d IB %d IC %d",interValue[3],interValue[4],interValue[5]);
 	for (i=0;i<6;i++)
 	{
 		if(mpReadAI(0,i,&value[i]))
@@ -777,7 +777,7 @@ static void curDrop_deal(uint8 inter,uint8 thresHold,uint32 lastrange)
 	{
 		if (V[i] && I[i])
 		{
-			Trace("curDrop_deal %d %d %d",i,value[i+3],thresHold);
+//			Trace("curDrop_deal %d %d %d",i,value[i+3],thresHold);
 			if (g_CurDrop.happenFlag[i] != 0x5A)
 			{
 				if ((value[i+3]*100) < (interValue[i+3]*(100-thresHold)))

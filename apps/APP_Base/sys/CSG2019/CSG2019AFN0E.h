@@ -89,6 +89,14 @@ typedef struct csgERD17{
 }PACK TCSG_ERD17;
 #endif
 
+typedef struct csgERD18{
+	TCSG_DateTimeSmHDMY tTime;
+	uint8 	mode;
+	uint32 	di;
+	uint16 	actPwrPct[12];
+	uint8 	result;
+}PACK TCSG_ERD18;
+
 #define ERD2NUMDeclare(FR,SEC)		typedef TCSG_ERD##SEC TCSG_E20100##FR
 
 
@@ -117,6 +125,7 @@ ERD2NUMDeclare(16,10);
 ERD2NUMDeclare(17,11);
 ERD2NUMDeclare(18,12);
 ERD2NUMDeclare(19,13);
+ERD2NUMDeclare(27,18);
 #ifdef FUNC_NEW_BD
 ERD2NUMDeclare(1A,16);
 ERD2NUMDeclare(1B,17);

@@ -25,6 +25,7 @@ static void ViewTimingERC(int nPage);
 static void ViewAuthErrERC(int nPage);
 static void VieNOERC(int nPage);
 static void ViewERD13(int nPage);
+static void ViewERD18(int nPage);
 static uint16 ErcNum = 0;
 static char pBuf[2048] = {0};
 extern WIN_STRUCT g_wsTxt[WS_TXT_SIZE];
@@ -80,7 +81,7 @@ TCsgEvent *pCsgEvent = (TCsgEvent *)pBuf;
 	else
 	{
 		memset(&tmpEvent,0,sizeof(TCsgEvent));
-		if(LLBYTE(pCfg->dwDI) == ERC_PROG)
+		if((LLBYTE(pCfg->dwDI) == ERC_PROG) || (LLBYTE(pCfg->dwDI) == ERC_GF_CTL))
 		{
 			memcpy(&tmpEvent,pBuf+(GetEventSize(pCsgEvent)*(nPage/2)),sizeof(TCsgEvent));
 		}
@@ -111,6 +112,7 @@ TCsgEvent *pCsgEvent = (TCsgEvent *)pBuf;
 		case ERC_MP_OPEN	: 
 		case ERC_DOOR_CLOSE	: ViewERD3(nPage+1);	break;
 		case ERC_GB_TIME    : ViewERD13(nPage+1);	break;
+		case ERC_GF_CTL     : ViewERD18(nPage+1);	break;
 		default				: SetPageMax(1);VieNOERC(EventType);		break;
 		}
 	}
@@ -150,7 +152,7 @@ TLcdEventRecord *pCfg = (TLcdEventRecord *)(((size_t)pWin->hWinVar) + ArraySize(
 	
 	if (ErcNum)
 	{
-		if (LLBYTE(pCfg->dwDI) == ERC_PROG)
+		if ((LLBYTE(pCfg->dwDI) == ERC_PROG) || (LLBYTE(pCfg->dwDI) == ERC_GF_CTL))
 		{
 			SetPageMax(2*ErcNum);
 		}
@@ -304,6 +306,59 @@ void ViewERD13(int nPage)
 	Sec2Time(tmpEvent.ERD.ERD13.dwTime,&Time);
 	DF_sprintf(pCfg->Buf[nIndex++],"发生时间");
 	DF_sprintf(pCfg->Buf[nIndex++],"%02d-%02d-%02d %02d:%02d:%02d",Time.wYear%2000,Time.Mon,Time.Day,Time.Hour,Time.Min,Time.Sec);
+}
+
+void ViewERD18(int nPage)
+{
+	TWin *pWin=GetActiveWin();
+	TLcdEventRecord *pCfg=(TLcdEventRecord *)(((size_t)pWin->hWinVar)+ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
+	int nIndex = 0;
+	TTime Time;
+	uint8 mode,result,i;
+	uint32 di;
+	uint16 pct1,pct2;
+	
+	memset(pCfg->Buf,0,sizeof(pCfg->Buf));
+	SetTxtStyle(0,PS_WIN_LEFT);
+	if(nPage%2 == 1)
+	{
+		DF_sprintf(pCfg->Buf[nIndex++],"序号: %02d/%02d MP:%04d",(nPage+1)/2,ErcNum,tmpEvent.wMPNo);
+		Sec2Time(tmpEvent.ERD.ERD18.dwTime,&Time);
+		DF_sprintf(pCfg->Buf[nIndex++],"时间: %02d-%02d-%02d %02d:%02d:%02d",Time.wYear%100,Time.Mon,Time.Day,Time.Hour,Time.Min,Time.Sec);
+
+		mode = tmpEvent.ERD.ERD18.mode;
+		if(mode == 1)
+			DF_sprintf(pCfg->Buf[nIndex++],"调控方式: 本地调控");
+		else
+			DF_sprintf(pCfg->Buf[nIndex++],"调控方式: %02d",mode);
+
+		di = tmpEvent.ERD.ERD18.di;
+		DF_sprintf(pCfg->Buf[nIndex++],"调控标识: %02X %02X %02X %02X",(uint8)(di>>24),(uint8)(di>>16),(uint8)(di>>8),(uint8)di);
+
+		result = tmpEvent.ERD.ERD18.result;
+		if(result == 1)
+			DF_sprintf(pCfg->Buf[nIndex++],"调控结果: 成功");
+		else if(result == 2)
+			DF_sprintf(pCfg->Buf[nIndex++],"调控结果: 失败");
+		else
+			DF_sprintf(pCfg->Buf[nIndex++],"调控结果: %02d",result);
+
+		DF_sprintf(pCfg->Buf[nIndex++],"有功功率百分比:");
+		pct1 = WBcd2Bin(tmpEvent.ERD.ERD18.actPwrPct[0]);
+		pct2 = WBcd2Bin(tmpEvent.ERD.ERD18.actPwrPct[1]);
+		DF_sprintf(pCfg->Buf[nIndex++],"01:%03u.%u%%  02:%03u.%u%%",pct1/10,pct1%10,pct2/10,pct2%10);
+	}
+	else
+	{
+		DF_sprintf(pCfg->Buf[nIndex++],"序号: %02d/%02d MP:%04d",nPage/2,ErcNum,tmpEvent.wMPNo);
+		DF_sprintf(pCfg->Buf[nIndex++],"有功功率百分比:");
+		for(i=2; i<12 && nIndex<WS_TXT_SIZE; i+=2)
+		{
+			pct1 = WBcd2Bin(tmpEvent.ERD.ERD18.actPwrPct[i]);
+			pct2 = WBcd2Bin(tmpEvent.ERD.ERD18.actPwrPct[i+1]);
+			DF_sprintf(pCfg->Buf[nIndex++],"%02u:%03u.%u%%  %02u:%03u.%u%%",i+1,pct1/10,pct1%10,i+2,pct2/10,pct2%10);
+		}
+	}
 }
 
 /************************************************************************/

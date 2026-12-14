@@ -229,6 +229,7 @@ HPARA cache_getTimeRecord(uint16 mpno,uint32 frzTime,uint32 dataId,uint16 *len)
 BOOL cache_checkIn(uint16 mpno,uint8 afn,uint32 dataId,uint32 frzTime)
 {
 	TCacheInfo *pCache = pGetCache();
+	BOOL bHit = FALSE;
 
 	//没有申请缓冲区，默认成功
 	if(NULL == pCache)
@@ -241,25 +242,31 @@ BOOL cache_checkIn(uint16 mpno,uint8 afn,uint32 dataId,uint32 frzTime)
 	{
 	default:
 	case 0:	//没有数据，默认不在缓存
-		return FALSE;
+		bHit = FALSE;
+		break;
 	case 1: //数据全部获取
 		if(pCache->integrity == 0)
 		{
 			if((frzTime >= pCache->sTime)&&(frzTime < pCache->eTime))
-			{
-				return TRUE;
-			}
-			return FALSE;
+				bHit = TRUE;
+			else
+				bHit = FALSE;
+			break;
 		}
+		/* integrity!=0 落入 case2 */
 	case 2:	//获取部分数据
 		{
 			if(pCache->order == 0)
-				return ((pCache->lastTime >= frzTime)&&(pCache->sTime <= frzTime));
-			return ((pCache->lastTime <= frzTime)&&(pCache->eTime >= frzTime));
+				bHit = ((pCache->lastTime >= frzTime)&&(pCache->sTime <= frzTime));
+			else
+				bHit = ((pCache->lastTime <= frzTime)&&(pCache->eTime >= frzTime));
+			break;
 		}
 	case 3: //超时，默认全部在范围之内
-		return TRUE;
+		bHit = TRUE;
+		break;
 	}
+	return bHit;
 }
 
 //////////////////////////////////////////////////////////////////////////

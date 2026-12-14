@@ -1224,15 +1224,16 @@ int serialMQTTWrite(uint32 dwPortId,uint8 *pBuf,int32 dataLen,uint16 wCharTimeou
 		uint32 portid = _sysPort2DistPort(dwPortId,TD12);
 		DIST_REPORT_T rt;
 		uint16 delayex= wCharTimeout;
-		
-		SET_DIST_REPORT_T(&rt,portid,10,0,paylen,payload);
-		distrib_Report(&rt,NULL,0);
+
+		/* 先补足帧间隔，再上报，保证 MQTT 时间戳间隔 >= 100ms */
 		if(delayex)
 		{
 			delayex = (delayex/10)*10+10;
 			delayex = min(delayex,100);
 			os_Sleep(delayex);
 		}
+		SET_DIST_REPORT_T(&rt,portid,10,0,paylen,payload);
+		distrib_Report(&rt,NULL,0);
 	}
 	return dataLen;
 }

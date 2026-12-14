@@ -4070,14 +4070,17 @@ BOOL bDirectWriteData(uint16 wMPNo,uint32 pDIList,uint8 *pInBuf,uint8 InBufLen)
 	TProxyInfo proxy;
 	HPARA hData=NULL;
 	TMDlt645Fm *pHead = NULL;
+	TMDlt645Fm *pTxHead = NULL;
 	uint32 hash=0xFFFFFFFF;
-	uint16 len;
+	uint16 len=0;
 	uint8 res;
-	uint8 *pRec;
+	uint8 *pRec=NULL;
 	uint8 Data[256];
 	BOOL bRc=FALSE;
 	uint32 dwRc;
 	uint32 dwOffset=0;
+	uint32 dwPos=0;
+	uint32 dwFmLen=0;
 	TTime tTime = {0};
 
 	if (csg_mp_IsValid(wMPNo))
@@ -4095,19 +4098,28 @@ BOOL bDirectWriteData(uint16 wMPNo,uint32 pDIList,uint8 *pInBuf,uint8 InBufLen)
 			if (res == PROXY_ERR_SUCCESS)
 				pRec = (uint8 *)hData;
 		}
-		if(hData)
+		if((pRec != NULL) && (len >= MIN_RX645FM_SIZE))
 		{
-			dwRc	= Search645_07Frame(FALSE,TRUE,pRec,(uint32)len,&dwOffset);
-			if((dwRc & FM_SHIELD) == FM_OK)
+			pTxHead = (TMDlt645Fm *)Data;
+			while(dwPos < (uint32)len)
 			{
-				pHead = (TMDlt645Fm *)&pRec[dwOffset];
-				if((pHead->byCtrl&BIT7) && ((pHead->byCtrl&BIT6)==0))
-					bRc = TRUE;//写参数正常应答
-				else
-					bRc = FALSE;
+				dwOffset = 0;
+				dwRc	= Search645_07Frame(FALSE,TRUE,&pRec[dwPos],(uint32)len - dwPos,&dwOffset);
+				if((dwRc & FM_SHIELD) != FM_OK)
+					break;
+				pHead = (TMDlt645Fm *)&pRec[dwPos + dwOffset];
+				if((memcmp(pHead->Addr,pTxHead->Addr,6) == 0)
+					&& (pHead->byCtrl == 0x94)
+					&& (pHead->byDataLen == 0))
+				{
+					bRc = TRUE;//写参数正常应答(C=0x94,L=0x00)
+					break;
+				}
+				dwFmLen = dwRc & (~FM_SHIELD);
+				if(dwFmLen == 0)
+					break;
+				dwPos += dwOffset + dwFmLen;
 			}
-			else
-				bRc = FALSE;
 		}
 		//销毁
 		proxy_distory(hash);

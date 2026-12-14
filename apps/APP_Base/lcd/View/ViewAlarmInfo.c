@@ -1874,7 +1874,7 @@ void DispArd97(TCsgAlm *pAlm,int nPage)
 TWin *pWin = GetActiveWin();
 TLcdAlarmInfo *pCfg = (TLcdAlarmInfo *)(((size_t)pWin->hWinVar) + ArraySize(g_wsTxt)*sizeof(PARA_WIN_STRUCT));
 TTdInfo *pInfo;
-uint16 wNum,wI,wPages;
+uint16 wNum,wI,wPages,wCurPage,wTotalPages;
 int nInd = 0;
 TTime tTime;
 
@@ -1882,6 +1882,8 @@ TTime tTime;
 	memset(pCfg->Buf,0,sizeof(pCfg->Buf));
 	if (nPage < 0)
 		return;
+	wTotalPages = GetArd97Pages(pAlm,AlmNum);
+	wCurPage = (uint16)(nPage + 1);
 	//逐条扣除页数，定位后nPage为记录内页号，wI为告警序号（从0开始）
 	for (wI=0;wI<AlmNum;wI++)
 	{
@@ -1895,7 +1897,7 @@ TTime tTime;
 		return;
 	if (nPage == 0)
 	{
-		DF_sprintf(pCfg->Buf[nInd++],"告警序号: %d/%d",wI+1,AlmNum);
+		DF_sprintf(pCfg->Buf[nInd++],"告警序号: %02d/%02d   页码:%02d/%02d",wI+1,AlmNum,wCurPage,wTotalPages);
 		DF_sprintf(pCfg->Buf[nInd++],"告警编码: E20000%02X",pAlm->Head.byAlmNo);
 		DF_sprintf(pCfg->Buf[nInd++],"测量点号: %03d",pAlm->Head.wMPNo);
 		DF_sprintf(pCfg->Buf[nInd++],"分支装置停上电信息");
@@ -1909,7 +1911,7 @@ TTime tTime;
 	}
 
 	wNum = pAlm->Ard.Ard97.wNum;
-	DF_sprintf(pCfg->Buf[nInd++],"节点数量: %d",wNum);
+	DF_sprintf(pCfg->Buf[nInd++],"节点数量: %-5d   页码:%02d/%02d",wNum,wCurPage,wTotalPages);
 	//与分页时的数量上限一致；异常数量保留原值显示，仅限制数组访问
 	if (wNum > ArraySize(pAlm->Ard.Ard97.Data))
 	{

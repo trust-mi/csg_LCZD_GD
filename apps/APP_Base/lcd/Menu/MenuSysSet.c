@@ -62,6 +62,9 @@ const static WIN_STRUCT g_wsSPM[] =
 	{CT_FIXED_MENU, 0, 0, 0, "ESAM信息查询",			NULL, ViewEsamInfo,		NULL,	0},
 	{CT_FIXED_MENU, 0, 0, 0, "轮显界面设置",			NULL, SetCycleDispState,NULL,	0},
 	{CT_FIXED_MENU, 0, 0, 0, "保电及控制状态",			NULL, ViewCtrlInfo,		NULL,	0},
+#if((MUSER == MAR_GUANG_ZHOU) && (APP_SEL == APP_FK))
+	{CT_FIXED_MENU, 0, 0, 0, "光伏四可调试",			NULL, MenuCtrlTest,    NULL,	0},
+#endif
 	{CT_FIXED_MENU, 0, 0, 0, "端口授权",				NULL, MenuPortMonitor,	NULL,	0},
 	{CT_FIXED_MENU, 0, 0, 0, "自定义操作",				NULL, UserDefineMenu,	NULL,	0},
 };

@@ -63,6 +63,7 @@ extern uint8 guidflag;
 extern void add_del_dev(uint8 *addr,uint8 isNet,uint8 port);
 #endif
 extern BOOL bDirectWriteData(uint16 wMPNo,uint32 pDIList,uint8 *pInBuf,uint8 InBufLen);
+extern BOOL ondeal_GfParamSetEx(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len);
 extern BOOL ondeal_GfParamSet(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len);
 extern void M645_ResetLoadGap(uint16 wMPNo);
 
@@ -1689,6 +1690,21 @@ BOOL ondeal_CSGOverLoad(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
 	default:
 		return FALSE;
 	}
+}
+
+BOOL ondeal_GfParamSetEx(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)
+{
+	bool bRet=FALSE;
+
+	bRet = ondeal_GfParamSet(mNo,dataid,pData,len);
+	if ((dataid & 0xFFFFFF00) == 0x04E60800)
+	{
+		if(bRet)
+			mpCSGWriteERD18(0x27, mNo, 1, dataid, 1, (uint16*)pData);
+		else
+			mpCSGWriteERD18(0x27, mNo, 1, dataid, 2, (uint16*)pData);
+	}
+	return bRet;
 }
 
 BOOL ondeal_GfParamSet(uint16 mNo,uint32 dataid,uint8 *pData,uint32 len)

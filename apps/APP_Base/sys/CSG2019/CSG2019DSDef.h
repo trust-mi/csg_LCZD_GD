@@ -184,6 +184,7 @@ typedef union _pDI{
 	EventpDeclare(16);
 	EventpDeclare(17);
 	#endif
+	EventpDeclare(18);
 //0F
 	DIpDeclare(E3010001);			//FD1
 	DIpDeclare(E3010002);			//FD2

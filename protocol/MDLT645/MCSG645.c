@@ -1857,8 +1857,10 @@ static void _Rx_EBike_Charg(TMasterFramePara* pPara, uint16 wMPNo, uint8* pBuf, 
 {//接收电瓶车充电标识
 	uint8 len = 0;
 	uint8 data[10] = { 0 };
+#ifdef FUNC_TWOWAY_INTERACTION
 	uint8 almNo = 0xA1;
 	uint32 dwTime = 0;
+#endif
 
 	if (byLen != 1)
 		return;
@@ -3128,16 +3130,26 @@ static BOOL _CurveDataValid(uint16 mpno,uint32 id,uint8 *buf,uint16 len)
         {
             switch(id)
             {
-            case 0x061001FF: case 0x061002FF:
-            case 0x061201FF: case 0x061202FF:
+            case 0x061001FF: 
+			case 0x061002FF:
+            case 0x061201FF: 
+			case 0x061202FF:
                 requiredMask = 1; /* A相必须有效。 */
                 break;
-            case 0x061003FF: case 0x061004FF: case 0x061005FF:
-            case 0x061203FF: case 0x061204FF: case 0x061205FF:
+            case 0x061003FF: 
+			case 0x061004FF: 
+			case 0x061005FF:
+            case 0x061203FF: 
+			case 0x061204FF: 
+			case 0x061205FF:
                 requiredMask = 3; /* 总值和A相必须有效。 */
                 break;
+            case 0x061006FF:
+            case 0x061206FF:
+                requiredMask = 3; /* 单相表正向有功、反向有功必须有效，无功允许为空。 */
+                break;
             default:
-                break; /* 电能方向、象限和需量不属于相别豁免。 */
+                break; /* 象限和需量不属于单相豁免。 */
             }
         }
     }
@@ -3159,104 +3171,10 @@ static BOOL _CurveDataValid(uint16 mpno,uint32 id,uint8 *buf,uint16 len)
     return offset==len;
 }
 
-// 每次只检索一个冻结时间点，核对表号、地址、DI和冻结时间
-static BOOL _ReadCurvePoint(uint16 mpno,uint32 id,uint32 time,uint8 *out,uint16 *outLen)
-{
-	DBC_READRECORDBEGIN_T req;
-	DBC_READRECORDBEGIN_RESP_T *begin;
-	DBC_READRECORDSTEP_T *step;
-	DBC_RECORD_RESP_T *record;
-	CSG_METER_T *meter = pGetMeter(mpno);
-	uint8 buf[2048],rc;
-	uint16 len = sizeof(buf),offset,n,i,size,total,count;
-	char handle[20] = {0};
-	BOOL found = FALSE;
-
-	if(!meter)
-	{
-		return FALSE;
-	}
-	memset(&req,0,sizeof(req));
-	req.metid = mpno;
-	req.afn = 0x0D;
-	req.choice = 2;
-	req.order = 0;
-	req.tm_from = time*60;
-	req.tm_to = (time+1)*60;
-	req.idnum = 1;
-	req.dataids[0] = id;
-	rc = dataCenter_ReadRecordBegin(&req,buf,&len);
-	if(rc!=DBC_ERR_SUCCESS && rc!=DBC_ERR_BREAK)
-	{
-		return FALSE;
-	}
-	offset = sizeof(DBC_READRECORDBEGIN_RESP_T)-sizeof(DBC_RECORD_RESP_T);
-	if(len<offset)
-	{
-		return FALSE;
-	}
-	begin = (DBC_READRECORDBEGIN_RESP_T *)buf;
-	memcpy(handle,begin->dbhandle,sizeof(handle));
-	handle[sizeof(handle)-1] = 0;
-	total = begin->recordcount;
-	count = begin->currentnum;
-	n = begin->arrynum;
-	if(rc!=DBC_ERR_SUCCESS || count>total || n>count)
-	{
-		goto done;
-	}
-	for(; ; )
-	{
-		for(i = 0; i<n; i++)
-		{
-			if((uint32)offset+sizeof(DBC_RECORD_RESP_T)-1>len)
-			{
-				goto done;
-			}
-			record = (DBC_RECORD_RESP_T *)(buf+offset);
-			size = record->datalen ? record->datalen : 1;
-			if((uint32)offset+sizeof(DBC_RECORD_RESP_T)-1+size>len)
-			{
-				goto done;
-			}
-			if(record->metid==mpno && record->dataid==id && record->frozentime==time*60 && memcmp(record->crcaux,meter->cfg.basic.addr.szaddr,6)==0 && record->datalen && record->datalen<=*outLen)
-			{
-				memcpy(out,record->databuf,record->datalen);
-				*outLen = record->datalen;
-				found = TRUE;
-				goto done;
-			}
-			offset+=(uint16)(sizeof(DBC_RECORD_RESP_T)-1+size);
-		}
-		if(count>=total || !handle[0])
-		{
-			break;
-		}
-		len = sizeof(buf);
-		rc = dataCenter_ReadRecordStep(handle,buf,&len);
-		if(rc!=DBC_ERR_SUCCESS || len<sizeof(uint16))
-		{
-			goto done;
-		}
-		step = (DBC_READRECORDSTEP_T *)buf;
-		n = step->arrynum;
-		if(!n || n>total-count)
-		{
-			goto done;
-		}
-		count+=n;
-		offset = sizeof(uint16);
-	}
-done:
-	if(handle[0])
-		dataCenter_ReadRecordEnd(handle,NULL,0);
-	return found;
-}
 /* 每个存储DI只打开一次范围查询，分页检查所需采样点。
  * 返回值表示时间点是否齐全；各请求DI的字段有效性通过valid数组返回。
  * 调用方已校验时间范围、点数、间隔和表计档案。 */
-static BOOL _CheckCurveStoredRange(uint16 mpno,uint32 storageId,
-    const uint32 *ids,uint8 num,const TCurveCheckRange *range,uint8 *valid)
+static BOOL _CheckCurveStoredRange(uint16 mpno,uint32 storageId,const uint32 *ids,uint8 num,const TCurveCheckRange *range,uint8 *valid)
 {
     DBC_READRECORDBEGIN_T request;
     DBC_READRECORDBEGIN_RESP_T *firstPage;
@@ -3462,43 +3380,68 @@ static void _SaveCurveRecord(uint16 mpno,uint32 requestId,uint32 storageId,uint3
 		*valid = FALSE;
 }
 
-// 正反向按同一冻结时间合并，保留另一方向已有有效值
-static BOOL _SaveCurveEnergy(uint16 mpno,uint32 id,uint32 time,uint8 *value,uint16 valueLen,BOOL *valid)
+static void _LoadDdAppend(uint8 *data,uint16 *len,uint8 state,uint32 value)
 {
-	uint8 old[50],data[50],i,direction = (uint8)(id&0xFF);
-	uint16 oldLen = sizeof(old),oldOffset = 2,size,len = 2;
-	BOOL haveOld = _ReadCurvePoint(mpno,0x061006FF,time,old,&oldLen);
-	BOOL saved;
+	if(state==1)
+	{
+		data[(*len)++] = dt_double_long_unsigned;
+		*len += (uint16)gdw698Buf_double_long_unsigned(&data[*len],&value,TD21);
+	}
+	else
+		data[(*len)++] = dt_null;
+}
 
-	if(!haveOld || oldLen<2 || old[0]!=dt_array || old[1]!=4)
-		haveOld = FALSE;
+/* 组合无功两项保持空。返回 0 表示还缺另一方向，1 表示整块有效并已写入，2 表示已写入但有空项，-1 表示无法缓存或写入失败。 */
+static int _LoadDdMerge(TMDLT645 *pApp,uint16 mpno,uint32 time,BOOL forward,BOOL valid,uint32 value)
+{
+	TLoadDDPoint *pt;
+	uint8 data[32],i;
+	uint16 len = 2;
+	int result;
+
+	if(pApp->loadDd.mpno!=mpno || pApp->loadDd.num>M645_LOAD_DD_CACHE_NUM)
+	{
+		memset(&pApp->loadDd,0,sizeof(pApp->loadDd));
+		pApp->loadDd.mpno = mpno;
+	}
+	for(i=0; i<pApp->loadDd.num; i++)
+		if(pApp->loadDd.point[i].frztime==time)
+			break;
+	if(i>=M645_LOAD_DD_CACHE_NUM)
+		return -1;
+	if(i==pApp->loadDd.num)
+	{
+		memset(&pApp->loadDd.point[i],0,sizeof(pApp->loadDd.point[i]));
+		pApp->loadDd.point[i].frztime = time;
+		pApp->loadDd.num++;
+	}
+	pt = &pApp->loadDd.point[i];
+	if(forward)
+	{
+		pt->apState = valid ? 1 : 2;
+		pt->ap = valid ? value : 0;
+	}
+	else
+	{
+		pt->arState = valid ? 1 : 2;
+		pt->ar = valid ? value : 0;
+	}
+	if(!pt->apState || !pt->arState)
+		return 0;
 	data[0] = dt_array;
 	data[1] = 4;
-	for(i = 1; i<=4; i++)
-	{
-		size = haveOld ? _CurveValueLen(old+oldOffset,(uint16)(oldLen-oldOffset)) : 0;
-		if(!size)
-			haveOld = FALSE;
-		if(i==direction && valueLen && value[0]!=dt_null)
-		{
-			memcpy(data+len,value,valueLen);
-			len+=valueLen;
-		}
-		else if(haveOld)
-		{
-			memcpy(data+len,old+oldOffset,size);
-			len+=size;
-		}
-		else
-			data[len++] = dt_null;
-		if(haveOld)
-			oldOffset+=size;
-	}
-	saved = db_WriteRecordData(mpno,0x061006FF,time,data,len);
-	if(!saved || !valueLen || value[0]==dt_null ||
-        !_CurveDataValid(mpno,id,data,len))
-		*valid = FALSE;
-	return saved && _CurveDataValid(mpno,0x061006FF,data,len);
+	_LoadDdAppend(data,&len,pt->apState,pt->ap);
+	_LoadDdAppend(data,&len,pt->arState,pt->ar);
+	data[len++] = dt_null;
+	data[len++] = dt_null;
+	if(!db_WriteRecordData(mpno,0x061006FF,time,data,len))
+		return -1;
+	/* 写完即释放，同一块表的下一窗 8 个点还能放入缓存。 */
+	result = (pt->apState==1 && pt->arState==1) ? 1 : 2;
+	if((uint8)(i+1) < pApp->loadDd.num)
+		pApp->loadDd.point[i] = pApp->loadDd.point[pApp->loadDd.num-1];
+	pApp->loadDd.num--;
+	return result;
 }
 
 /* 校验负荷曲线响应的起始时间、返回点数及允许偏移时的时间范围。 */
@@ -4147,20 +4090,27 @@ BOOL pointValid=TRUE, allPointsValid=TRUE, energyValid=TRUE;
 			break;
 		case 0x06100601:
 		case 0x06100602:
-			Data[0] = dt_null;
-			dataLen = 1;
+		{
+			int merged;
+			BOOL bcdOk = FALSE;
 			dwTmp = MDW(pCur[3],pCur[2],pCur[1],pCur[0]);
 			if(IsBCD(dwTmp))
 			{
 				dwTmp = DWBcd2Bin(dwTmp);
-				Data[0] = dt_double_long_unsigned;
-				dataLen = 1+gdw698Buf_double_long_unsigned(Data+1,&dwTmp,TD21);
+				bcdOk = TRUE;
 			}
 			else
 				pointValid = FALSE;
-			if(!_SaveCurveEnergy(wMPNo,dwType,data_time+pt*gapMin,Data,dataLen,&pointValid))
+			merged = _LoadDdMerge(pApp,wMPNo,data_time+pt*gapMin,dwType==0x06100601,bcdOk,dwTmp);
+			if(merged<0)
+			{
+				pointValid = FALSE;
+				energyValid = FALSE;
+			}
+			else if(merged!=1)
 				energyValid = FALSE;
 			break;
+		}
 		case 0x06100701:
 		case 0x06100702:
 		case 0x06100703:
@@ -4293,6 +4243,7 @@ BOOL pointValid=TRUE, allPointsValid=TRUE, energyValid=TRUE;
 		if(complete)
 		{
 			fresh_task_fail(wMPNo,pPara->wTaskNo,pPara->dwTaskTime,protocol_CsgId2Dlt645Id(dwType,TD21));
+			/* energyValid 仅在本帧把正反向都写成有效块后保持为真。 */
 			if((dwType==0x06100601 || dwType==0x06100602) && energyValid)
 				fresh_task_fail(wMPNo,pPara->wTaskNo,pPara->dwTaskTime,0x061006FF);
 		}
@@ -6264,7 +6215,7 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 			Trace("645 recv length[%d]err DI[%x]!!!",pBuf[9],dwDI);
 		else if(byErr == 1)
 		{
-			if(HIWORD(pApp->last_cj_dataid)!=0x0610 && HIWORD(pApp->last_cj_dataid)!=0x0612)
+			if(HIWORD(pApp->last_cj_dataid) != 0x0610)
 				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,pApp->last_cj_dataid);
 			if(_IsSinglemp0610Block(wMPNo,pApp->last_cj_dataid))
 			{
@@ -6292,7 +6243,7 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 		}
 		else
 		{//对正反有无功电能在回应异常的情况下，需要检验是否需要重读
-			if(HIWORD(pApp->last_cj_dataid)!=0x0610 && HIWORD(pApp->last_cj_dataid)!=0x0612)
+			if(HIWORD(pApp->last_cj_dataid) != 0x0610)
 				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,pApp->last_cj_dataid);
 		}
 		return;
@@ -6318,8 +6269,17 @@ static void mdlt645_2007_RxMonitor(HPARA pPara,uint8 *pAddr,uint8 *pBuf)
 	if(dwDI != 0x05060001)
 	{
 		uint32 csgId = protocol_CsgId2Dlt645Id(dwDI,TD21);
-		/* 曲线仅在完整解码并保存后登记成功，空响应不能置位。 */
-		if(HIWORD(csgId)!=0x0610 && HIWORD(csgId)!=0x0612)
+		/* 0610空帧不分单点或多点。空响应直接记成功，缺数由后续历史补采处理。
+		多点采集接收数据时标和当前时间不一致，需要规整 */
+		if((HIWORD(csgId)==0x0610) && (pRxFm->byDataLen == 4))
+		{
+			uint32 endMin = pFramePara->dwDataSaveTime;
+			if((pApp->curveSplitMode != 1) && (pFramePara->byMpPointNum > 1) && pFramePara->dwMpCjInterval)
+				endMin += (uint32)(pFramePara->byMpPointNum - 1) * (pFramePara->dwMpCjInterval / 60);
+			if(GetMin()/15 != endMin/15)
+				fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,csgId);
+		}
+		else if(HIWORD(csgId)!=0x0610 && HIWORD(csgId)!=0x0612)
 			fresh_task_fail(wMPNo,pFramePara->wTaskNo,pFramePara->dwTaskTime,csgId);
 	}
 #if(1)
